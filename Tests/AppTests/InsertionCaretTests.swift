@@ -53,36 +53,52 @@ final class InsertionCaretTests: XCTestCase {
     XCTAssertEqual(caret.width, 2)
   }
 
-  /// The 1 pt rect the system erases is widened to caret width + 1 pt so no trail remains. Wide rects are unchanged.
-  func testThinInvalidationsCoverWideCaret() {
-    let textView = makeEditor()
-    XCTAssertEqual(textView.widenedForCaret(NSRect(x: 100, y: 50, width: 1, height: 30)), NSRect(x: 100, y: 50, width: 3, height: 30))
-    XCTAssertEqual(textView.widenedForCaret(NSRect(x: 100, y: 50, width: 680, height: 30)).width, 680)
-    XCTAssertTrue(textView.widenedForCaret(.zero).isEmpty)
-  }
-
-  /// Remember where the caret was drawn and forget it when it moves, turns off or the window deactivates (then it's erased directly).
-  func testRemembersAndForgetsDrawnCaret() {
+  /// The caret layer follows where the system puts the caret, hides on turn-off, and on deactivation of the app (not of other windows).
+  func testCaretLayerFollowsSystemCaret() {
     let textView = makeEditor()
     let first = secondLineRect(textView)
     var second = first
     second.origin.x += 40
-    let image = NSImage(size: textView.bounds.size)
-    image.lockFocusFlipped(true)
     textView.drawInsertionPoint(in: first, color: .red, turnedOn: true)
-    XCTAssertEqual(textView.lastCaretRect, textView.caretRect(in: first))
+    XCTAssertEqual(textView.caretLayer.shownRects, [textView.caretRect(in: first)])
     textView.drawInsertionPoint(in: second, color: .red, turnedOn: true)
-    XCTAssertEqual(textView.lastCaretRect, textView.caretRect(in: second))
+    XCTAssertEqual(textView.caretLayer.shownRects, [textView.caretRect(in: second)])
     textView.drawInsertionPoint(in: second, color: .red, turnedOn: false)
-    XCTAssertNil(textView.lastCaretRect)
+    XCTAssertFalse(textView.caretLayer.isShown)
     textView.drawInsertionPoint(in: first, color: .red, turnedOn: true)
-    image.unlockFocus()
-    XCTAssertNotNil(textView.lastCaretRect)
-    // Notifications from other windows are ignored; erased when the app goes to the background.
+    XCTAssertTrue(textView.caretLayer.isShown)
     NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: NSWindow())
-    XCTAssertNotNil(textView.lastCaretRect)
+    XCTAssertTrue(textView.caretLayer.isShown)
     NotificationCenter.default.post(name: NSApplication.didResignActiveNotification, object: NSApp)
-    XCTAssertNil(textView.lastCaretRect)
+    XCTAssertFalse(textView.caretLayer.isShown)
+  }
+
+  /// A caret moved by a selection change glides, even when the system first reports the new selection at the old rect (typing).
+  /// The same caret moved by layout alone (window resize) jumps.
+  func testGlidesOnlyWhenSelectionMoves() {
+    let textView = makeEditor()
+    let first = secondLineRect(textView)
+    var second = first
+    second.origin.x += 40
+    textView.setSelectedRange(NSRange(location: 4, length: 0))
+    textView.drawInsertionPoint(in: first, color: .red, turnedOn: true)
+    textView.setSelectedRange(NSRange(location: 5, length: 0))
+    textView.drawInsertionPoint(in: first, color: .red, turnedOn: true)
+    textView.drawInsertionPoint(in: second, color: .red, turnedOn: true)
+    XCTAssertNotNil(textView.caretLayer.carets[0].animation(forKey: "move"), "선택이 바뀌어 옮겨 가면 미끄러진다")
+
+    var third = second
+    third.origin.x += 40
+    textView.drawInsertionPoint(in: third, color: .red, turnedOn: true)
+    XCTAssertNil(textView.caretLayer.carets[0].animation(forKey: "move"), "선택이 그대로면 바로 옮긴다")
+  }
+
+  /// Selecting text hides the caret; the system stops reporting it without turning it off.
+  func testSelectionHidesCaret() {
+    let textView = makeEditor()
+    textView.drawInsertionPoint(in: secondLineRect(textView), color: .red, turnedOn: true)
+    textView.setSelectedRange(NSRange(location: 4, length: 2))
+    XCTAssertFalse(textView.caretLayer.isShown)
   }
 
   /// Even at the tightest line spacing (1.4), the caret doesn't leave the line rect.

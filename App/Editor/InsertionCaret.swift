@@ -21,18 +21,4 @@ extension ManuscriptTextView {
     rect.origin.y = min(max(rect.minY, lineRect.minY), lineRect.maxY - rect.height)
     return rect
   }
-
-  /// When moving or blinking the caret, the system erases only a default-width (1 pt) rect. Drawing thicker leaves the right 1 pt as a trail, so
-  /// requests to redraw a caret-thin rect are widened to caret width + 1 pt. Other redraws are unchanged.
-  func widenedForCaret(_ rect: NSRect) -> NSRect {
-    guard isCaretSized(rect) else { return rect }
-    var wide = rect
-    wide.size.width = caret.width + 1
-    return wide
-  }
-
-  /// Whether this is the thin rect the system sends for the caret (not an already widened one).
-  func isCaretSized(_ rect: NSRect) -> Bool {
-    !rect.isEmpty && rect.width < caret.width + 1
-  }
 }

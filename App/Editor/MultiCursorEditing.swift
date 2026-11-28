@@ -367,35 +367,10 @@ extension ManuscriptTextView {
     }
   }
 
-  /// Carets of non-leading spots. Only while the leading caret is drawn (`extraCaretsOn`).
-  func drawMultiCursorCarets(in rect: NSRect) {
-    guard extraCaretsOn, let ranges = multiCursor?.cursor.ranges.dropFirst() else { return }
-    insertionPointColor.setFill()
-    for range in ranges where range.length == 0 {
-      guard let caret = extraCaretRect(at: range.location), caret.intersects(rect) else { continue }
-      caret.fill()
-    }
-  }
-
-  /// Other carets are drawn inside the system's draw that turns the leading caret on. Their rects were added to this draw
-  /// via `invalidateExtraCarets`, so they turn on at the same moment without waiting for the next refresh.
-  func drawExtraCaretsWithFirst() {
-    extraCaretsOn = true
-    drawMultiCursorCarets(in: visibleRect)
-  }
-
-  /// When the system turns the caret off directly, e.g. on window deactivation.
-  func turnOffExtraCarets() {
-    guard extraCaretsOn else { return }
-    extraCaretsOn = false
-    invalidateExtraCarets()
-  }
-
-  func invalidateExtraCarets() {
-    guard let ranges = multiCursor?.cursor.ranges.dropFirst() else { return }
-    for range in ranges where range.length == 0 {
-      if let caret = extraCaretRect(at: range.location) { setNeedsDisplay(caret.insetBy(dx: -1, dy: -1)) }
-    }
+  /// Carets of non-leading spots, shown and blinking with the leading caret (`CaretLayer`).
+  func extraCaretRects() -> [NSRect] {
+    guard let ranges = multiCursor?.cursor.ranges.dropFirst() else { return [] }
+    return ranges.filter { $0.length == 0 }.compactMap { extraCaretRect(at: $0.location) }
   }
 
   func extraCaretRect(at index: Int) -> NSRect? {

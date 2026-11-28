@@ -46,7 +46,7 @@ When structure changes, update `README.md` and this folder map in the same commi
 - Swift, SwiftUI (windows, sidebar, settings); editor is `NSTextView` (explicit TextKit 1) + `NSViewRepresentable`
 - Plain-file storage: one `.md` per episode, project info in `project.json`. No DB, no external libraries (Pretendard font only)
 - `NovelCore` imports Foundation only. No AppKit/SwiftUI, no macOS-only APIs, paths come from outside (iOS reuse later)
-- AppKit only in editor files. Exceptions (no SwiftUI equivalent): `App/Project/SystemDialogs.swift` (save/open panels, Finder, alerts), `App/AppDelegate.swift` (wait for saves before quit, app-wide theme, end input on outside click, disable window tabs), `App/Workspace/TrafficLightAlignment.swift` (traffic-light position), `App/Settings/ShortcutRecorder.swift` (capture keys in shortcut settings, before menus)
+- AppKit only in editor files. Exceptions (no SwiftUI equivalent): `App/Project/SystemDialogs.swift` (save/open panels, Finder, alerts), `App/AppDelegate.swift` (wait for saves before quit, app-wide theme, end input on outside click, disable window tabs, start the field-editor caret), `App/Workspace/TrafficLightAlignment.swift` (traffic-light position), `App/Settings/ShortcutRecorder.swift` (capture keys in shortcut settings, before menus)
 
 ## Code rules
 

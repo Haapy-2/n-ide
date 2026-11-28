@@ -12,9 +12,9 @@ final class ManuscriptTextView: NSTextView {
     didSet {
       guard caret != oldValue else { return }
       insertionPointColor = caret.dynamicColor
-      // Erase the caret drawn with the old width/height and redraw in the new shape immediately.
-      if let last = lastCaretRect { eraseCaret(last) }
-      lastCaretRect = nil
+      caretLayer.color = caret.dynamicColor
+      // Show the new width/height immediately, in place.
+      caretLayer.hide()
       updateInsertionPointStateAndRestartTimer(true)
     }
   }
@@ -38,9 +38,11 @@ final class ManuscriptTextView: NSTextView {
   /// Total line count. Recounted when body text changes (`storageEditedForLineNumbers`).
   private var lineCountCache: Int?
 
-  /// Last drawn caret rect. macOS may erase only a default-width (1 pt) rect, or not send an erase request on window deactivation,
-  /// leaving a thick caret behind. The app erases this rect itself.
-  private(set) var lastCaretRect: NSRect?
+  /// Carets are layers above the text, not drawn by the view (`CaretLayer.swift`).
+  private(set) lazy var caretLayer = CaretLayer(in: self, color: caret.dynamicColor)
+  /// Selection and body length when the caret was last shown. A caret glides only when one of them changed,
+  /// so window resizes, style changes and episode switches move it in place.
+  private var caretShownFor: (ranges: [NSRange], length: Int)?
 
   var currentLineCount: Int {
     if let lineCountCache { return lineCountCache }
@@ -55,14 +57,18 @@ final class ManuscriptTextView: NSTextView {
 
   /// Same-word multi-cursor (⌘D, `MultiCursorEditing.swift`). nil = plain editor.
   var multiCursor: MultiCursorSession? {
-    didSet { currentInput = nil }
+    didSet {
+      currentInput = nil
+      // Ending multi-cursor may not move the leading caret, so the system wouldn't report it again.
+      if multiCursor == nil, caretLayer.shownRects.count > 1 {
+        caretLayer.show(Array(caretLayer.shownRects.prefix(1)), animated: false)
+      }
+    }
   }
   /// Multi-cursor code is editing body/selection. Selection/body changes arriving now don't end multi-cursor.
   var isApplyingMultiCursor = false
   /// Word chosen by ⌘D from a bare caret. Decides whether the next ⌘D matches whole words.
   var wordFromCaret: NSRange?
-  /// Whether the leading caret is currently drawn. Other carets are drawn to match (`MultiCursorEditing.swift`).
-  var extraCaretsOn = false
   /// Settings › Editor "same-word multi-cursor". When off, ⌘D does nothing and active multi-cursor ends.
   /// Only dimming the menu would leave calls that bypass it (`sendSelectNextOccurrence`), so blocked here too.
   var multiCursorEnabled = true {
@@ -126,9 +132,9 @@ final class ManuscriptTextView: NSTextView {
     selectedTextAttributes = [.backgroundColor: NSColor.selectionToken]
     applyStyle()
     NotificationCenter.default.addObserver(
-      self, selector: #selector(eraseCaretOnDeactivate(_:)), name: NSWindow.didResignKeyNotification, object: nil)
+      self, selector: #selector(hideCaretOnDeactivate(_:)), name: NSWindow.didResignKeyNotification, object: nil)
     NotificationCenter.default.addObserver(
-      self, selector: #selector(eraseCaretOnDeactivate(_:)), name: NSApplication.didResignActiveNotification, object: nil)
+      self, selector: #selector(hideCaretOnDeactivate(_:)), name: NSApplication.didResignActiveNotification, object: nil)
     NotificationCenter.default.addObserver(
       self, selector: #selector(storageEditedForLineNumbers(_:)),
       name: NSTextStorage.didProcessEditingNotification, object: textStorage)
@@ -160,58 +166,51 @@ final class ManuscriptTextView: NSTextView {
     if multiCursor != nil { drawMultiCursorSelections(in: rect) }
   }
 
-  // When turning the caret off the system doesn't call `drawInsertionPoint(turnedOn: false)`; it just redraws that rect.
-  // So redrawing the leading caret rect counts as off. If it should be on, the system turns it back on right after this draw.
-  override func draw(_ dirtyRect: NSRect) {
-    if multiCursor != nil, let last = lastCaretRect, needsToDraw(last) { extraCaretsOn = false }
-    super.draw(dirtyRect)
-    if multiCursor != nil { drawMultiCursorCarets(in: dirtyRect) }
-  }
-
-  // Caret shape: `InsertionCaret.swift`. When off (blink), erase the whole original rect so no trail remains.
+  // The system still decides where and when a caret shows (it calls this after every move and on each blink-on);
+  // nothing is drawn here, the layers show it. The system's own blink-off is only a redraw of its 1 pt rect, so it's ignored
+  // and the layers blink themselves. Caret shape: `InsertionCaret.swift`.
   override func drawInsertionPoint(in rect: NSRect, color: NSColor, turnedOn flag: Bool) {
-    if flag {
-      let caret = caretRect(in: rect)
-      if let last = lastCaretRect, last != caret { eraseCaret(last) }
-      lastCaretRect = caret
-      super.drawInsertionPoint(in: caret, color: color, turnedOn: true)
-      if multiCursor != nil { drawExtraCaretsWithFirst() }
-    } else {
-      if multiCursor != nil { turnOffExtraCarets() }
-      super.drawInsertionPoint(in: widenedForCaret(rect), color: color, turnedOn: false)
-      if let last = lastCaretRect { eraseCaret(last) }
-      lastCaretRect = nil
-    }
+    guard flag else { return hideCaret() }
+    let rects = [caretRect(in: rect)] + extraCaretRects()
+    // After typing the system first reports the new selection at the old rect, then the new rect.
+    // The state is compared only when the rect changes, so typing still glides.
+    guard rects != caretLayer.shownRects || !caretLayer.isShown else { return }
+    let state = (ranges: multiCursorRanges ?? selectedRanges.map(\.rangeValue), length: textStorage?.length ?? 0)
+    let moved = caretShownFor.map { $0.ranges != state.ranges || $0.length != state.length } ?? false
+    caretShownFor = state
+    caretLayer.show(rects, animated: moved)
   }
 
-  /// The caret must not be drawn when the window deactivates or the app goes to the background. Erase the remaining rect.
-  @objc private func eraseCaretOnDeactivate(_ notification: Notification) {
+  func hideCaret() {
+    caretLayer.hide()
+    caretShownFor = nil
+  }
+
+  /// The system stops calling `drawInsertionPoint` once there's a selection, without turning the caret off.
+  private func hideCaretIfSelecting() {
+    if (multiCursorRanges ?? selectedRanges.map(\.rangeValue)).contains(where: { $0.length > 0 }) { hideCaret() }
+  }
+
+  override func resignFirstResponder() -> Bool {
+    let resigned = super.resignFirstResponder()
+    if resigned { hideCaret() }
+    return resigned
+  }
+
+  /// The caret must not show when the window deactivates or the app goes to the background.
+  @objc private func hideCaretOnDeactivate(_ notification: Notification) {
     if let window = notification.object as? NSWindow, window !== self.window { return }
-    if multiCursor != nil { turnOffExtraCarets() }
-    guard let last = lastCaretRect else { return }
-    eraseCaret(last)
-    lastCaretRect = nil
-  }
-
-  private func eraseCaret(_ rect: NSRect) {
-    // Widen by 1 pt on each side so rounding/antialiasing doesn't leave a half-pixel edge.
-    setNeedsDisplay(rect.insetBy(dx: -1, dy: -1))
+    hideCaret()
   }
 
   // On text edits NSTextView redraws only inside the text container. The number column is in the left margin, so when lines shift down
   // old numbers remain. Only with line numbers on, widen the dirty rect to the left edge (container unchanged, so the cost is a bit of margin).
-  // Thin rects are widened by the caret width to prevent caret trails (`InsertionCaret.swift`).
-  // Requests to redraw the leading caret rect also include the other carets' rects so blinking changes together in the same draw.
   override func setNeedsDisplay(_ invalidRect: NSRect) {
-    let rect = widenedForCaret(invalidRect)
-    super.setNeedsDisplay(showsLineNumbers ? widenedToGutter(rect) : rect)
-    if multiCursor != nil, isCaretSized(invalidRect) { invalidateExtraCarets() }
+    super.setNeedsDisplay(showsLineNumbers ? widenedToGutter(invalidRect) : invalidRect)
   }
 
   override func setNeedsDisplay(_ rect: NSRect, avoidAdditionalLayout flag: Bool) {
-    let wide = widenedForCaret(rect)
-    super.setNeedsDisplay(showsLineNumbers ? widenedToGutter(wide) : wide, avoidAdditionalLayout: flag)
-    if multiCursor != nil, isCaretSized(rect) { invalidateExtraCarets() }
+    super.setNeedsDisplay(showsLineNumbers ? widenedToGutter(rect) : rect, avoidAdditionalLayout: flag)
   }
 
   private func widenedToGutter(_ rect: NSRect) -> NSRect {
@@ -254,6 +253,7 @@ final class ManuscriptTextView: NSTextView {
     textStorage?.setAttributedString(NSAttributedString(string: text, attributes: style.textAttributes))
     updatePlaceholderIfNeeded()
     setSelectedRange(NSRange(location: 0, length: 0))
+    caretShownFor = nil
     episodeUndoManager.removeAllActions()
     scroll(.zero)
   }
@@ -570,6 +570,7 @@ final class ManuscriptTextView: NSTextView {
       }
     }
     super.setSelectedRanges(ranges, affinity: affinity, stillSelecting: stillSelecting)
+    hideCaretIfSelecting()
   }
 
   override func shouldChangeText(inRanges affectedRanges: [NSValue], replacementStrings: [String]?) -> Bool {

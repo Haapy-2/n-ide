@@ -6,6 +6,7 @@ import AppKit
 /// and reverting to "system" (nil) doesn't update windows that are already open.
 /// Ending text input when clicking outside a field (e.g. the goal in Settings) is also done here. macOS keeps the cursor by default,
 /// and SwiftUI has no way to receive "a click anywhere in the window".
+/// The gliding caret for one-line fields starts here too, since it watches every window (`FieldEditorCaret.swift`).
 /// Window tabs (grouping windows into tabs) are also disabled here. Left on, the View menu only gains unused tab items, and SwiftUI can't turn them off.
 final class AppDelegate: NSObject, NSApplicationDelegate {
   private var themeObserver: NSObjectProtocol?
@@ -18,6 +19,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     applyTheme()
+    FieldEditorCaret.shared.start()
     themeObserver = NotificationCenter.default.addObserver(
       forName: UserDefaults.didChangeNotification, object: nil, queue: .main
     ) { [weak self] _ in

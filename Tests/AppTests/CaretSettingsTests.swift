@@ -39,7 +39,5 @@ final class CaretSettingsTests: XCTestCase {
     let caret = textView.caretRect(in: line)
     XCTAssertEqual(caret.width, 4)
     XCTAssertEqual(caret.height, (17 * 1.5).rounded())
-    // Even a thick caret leaves no trail: the redraw rect is widened to width + 1 pt.
-    XCTAssertEqual(textView.widenedForCaret(NSRect(x: 0, y: 0, width: 1, height: 30)).width, 5)
   }
 }
