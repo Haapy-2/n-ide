@@ -15,6 +15,8 @@ final class ProjectModel {
   @ObservationIgnored let queue: SaveQueue
   @ObservationIgnored let autosaver: EpisodeAutosaver
   @ObservationIgnored let counter: CharacterCounter
+  /// Sidebar picture panel's "used in" index. Idle while the panel is closed.
+  @ObservationIgnored let imageUsage: ImageUsageIndex
   @ObservationIgnored private var projectChange = 0
   /// Episodes being moved to the trash. Even before leaving the list, replace all won't write to them.
   @ObservationIgnored private var leaving: Set<EpisodeID> = []
@@ -58,6 +60,7 @@ final class ProjectModel {
       project.episodes.map { ($0.id, EpisodeCountBox($0.characterCount)) }, uniquingKeysWith: { first, _ in first })
     autosaver = EpisodeAutosaver(store: store, queue: queue, delay: autosaveDelay)
     counter = CharacterCounter(interval: countDelay)
+    imageUsage = ImageUsageIndex(store: store)
     counter.onCount = { [weak self] id, count in self?.recordCount(count, for: id) }
     // Trash moves and undo file moves are included too. Quitting midway would leave files moved but still in the list (project.json).
     autosaver.hasProjectWork = { [weak self] in

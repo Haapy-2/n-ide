@@ -131,7 +131,7 @@ final class EditorImages {
   }
 
   /// An iCloud file whose contents aren't on this Mac yet. Reads only metadata, so it doesn't trigger the download itself.
-  nonisolated private static func awaitsDownload(_ url: URL) -> Bool {
+  nonisolated static func awaitsDownload(_ url: URL) -> Bool {
     guard let values = try? url.resourceValues(forKeys: [.isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey]),
       values.isUbiquitousItem == true, let status = values.ubiquitousItemDownloadingStatus
     else { return false }
@@ -158,7 +158,7 @@ final class EditorImages {
     return orientation >= 5 ? CGSize(width: height, height: width) : CGSize(width: width, height: height)
   }
 
-  nonisolated private static func decodeThumbnail(_ url: URL, maxPixel: Int) -> CGImage? {
+  nonisolated static func decodeThumbnail(_ url: URL, maxPixel: Int) -> CGImage? {
     guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else {
       return nil
     }

@@ -13,6 +13,8 @@ final class ManuscriptLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
     didSet { if imagePadding != oldValue, !imageLines.entries.isEmpty { invalidateAllImageLines() } }
   }
   static let boxHeight: CGFloat = 96
+  /// Some line became, stopped being or changed as an image line (also when a body loads). Not called for plain typing.
+  var onImageLinesChanged: () -> Void = {}
 
   // NSLayoutManager isn't main-actor isolated, so overrides are nonisolated. The editor lays out and draws only on the main thread.
   nonisolated override init() {
@@ -103,6 +105,8 @@ final class ManuscriptLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
     if let changed, NSMaxRange(changed) <= textStorage.length {
       invalidateGlyphs(forCharacterRange: changed, changeInLength: 0, actualCharacterRange: nil)
       invalidateLayout(forCharacterRange: changed, actualCharacterRange: nil)
+      // Listeners update SwiftUI state, which must not happen while the text storage is mid-edit.
+      DispatchQueue.main.async { MainActor.assumeIsolated { manager.onImageLinesChanged() } }
     }
   }
 

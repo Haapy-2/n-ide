@@ -202,7 +202,11 @@ struct WorkspaceView: View {
     }
     // Finish pending saves on window close (a Task retains the saver, so saving completes even after the window is gone).
     .onChange(of: appearsActive, initial: true) {
-      if appearsActive, let model { ActiveWorkspace.shared.activate(model, undoManager: undoManager) }
+      if appearsActive, let model {
+        ActiveWorkspace.shared.activate(model, undoManager: undoManager)
+        // Bodies or pictures may have changed outside the app meanwhile (no-op while the picture panel is closed).
+        model.imageUsage.rescan(texts: model.autosaver.searchTexts())
+      }
     }
     .onDisappear {
       if let model { ActiveWorkspace.shared.deactivate(model) }
@@ -240,33 +244,57 @@ struct WorkspaceView: View {
         onShowReplaced: { showReplaced($0) },
         onClose: { closeSearch() })
     } else {
-      EpisodeList(
-        episodes: project.episodes,
-        groups: project.groups,
-        selection: $selection,
-        marked: $marked,
-        measuredInset: $listInset,
-        onRename: model == nil ? nil : { beginRename($0) },
-        onBatchRename: model == nil ? nil : { batchRenaming = .init(episodeIDs: $0) },
-        onTrash: model == nil ? nil : { trashing = $0 },
-        onSetGoal: model == nil ? nil : { beginSetGoal($0) },
-        onAddAfter: model == nil ? nil : { id in addEpisode(after: id) },
-        onMove: model == nil ? nil : { source, destination in
-          Task {
-            await model?.moveEpisodes(
-              rows: source, before: destination, collapsed: EpisodeList.collapsedGroups(collapsedText),
-              undoManager: undoManager)
-          }
-        },
-        onGroup: model == nil ? nil : { beginGrouping($0) },
-        onUngroup: model == nil ? nil : { group in Task { await model?.ungroup(group, undoManager: undoManager) } },
-        onRenameGroup: model == nil ? nil : { beginRenamingGroup($0) },
-        onAddToGroup: model == nil ? nil : { ids, group in
-          Task { await model?.addEpisodes(ids, to: group, undoManager: undoManager) }
-        },
-        onUndoCommand: model == nil ? nil : { requestUndo(isRedo: $0) },
-        countBox: model.map { model in { model.countBox(for: $0) } })
+      SidebarSections {
+        episodeList
+      } images: {
+        if let model {
+          ImagePanel(
+            index: model.imageUsage, project: model.store.layout,
+            inset: listInset ?? TrafficLightOffsetReader.contentInset(for: nil),
+            texts: { model.autosaver.searchTexts() },
+            episodes: project.episodes.map(\.id), names: project.images,
+            onReveal: { revealImage($0) })
+        }
+      }
     }
+  }
+
+  /// Go to a picture line from the picture panel. Same path as a search result, matching the line as written.
+  private func revealImage(_ use: ImageUsage.FirstUse) {
+    guard project.episodes.contains(where: { $0.id == use.episodeID }) else { return }
+    selection = use.episodeID
+    reveal = TextReveal(
+      episodeID: use.episodeID, location: use.occurrence.range.location, length: use.occurrence.range.length,
+      query: use.occurrence.line, caseSensitive: true)
+  }
+
+  private var episodeList: some View {
+    EpisodeList(
+      episodes: project.episodes,
+      groups: project.groups,
+      selection: $selection,
+      marked: $marked,
+      measuredInset: $listInset,
+      onRename: model == nil ? nil : { beginRename($0) },
+      onBatchRename: model == nil ? nil : { batchRenaming = .init(episodeIDs: $0) },
+      onTrash: model == nil ? nil : { trashing = $0 },
+      onSetGoal: model == nil ? nil : { beginSetGoal($0) },
+      onAddAfter: model == nil ? nil : { id in addEpisode(after: id) },
+      onMove: model == nil ? nil : { source, destination in
+        Task {
+          await model?.moveEpisodes(
+            rows: source, before: destination, collapsed: EpisodeList.collapsedGroups(collapsedText),
+            undoManager: undoManager)
+        }
+      },
+      onGroup: model == nil ? nil : { beginGrouping($0) },
+      onUngroup: model == nil ? nil : { group in Task { await model?.ungroup(group, undoManager: undoManager) } },
+      onRenameGroup: model == nil ? nil : { beginRenamingGroup($0) },
+      onAddToGroup: model == nil ? nil : { ids, group in
+        Task { await model?.addEpisodes(ids, to: group, undoManager: undoManager) }
+      },
+      onUndoCommand: model == nil ? nil : { requestUndo(isRedo: $0) },
+      countBox: model.map { model in { model.countBox(for: $0) } })
   }
 
   /// Selection after the episode list changes (trash, ⌘Z, outside edits). If the viewed episode vanished, the one at the same position (or above);
@@ -353,7 +381,11 @@ struct WorkspaceView: View {
         reveal: reveal,
         onShown: { episodeShown($0) },
         onNotice: { toasts.show($0, systemImage: "exclamationmark.circle") },
-        onImagesAdded: { model.addImageNames($0) })
+        onImagesAdded: {
+          model.addImageNames($0)
+          model.imageUsage.refreshFiles()
+        },
+        onImageLinesChanged: { model.imageUsage.update($0, occurrences: $1) })
     } else {
       Color.clear
     }

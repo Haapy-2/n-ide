@@ -4,26 +4,26 @@
 
 ## 지금 상태
 
-- **만든 것**: 1~13단계, 회차 묶음, 안전 단계 1~5, 13-1(여러 회차 이름 바꾸기), 13-2(⌘D 여러 커서), 14-1 ②(NovelCore 그림 줄 `ImageLine`), 14-1 ③a(그림 표시·한 덩어리 규칙·깨진 링크 상자), 14-1 ③b(그림 넣기: 메뉴·붙여 넣기·끌어 놓기, 깨진 상자 메뉴). 단계별 내용은 [HISTORY.md](HISTORY.md).
-- **마지막 확인**(2026-11-29): 빌드 성공, 테스트 통과(NovelCore 275개·앱 356개, 건너뜀 17, 작가의 하루 시뮬레이션 포함), NovelCore iOS 빌드 성공. 실제 앱 확인 목록(`docs/checklist-real-app.md`) 14항목 모두 통과.
+- **만든 것**: 1~13단계, 회차 묶음, 안전 단계 1~5, 13-1(여러 회차 이름 바꾸기), 13-2(⌘D 여러 커서), 14-1 ②(NovelCore 그림 줄 `ImageLine`), 14-1 ③a(그림 표시·한 덩어리 규칙·깨진 링크 상자), 14-1 ③b(그림 넣기: 메뉴·붙여 넣기·끌어 놓기, 깨진 상자 메뉴), 14-1 ③-1a(사이드바 그림 칸 뼈대). 단계별 내용은 [HISTORY.md](HISTORY.md).
+- **마지막 확인**(2026-11-29): 빌드 성공, 테스트 통과(NovelCore 285개·앱 356개, 건너뜀 17, 작가의 하루 시뮬레이션 포함), NovelCore iOS 빌드 성공. 실제 앱 확인 목록(`docs/checklist-real-app.md`) 14항목 모두 통과.
 - **설계만 끝, 코드 없음**: 삽화 앱 쪽(PLAN 19장, 14-1 ③~⑥), 자료·플롯(PLAN 20장, 15단계). 결정 30~41·52·53, 그 단계에서 물을 것은 미결정 42~47·54.
-- **성능**: 마지막 `Scripts/perf.sh` 전체는 2026-11-29(미끄러지는 커서 뒤). 32항목 모두 통과(앱 실행 478.1ms), 키 입력 p95 1.3ms·커서 100개 4.6ms. 표와 메모는 [perf-history.md](perf-history.md).
+- **성능**: 마지막 `Scripts/perf.sh` 전체는 2026-11-29(③-1a 그림 칸 뒤). 32항목 모두 통과(앱 실행 473.2ms), 키 입력 p95 1.2ms·커서 100개 4.5ms. 표와 메모는 [perf-history.md](perf-history.md).
 - **검증 도구 함정**: 실제 앱 실행과 `keys`는 샌드박스 밖에서. 한글 자판에서 컴퓨터 유스 `cmd+글자`는 키 코드 0. 사이드바 회차 줄 `app_click`은 회차를 바꾸지 않으니 회차 메뉴를 쓴다. 백그라운드 `app_menu`는 붙여넣기를 거절해 전체 화면 제어로 편집 메뉴를 클릭한다. 클립보드는 AppKit(`swift -e`)으로 올린다(osascript는 비었음). 열기 창은 다른 프로세스라 글자를 못 친다. 백그라운드 `app_drag`로는 목록 끌기가 시작되지 않는다(전체 화면 제어로 천천히).
 - **화면 스크린샷**: 실제 앱 화면 86장이 `docs/ui/` 영역별 폴더, 목록은 `docs/ui/README.md`. `docs/design-snapshots/`는 화면 밖에서 그린 그림이라 사이드바가 하얗다.
 
 ## 지금 하는 일
 
-미끄러지는 커서와 ⌥클릭 커서(2026-11-29) 끝: `CaretLayer.swift`·`FieldEditorCaret.swift`·`MultiCursorClick.swift`. 실제 앱에서 ⌥클릭·한 줄 입력 칸 일부·가만히 있을 때 CPU는 못 봄 → [checklist-manual.md](checklist-manual.md) "⌥클릭 커서"·"미끄러지는 커서". 사용자가 손 확인 뒤 타자 때 느낌을 알려 주면 조정.
+14-1 ③-1a 끝(사이드바 그림 칸 뼈대, 2026-11-29). 다음은 **③-1b**: 그림 칸 줄을 본문으로 끌어 놓기(파일 복사 없이 `ImageLine.markdown(fileName:)` 줄만, 넣기 순서는 `ManuscriptTextView.insertImages`와 같게), Finder에서 칸으로 끌어 놓기(작품에 추가만, `ImageImporter`), 스페이스로 큰 미리 보기. 그다음 **③-1c** 오른쪽 클릭 메뉴(`이름 바꾸기…` ⌘Z, `쓰인 곳 보기`, `Finder에서 보기`+안내, `다른 그림으로 바꾸기`, 안 쓰는 그림만 `휴지통으로`). ③-1c에서 물을 것: `다른 그림으로 바꾸기`를 새 파일 + 모든 회차 줄 바꾸기로 할지(결정 34 때문), `쓰인 곳 보기`를 어떤 화면으로.
 
-14-1 ③b 끝(그림 넣기). 다음은 **③-1 사이드바 구역(회차/그림)과 그림 칸**(PLAN 19장 8번): 이름은 `project.json` `images`(③b에서 넣을 때 원래 파일 이름으로 채움, `ProjectModel.addImageNames`), 썸네일 28pt는 `EditorImages`와 같은 ImageIO 방식, "쓰인 회차"는 메인 밖 색인. 그림 칸에서 본문으로 끌어 놓기는 `ManuscriptTextView.insertImages`와 같은 넣기 순서를 쓰되 파일 복사 없이 줄만. 코드 자리: 넣기 `App/Editor/ImageInsertion.swift`·`ImageImporter.swift`, NovelCore `ImageImport.swift`. 손 확인 거리(끌어 놓기·열기 창·깨진 상자 메뉴)는 [checklist-manual.md](checklist-manual.md) ③b. 실험 코드 `build/experiments/image-line/`(git 밖)은 지워도 된다.
+코드 자리: 칸 `App/Images/ImagePanel.swift`, 색인 `App/Images/ImageUsageIndex.swift`(칸을 펼쳤을 때만 일함, 편집 중 회차는 `ManuscriptLayoutManager.onImageLinesChanged`), 구역 틀 `App/Workspace/SidebarSections.swift`(`GeometryReader`를 쓰면 앱 실행이 20ms 느려짐, `.layoutPriority`는 맨 바깥에), NovelCore `ImageUsage.swift`. 실제 앱에서 그림 칸을 시험하려면 검증 작품 `images/`에 그림과 회차 파일에 그림 줄을 넣고 칸을 펼친다(줄 누르기는 `app_click`의 AXPress로 됨, 칸 높이 끌기는 백그라운드 `app_drag`가 될 때도 안 될 때도 있음).
 
-**그림 기능 남은 확인**: iCloud에서 내려받지 않은 그림(F)은 테스트로 만들 수 없어 코드로만 확인했다. iCloud 작품에서 손으로 본다([checklist-manual.md](checklist-manual.md) ③b).
+손 확인 거리: [checklist-manual.md](checklist-manual.md) "③-1a 그림 칸"·"⌥클릭 커서"·"미끄러지는 커서"·"③b". iCloud 미다운로드 그림은 테스트로 만들 수 없어 손으로 본다.
 
 ## 다음 할 일
 
 결정 30의 순서 중 남은 것:
 
-1. 19장 7번 순서대로 삽화(14-1): ③-1 그림 칸 → ④ → ⑤ → ⑥. ⑥에서 그림 회차 메모리·가만히 있을 때 CPU 측정과 `make-dummy-novel` 그림 옵션(③a는 테스트가 build/tmp에 그림 작품을 만들어 키 입력·전환만 잼). 
+1. 19장 7번 순서대로 삽화(14-1): ③-1b → ③-1c → ④ → ⑤ → ⑥. ⑥에서 그림 회차 메모리·가만히 있을 때 CPU 측정과 `make-dummy-novel` 그림 옵션(③a는 테스트가 build/tmp에 그림 작품을 만들어 키 입력·전환만 잼). 
 2. 20장 자료·플롯(15-1~15-6).
 
 1번 전에 아래 남은 일을 위 순서 어디에 넣을지 사용자와 다시 정한다:
@@ -48,8 +48,8 @@
 
 | 날짜 | 한 일 |
 |---|---|
+| 2026-11-29 | 14-1 ③-1a 사이드바 그림 칸: 회차 아래 "그림" 구역(기본 접힘, 높이 기억), 쓰인 회차 색인(칸을 펼쳤을 때만), 28pt 썸네일, 누르면 처음 쓰인 곳으로. 앱 실행 +20ms를 찾아 없앰. [log26-11-29](log/log26-11-29.md) |
 | 2026-11-29 | 클릭으로 옮긴 커서는 미끄러지지 않고 바로(본문·입력 칸), 방향키·타자는 그대로 미끄러짐. [log26-11-29](log/log26-11-29.md) |
 | 2026-11-29 | ⌥클릭으로 그 자리에 커서 더하기(⌘D 여러 커서와 같은 묶음), Esc는 맨 앞 하나만, ⌥끌기는 사각형 선택 그대로. [log26-11-29](log/log26-11-29.md) |
 | 2026-11-29 | 미끄러지는 커서: 본문·⌘D 여러 커서·한 줄 입력 칸 커서를 Core Animation 레이어로, 100ms 감속으로 미끄러짐(타자 때도), 동작 줄이기면 바로. 커서 자국 지우기 코드 지움. [log26-11-29](log/log26-11-29.md) |
 | 2026-11-28 | 나머지 버그 고침: U+2028 줄의 글자 수, 그림 넣은 직후 ⌘Q에 줄이 빠지던 것, 썸네일은 보이는 곳 ± 한 화면만, iCloud 미다운로드 그림을 메인에서 기다리지 않음, 스냅샷 비교에 "그림: 파일". [log26-11-28](log/log26-11-28.md) |
-| 2026-11-28 | 스냅샷 시간대 버그 고침: 새 이름은 UTC 시각(`…Z-auto.md`), 목록·정리는 실제 시각 순이라 시간대가 바뀌어도 최신 스냅샷이 먼저 지워지지 않음. 옛 이름도 그대로 읽음. [log26-11-28](log/log26-11-28.md) |

@@ -18,6 +18,8 @@ struct EpisodeEditorPane: View {
   var onNotice: (String) -> Void = { _ in }
   /// Picture files the editor just wrote into the project, for their names in `project.json`.
   var onImagesAdded: ([ImageMeta]) -> Void = { _ in }
+  /// The open episode's picture lines changed, for the sidebar picture panel.
+  var onImageLinesChanged: (EpisodeID, [ImageUsage.Occurrence]) -> Void = { _, _ in }
   @State private var content: ManuscriptEditor.Content?
   @State private var errorMessage: String?
   @State private var fade = StatusBarFade()
@@ -59,6 +61,11 @@ struct EpisodeEditorPane: View {
             onReady: {
               $0.project = autosaver.store.layout
               $0.onImagesAdded = onImagesAdded
+              let view = $0
+              view.manuscriptLayout?.onImageLinesChanged = { [weak view, weak autosaver] in
+                guard let view, let manager = view.manuscriptLayout, let id = autosaver?.episodeID else { return }
+                onImageLinesChanged(id, ImageUsage.occurrences(in: manager.imageLines, text: view.string as NSString))
+              }
               autosaver.attach($0)
               counter.attach($0)
             },

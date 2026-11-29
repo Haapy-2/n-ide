@@ -60,6 +60,9 @@ enum AppSettingKey {
   static let caretColorDark = "caretColorDark"
   /// Episode groups collapsed in the sidebar (GroupIDs joined by commas). Remembered on this Mac only.
   static let collapsedEpisodeGroups = "collapsedEpisodeGroups"
+  /// Sidebar picture panel open (default: closed) and its height in points. Remembered on this Mac only.
+  static let imagePanelExpanded = "imagePanelExpanded"
+  static let imagePanelHeight = "imagePanelHeight"
   /// Per-episode last caret / top-of-screen character and open time (`EpisodeViewStates`). Remembered on this Mac only.
   static let episodeViewStates = "episodeViewStates"
 }
