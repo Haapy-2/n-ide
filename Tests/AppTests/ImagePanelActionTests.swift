@@ -127,6 +127,66 @@ final class ImagePanelActionTests: XCTestCase {
     XCTAssertNotNil(model.errorMessage)
   }
 
+  /// Decision 57: a picture only an old snapshot points at stays, so restoring that snapshot never shows a broken box.
+  func testTrashKeepsAPictureOnlyASnapshotUses() async throws {
+    let model = try makeModel()
+    let file = try store.addImage(Data([1, 2]), fileExtension: "png")
+    let episode = try await model.addEpisode()
+    try store.writeSnapshot("옛 글\n![](../images/\(file))", episode: episode, kind: .auto)
+
+    do {
+      try await model.trashImage(fileName: file, undoManager: nil)
+      XCTFail("a snapshot-only picture must not move")
+    } catch let error as ImageInUse {
+      XCTAssertEqual(error.place, .snapshot)
+    }
+    XCTAssertTrue(exists(file))
+  }
+
+  /// The cleanup menu moves several pictures as one ⌘Z step, skipping one used meanwhile.
+  func testCleanupMovesAllUnusedAsOneUndoStep() async throws {
+    let model = try makeModel()
+    let one = try store.addImage(Data([1]), fileExtension: "png")
+    let two = try store.addImage(Data([2]), fileExtension: "jpg")
+    let used = try store.addImage(Data([3]), fileExtension: "png")
+    let episode = try await model.addEpisode()
+    try store.writeEpisode("가\n![](../images/\(used))", id: episode)
+    let undo = UndoManager()
+    undo.groupsByEvent = false
+
+    undo.beginUndoGrouping()
+    let result = await model.trashImages([one, two, used], actionName: "안 쓰는 그림 정리", undoManager: undo)
+    undo.endUndoGrouping()
+    XCTAssertEqual(result.moved, 2)
+    XCTAssertEqual(result.kept, [.manuscript])
+    XCTAssertFalse(exists(one))
+    XCTAssertFalse(exists(two))
+    XCTAssertTrue(exists(used))
+    XCTAssertEqual(undo.undoActionName, "안 쓰는 그림 정리")
+
+    undo.undo()
+    await model.finishFileUndos()
+    XCTAssertTrue(exists(one) && exists(two), "one ⌘Z brings both back")
+    XCTAssertFalse(undo.canUndo)
+    undo.redo()
+    await model.finishFileUndos()
+    XCTAssertFalse(exists(one) || exists(two))
+  }
+
+  func testCleanupMovesNothingWhenABodyCannotBeRead() async throws {
+    let model = try makeModel()
+    let file = try store.addImage(Data([1]), fileExtension: "png")
+    let episode = try await model.addEpisode()
+    let body = store.layout.episodeFile(episode)
+    try FileManager.default.removeItem(at: body)
+    try FileManager.default.createDirectory(at: body, withIntermediateDirectories: true)
+
+    let result = await model.trashImages([file], actionName: "안 쓰는 그림 정리", undoManager: nil)
+    XCTAssertEqual(result.moved, 0)
+    XCTAssertGreaterThan(result.unreadable, 0)
+    XCTAssertTrue(exists(file))
+  }
+
   // MARK: - Swap (decision 55)
 
   func testSwapRewritesOnlyThatPictureInEveryEpisodeWithASnapshotFirst() async throws {

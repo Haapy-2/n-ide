@@ -47,7 +47,7 @@ struct ImagePanelHost: View {
         Button("휴지통으로 이동", role: .destructive) { commitTrash() }
         Button("취소", role: .cancel) { trashing = nil }
       } message: {
-        Text("원고에 쓰이지 않는 그림이에요. 지난 스냅샷에는 남아 있을 수 있으니, 필요하면 ⌘Z나 휴지통에서 되살릴 수 있어요.")
+        Text("원고와 스냅샷 어디에도 쓰이지 않았는지 한 번 더 확인하고 옮겨요. ⌘Z나 휴지통에서 되살릴 수 있어요.")
       }
   }
 
@@ -121,8 +121,11 @@ struct ImagePanelHost: View {
       do {
         try await model.trashImage(fileName: row.fileName, undoManager: undoManager)
         toasts.show("휴지통으로 옮겼어요", systemImage: "trash")
-      } catch is ImageInUse {
-        toasts.show("그 사이 원고에 쓰여서 옮기지 않았어요", systemImage: "exclamationmark.circle")
+      } catch let error as ImageInUse {
+        toasts.show(error.place == .snapshot ? "스냅샷에 쓰여 있어서 남겨 뒀어요" : "그 사이 원고에 쓰여서 옮기지 않았어요",
+          systemImage: "exclamationmark.circle")
+      } catch is ImageScanIncomplete {
+        toasts.show("읽지 못한 원고나 스냅샷이 있어서 옮기지 않았어요", systemImage: "exclamationmark.circle")
       } catch {
         toasts.show("휴지통으로 옮기지 못했어요. 파일은 그대로예요.", systemImage: "exclamationmark.circle")
       }

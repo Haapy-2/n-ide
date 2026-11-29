@@ -57,6 +57,7 @@ struct WorkspaceView: View {
   @State private var reveal: TextReveal?
   /// `자르기·돌리기…` from a picture in the body (decision 56)
   @State private var bodyImageEdit: BodyImageEdit?
+  @State private var cleaningImages = false
   /// The window's undo history. The editor keeps per-episode histories, so ⌘Z uses this when the sidebar has focus.
   @Environment(\.undoManager) private var undoManager
   /// When this window comes to the front (key window), Settings shows this project's goal.
@@ -185,6 +186,16 @@ struct WorkspaceView: View {
               case .failure(let failure): toasts.show(failure.notice, systemImage: "exclamationmark.circle")
               }
             }
+          })
+      }
+    }
+    .sheet(isPresented: $cleaningImages) {
+      if let model {
+        ImageCleanupSheet(
+          model: model, onCancel: { cleaningImages = false },
+          onTrash: { files in
+            cleaningImages = false
+            trashUnusedImages(files, model: model)
           })
       }
     }
@@ -431,6 +442,7 @@ struct WorkspaceView: View {
       ungroupSelected: selection.flatMap { id in project.episodes.first { $0.id == id }?.group }.map { group in
         { Task { await model?.ungroup(group, undoManager: undoManager) } }
       },
+      cleanUpImages: model == nil ? nil : { cleaningImages = true },
       toggleSidebar: { columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly },
       isSidebarVisible: columnVisibility != .detailOnly)
   }
@@ -445,6 +457,13 @@ struct WorkspaceView: View {
     else { return nil }
     let id = episodes[index + step].id
     return { self.selection = id }
+  }
+
+  private func trashUnusedImages(_ files: [String], model: ProjectModel) {
+    Task {
+      let result = await model.trashImages(files, actionName: "안 쓰는 그림 정리", undoManager: undoManager)
+      toasts.show(ImageCleanupSheet.notice(result), systemImage: result.moved > 0 ? "trash" : "exclamationmark.circle")
+    }
   }
 
   private func addEpisode(after id: EpisodeID?) {

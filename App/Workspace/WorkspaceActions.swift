@@ -24,6 +24,8 @@ struct WorkspaceActions {
   var groupMarked: (() -> Void)?
   /// Ungroup the group containing the current episode. nil if not in a group.
   var ungroupSelected: (() -> Void)?
+  /// File menu "안 쓰는 그림 정리…": opens the cleanup sheet.
+  var cleanUpImages: (() -> Void)? = nil
   /// View menu hide/show sidebar (⌥⌘S)
   var toggleSidebar: (() -> Void)? = nil
   var isSidebarVisible = true

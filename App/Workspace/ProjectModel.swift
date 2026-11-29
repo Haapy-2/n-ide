@@ -344,64 +344,92 @@ final class ProjectModel {
     _ = startProjectSave()
   }
 
-  /// Move an unused picture file to the Trash (never a permanent delete). Its name stays in `project.json`, so ⌘Z brings back
-  /// both. The caller checks it is unused; a snapshot may still point at it, which the Trash keeps recoverable.
+  /// Move one unused picture file to the Trash (never a permanent delete). Its name stays in `project.json`, so ⌘Z brings back
+  /// both. Throws `ImageInUse` when a body or a snapshot points at it (decision 57).
   func trashImage(fileName: String, undoManager: UndoManager?) async throws {
-    let record = ImageTrashRecord(fileName: fileName)
-    try await moveImageToTrash(record)
-    registerImageRestore(record, undoManager: undoManager)
+    let result = await trashImages([fileName], actionName: "그림 휴지통으로 이동", undoManager: undoManager)
+    try result.throwIfNotMoved()
   }
 
-  /// Checks the manuscripts themselves, not the panel's index: the body has its own undo, so a picture can be used again
+  /// Move unused pictures to the Trash as one ⌘Z step. Each is rechecked right before moving, so one used meanwhile stays.
+  func trashImages(_ fileNames: [String], actionName: String, undoManager: UndoManager?) async -> ImageTrashResult {
+    let records = fileNames.map(ImageTrashRecord.init)
+    let result = await moveImagesToTrash(records)
+    let moved = records.filter { $0.trashedURL != nil }
+    if !moved.isEmpty { registerImageRestore(moved, actionName: actionName, undoManager: undoManager) }
+    return result
+  }
+
+  /// Checks the files themselves, not the panel's index: the body has its own undo, so a picture can be used again
   /// between a ⌘Z and a ⇧⌘Z in the panel, or while the panel is closed.
-  private func moveImageToTrash(_ record: ImageTrashRecord) async throws {
-    guard await !isImageUsed(record.fileName) else { throw ImageInUse() }
-    let file = store.layout.imageFile(named: record.fileName)
+  private func moveImagesToTrash(_ records: [ImageTrashRecord]) async -> ImageTrashResult {
+    var result = ImageTrashResult()
+    let scan = await scanImageUse()
+    guard scan.isComplete else {
+      result.unreadable = scan.unreadable.count
+      return result
+    }
     let moveToTrash = moveToTrash
-    record.trashedURL = try await Task.detached { try moveToTrash(file) }.value
+    for record in records {
+      if let place = scan.place(of: record.fileName) {
+        result.kept.append(place)
+        continue
+      }
+      let file = store.layout.imageFile(named: record.fileName)
+      do {
+        record.trashedURL = try await Task.detached { try moveToTrash(file) }.value
+        result.moved += 1
+      } catch {
+        result.failed += 1
+      }
+    }
     imageUsage.refreshFiles()
+    return result
   }
 
-  /// Whether any listed episode has a line pointing at `fileName`. Unsaved text wins over the file; an unreadable body counts as using it.
-  func isImageUsed(_ fileName: String) async -> Bool {
+  /// Every listed body (unsaved text first) and every snapshot, off the main thread.
+  func scanImageUse() async -> ImageCleanup.Scan {
     let store = store
     let texts = autosaver.searchTexts()
     let ids = project.episodes.map(\.id)
-    return await Task.detached(priority: .userInitiated) {
-      ids.contains { id in
-        guard let text = texts[id] ?? (try? store.readEpisode(id)) else { return true }
-        return ImageUsage.occurrences(in: text).contains { $0.fileName == fileName }
-      }
-    }.value
+    return await Task.detached(priority: .userInitiated) { store.scanImageUse(episodes: ids, liveTexts: texts) }.value
   }
 
-  /// Never replaces a file of the same name that appeared meanwhile (the move fails and says so).
-  private func restoreImage(_ record: ImageTrashRecord) async throws {
-    guard let trashed = record.trashedURL else { return }
-    let destination = store.layout.imageFile(named: record.fileName)
-    try await Task.detached { try FileManager.default.moveItem(at: trashed, to: destination) }.value
-    record.trashedURL = nil
+  /// Never replaces a file of the same name that appeared meanwhile (that move fails and says so; the others still come back).
+  private func restoreImages(_ records: [ImageTrashRecord]) async throws {
+    var firstError: Error?
+    for record in records {
+      guard let trashed = record.trashedURL else { continue }
+      let destination = store.layout.imageFile(named: record.fileName)
+      do {
+        try await Task.detached { try FileManager.default.moveItem(at: trashed, to: destination) }.value
+        record.trashedURL = nil
+      } catch {
+        firstError = firstError ?? error
+      }
+    }
     imageUsage.refreshFiles()
+    if let firstError { throw firstError }
   }
 
-  private func registerImageRestore(_ record: ImageTrashRecord, undoManager: UndoManager?) {
+  private func registerImageRestore(_ records: [ImageTrashRecord], actionName: String, undoManager: UndoManager?) {
     undoManager?.registerUndo(withTarget: self) { model in
       MainActor.assumeIsolated {
-        model.registerImageTrash(record, undoManager: undoManager)
-        model.enqueueFileUndo { try await model.restoreImage(record) }
+        model.registerImageTrash(records, actionName: actionName, undoManager: undoManager)
+        model.enqueueFileUndo { try await model.restoreImages(records) }
       }
     }
-    undoManager?.setActionName("그림 휴지통으로 이동")
+    undoManager?.setActionName(actionName)
   }
 
-  private func registerImageTrash(_ record: ImageTrashRecord, undoManager: UndoManager?) {
+  private func registerImageTrash(_ records: [ImageTrashRecord], actionName: String, undoManager: UndoManager?) {
     undoManager?.registerUndo(withTarget: self) { model in
       MainActor.assumeIsolated {
-        model.registerImageRestore(record, undoManager: undoManager)
-        model.enqueueFileUndo { try await model.moveImageToTrash(record) }
+        model.registerImageRestore(records, actionName: actionName, undoManager: undoManager)
+        model.enqueueFileUndo { try await model.moveImagesToTrash(records).throwIfNotMoved() }
       }
     }
-    undoManager?.setActionName("그림 휴지통으로 이동")
+    undoManager?.setActionName(actionName)
   }
 
   /// Move an episode to the trash. If it can't be trashed, change nothing and throw (no permanent delete as a substitute).
@@ -622,11 +650,39 @@ final class EpisodeCountBox {
   init(_ value: CharacterCount?) { self.value = value }
 }
 
-/// A picture file sent to the Trash, and where it went (to bring it back on ⌘Z).
+/// A picture a body or snapshot still points at, so it stayed in `images/`.
 struct ImageInUse: LocalizedError {
-  var errorDescription: String? { "원고에 쓰이고 있어서 휴지통으로 옮기지 않았어요." }
+  let place: ImageCleanup.Place
+
+  var errorDescription: String? {
+    switch place {
+    case .manuscript: "원고에 쓰이고 있어서 휴지통으로 옮기지 않았어요."
+    case .snapshot: "스냅샷에 쓰여 있어서 휴지통으로 옮기지 않았어요. 스냅샷을 되살려도 그림이 보이게 남겨 뒀어요."
+    }
+  }
 }
 
+/// A body, snapshot or folder couldn't be read, so nothing was called unused.
+struct ImageScanIncomplete: LocalizedError {
+  var errorDescription: String? { "읽지 못한 원고나 스냅샷이 있어서 그림을 옮기지 않았어요." }
+}
+
+struct ImageTrashResult {
+  var moved = 0
+  /// Where each picture left in place is used, in the order asked.
+  var kept: [ImageCleanup.Place] = []
+  var failed = 0
+  /// Files the scan couldn't read. Nonzero means nothing was moved.
+  var unreadable = 0
+
+  func throwIfNotMoved() throws {
+    if unreadable > 0 { throw ImageScanIncomplete() }
+    if let place = kept.first { throw ImageInUse(place: place) }
+    if failed > 0 { throw CocoaError(.fileWriteUnknown) }
+  }
+}
+
+/// A picture file sent to the Trash, and where it went (to bring it back on ⌘Z).
 private final class ImageTrashRecord {
   let fileName: String
   var trashedURL: URL?

@@ -37,6 +37,10 @@ struct ProjectCommands: Commands {
       Button(ShortcutCommand.showSnapshots.title) { actions?.showSnapshots?() }
         .keyboardShortcut(shortcuts.shortcut(.showSnapshots))
         .disabled(actions?.showSnapshots == nil)
+      Divider()
+      Button(ShortcutCommand.cleanUpImages.title) { actions?.cleanUpImages?() }
+        .keyboardShortcut(shortcuts.shortcut(.cleanUpImages))
+        .disabled(actions?.cleanUpImages == nil)
     }
   }
 
