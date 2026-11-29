@@ -83,7 +83,7 @@ extension DiffView {
   /// "그림: 표지" for an image line (its name, else the file name), nil for text.
   static func imageLabel(_ line: String, names: [ImageID: String] = [:]) -> String? {
     switch ImageLine.parse(line)?.source {
-    case .project(let fileName): "그림: \(names[ImageID(fileName: fileName)] ?? fileName)"
+    case .project(let fileName): "그림: \(ImageUsage.knownName(fileName: fileName, names: names) ?? fileName)"
     case .outside(let path): "그림(작품 밖): \(path)"
     case nil: nil
     }

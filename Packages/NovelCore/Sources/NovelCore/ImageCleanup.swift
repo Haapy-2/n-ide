@@ -24,17 +24,28 @@ public enum ImageCleanup {
 
     public var isComplete: Bool { unreadable.isEmpty }
 
+    /// Lines match files the way the disk does (`ImageUsage.FileNames`): a line naming `Cat.PNG` keeps `cat.png`.
     public func place(of fileName: String) -> Place? {
-      if inManuscripts.contains(fileName) { return .manuscript }
-      if inTrashedEpisodes.contains(fileName) { return .trashedEpisode }
-      if inSnapshots.contains(fileName) { return .snapshot }
-      return nil
+      places(of: [fileName])[fileName]
+    }
+
+    /// `place(of:)` for many files, building each lookup once. Files nothing points at are absent.
+    public func places(of files: [String]) -> [String: Place] {
+      let lookups: [(ImageUsage.FileNames, Place)] = [
+        (.init(inManuscripts), .manuscript), (.init(inTrashedEpisodes), .trashedEpisode), (.init(inSnapshots), .snapshot),
+      ]
+      var found: [String: Place] = [:]
+      for file in files {
+        found[file] = lookups.first { $0.0.match(file) != nil }?.1
+      }
+      return found
     }
 
     /// Files in `images/` that nothing points at, in the given order. Empty when the scan is incomplete.
     public func unused(_ files: [String]) -> [String] {
       guard isComplete else { return [] }
-      return files.filter { place(of: $0) == nil }
+      let used = places(of: files)
+      return files.filter { used[$0] == nil }
     }
   }
 }

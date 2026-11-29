@@ -20,6 +20,9 @@ final class ProjectModel {
   @ObservationIgnored private var projectChange = 0
   /// Episodes being moved to the trash. Even before leaving the list, replace all won't write to them.
   @ObservationIgnored private var leaving: Set<EpisodeID> = []
+  /// Episodes whose body file is on disk but not in the list yet (just created, coming back from the Trash).
+  /// Adopting unlisted files must skip them, or the same episode would join the list twice.
+  @ObservationIgnored private var arriving: Set<EpisodeID> = []
   /// Number of unfinished `project.json` saves
   @ObservationIgnored private var projectSaves = 0
   /// Per-episode counts (for display). Inside `project`, every count change would recompute every view reading `project`
@@ -110,6 +113,8 @@ final class ProjectModel {
     let episode = EpisodeMeta(title: "", goal: project.settings.defaultEpisodeGoal, group: group)
     let store = store
     let id = episode.id
+    arriving.insert(id)
+    defer { arriving.remove(id) }
     // The body file must exist first so there's never an episode in the list without a file.
     try await Task.detached { try store.writeEpisode("", id: id) }.value
     let index = after.flatMap { id in project.episodes.firstIndex { $0.id == id } }.map { $0 + 1 }
@@ -372,8 +377,9 @@ final class ProjectModel {
       return result
     }
     let moveToTrash = moveToTrash
+    let places = scan.places(of: records.map(\.fileName))
     for record in records {
-      if let place = scan.place(of: record.fileName) {
+      if let place = places[record.fileName] {
         result.kept.append(place)
         continue
       }
@@ -449,11 +455,11 @@ final class ProjectModel {
   /// Called after the project opens without blocking the screen. Episodes created or trashed during the search aren't added.
   func adoptUnlistedEpisodes() async -> Int {
     let store = store
-    let listed = Set(project.episodes.map(\.id))
+    let listed = Set(project.episodes.map(\.id)).union(arriving)
     guard let found = try? await Task.detached(operation: { try store.unlistedEpisodes(excluding: listed) }).value
     else { return 0 }
     let fresh = found.filter { id in
-      !project.episodes.contains { $0.id == id }
+      !project.episodes.contains { $0.id == id } && !arriving.contains(id)
         && FileManager.default.fileExists(atPath: store.layout.episodeFile(id).path(percentEncoded: false))
     }
     guard !fresh.isEmpty else { return 0 }
@@ -502,6 +508,8 @@ final class ProjectModel {
   /// Take it out of the trash back to its original position (the end if the list shrank). Never overwrite an existing file of the same name.
   private func restoreFromTrash(_ record: TrashRecord) async throws {
     guard !project.episodes.contains(where: { $0.id == record.episode.id }) else { return }
+    arriving.insert(record.episode.id)
+    defer { arriving.remove(record.episode.id) }
     if let trashed = record.trashedURL {
       let destination = store.layout.episodeFile(record.episode.id)
       try await Task.detached { try FileManager.default.moveItem(at: trashed, to: destination) }.value

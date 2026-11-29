@@ -42,9 +42,19 @@ public struct ImageLine: Equatable, Sendable {
     return .outside(path: path)
   }
 
-  /// Image line the app inserts. The file name is the app-made `<UUID>.<ext>`, so nothing needs encoding.
+  /// Image line the app inserts. App-made `<UUID>.<ext>` names come out unchanged; a file the writer put in `images/` themselves
+  /// (`스크린샷 … 3.12.45.png`, `a(1).png`) has the characters `parse` refuses percent-encoded, or its line would read as plain text.
+  /// Korean stays as is so the line is still readable in a text editor.
   public static func markdown(fileName: String) -> String {
-    "\(prefix)../images/\(fileName))"
+    var path = ""
+    for scalar in fileName.unicodeScalars {
+      if scalar.properties.isWhitespace || "()\"%".unicodeScalars.contains(scalar) {
+        path += String(scalar).utf8.map { String(format: "%%%02X", $0) }.joined()
+      } else {
+        path.unicodeScalars.append(scalar)
+      }
+    }
+    return "\(prefix)../images/\(path))"
   }
 
   /// Whether one paragraph of the body (range excluding the newline) is an image line. For callers checking every paragraph, like search:

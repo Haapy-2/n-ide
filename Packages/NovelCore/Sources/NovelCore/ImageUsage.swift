@@ -81,6 +81,7 @@ public enum ImageUsage {
   ) -> [Row] {
     let nameByID = Dictionary(names.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
     let fileByName = Dictionary(files.map { ($0.fileName, $0) }, uniquingKeysWith: { first, _ in first })
+    let fileNames = FileNames(files.map(\.fileName))
     var order: [String] = []
     var numbers: [String: [Int]] = [:]
     var firsts: [String: FirstUse] = [:]
@@ -95,8 +96,8 @@ public enum ImageUsage {
       }
     }
     func row(_ fileName: String) -> Row {
-      let known = nameByID[ImageID(fileName: fileName)]
-      let file = fileByName[fileName]
+      let known = knownName(fileName: fileName, names: nameByID)
+      let file = fileNames.match(fileName).flatMap { fileByName[$0] }
       return Row(
         fileName: fileName,
         name: known ?? recoveredName(fileName, added: file?.added, calendar: calendar),
@@ -106,7 +107,8 @@ public enum ImageUsage {
         firstUse: firsts[fileName])
     }
     let used = order.map(row)
-    let unused = files.map(\.fileName).filter { firsts[$0] == nil }.map(row)
+    let usedNames = FileNames(order)
+    let unused = files.map(\.fileName).filter { usedNames.match($0) == nil }.map(row)
       .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
     return used + unused
   }
@@ -115,7 +117,33 @@ public enum ImageUsage {
   public static func displayName(
     fileName: String, names: [ImageMeta], added: Date?, calendar: Calendar = .current
   ) -> String {
-    names.first { $0.id == ImageID(fileName: fileName) }?.name ?? recoveredName(fileName, added: added, calendar: calendar)
+    let byID = Dictionary(names.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
+    return knownName(fileName: fileName, names: byID) ?? recoveredName(fileName, added: added, calendar: calendar)
+  }
+
+  /// The writer's name from `project.json`, or nil. Also finds a name saved under the older ID that dropped the extension.
+  public static func knownName(fileName: String, names: [ImageID: String]) -> String? {
+    names[ImageID(fileName: fileName)] ?? names[ImageID.legacy(fileName: fileName)]
+  }
+
+  /// File names as the disk matches them. The default macOS disk ignores case, so a line naming `Cat.PNG` shows `cat.png`;
+  /// matching only exact names would call a shown picture missing, or offer it to the Trash as unused.
+  /// On a case-sensitive disk this only errs toward keeping a file.
+  public struct FileNames: Sendable {
+    private let exact: Set<String>
+    private let folded: [String: String]
+
+    public init(_ names: some Sequence<String>) {
+      exact = Set(names)
+      folded = Dictionary(exact.map { (Self.fold($0), $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The listed name `name` lands on, an exact match first. nil if none.
+    public func match(_ name: String) -> String? {
+      exact.contains(name) ? name : folded[Self.fold(name)]
+    }
+
+    private static func fold(_ name: String) -> String { name.folding(options: .caseInsensitive, locale: nil) }
   }
 
   /// A file the writer put in `images/` keeps its own name. An app-made UUID name means `project.json` lost it,

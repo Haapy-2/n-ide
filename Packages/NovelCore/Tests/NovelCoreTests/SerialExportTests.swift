@@ -44,12 +44,42 @@ struct SerialExportTests {
   }
 
   @Test func textThatOnlyLooksLikeAPictureStaysText() {
-    let text = "본문 \(line(a)) 중간\n![설명](../images/\(a))\n![](https://x.com/y.png)"
+    let text = "본문 \(line(a)) 중간\n![설명](../images/\(a))"
     let plan = SerialExport.plan(
       projectTitle: "x", episodes: [.init(number: 1, title: "", text: text)], totalEpisodes: 1, existing: [a])
     #expect(plan.folders[0].body == text)
     #expect(plan.folders[0].pictures.isEmpty)
     #expect(plan.folders[0].name == "001화")
+  }
+
+  /// Lines pointing outside the project show as pictures in the editor, so they get a number and are listed, never left as markdown.
+  @Test func outsideLinesAreNumberedAndListed() {
+    let text = "\(line(a))\n![](https://x.com/y.png)\n![](/Users/me/z.png)\n\(line(a))"
+    let plan = SerialExport.plan(
+      projectTitle: "x", episodes: [.init(number: 2, title: "", text: text)], totalEpisodes: 2, existing: [a])
+    #expect(plan.folders[0].body == "[그림 1]\n[그림 2]\n[그림 3]\n[그림 4]")
+    #expect(plan.folders[0].pictures.map(\.fileName) == ["그림 1.png", "그림 4.png"])
+    #expect(plan.missing.map(\.label) == ["2화 그림 2 (작품 밖 그림)", "2화 그림 3 (작품 밖 그림)"])
+    #expect(plan.missing.map(\.source) == ["https://x.com/y.png", "/Users/me/z.png"])
+  }
+
+  /// The default disk ignores case: a `Cat.PNG` line shows `cat.png`, so that file is exported rather than called missing.
+  @Test func lineFindsItsFileIgnoringCase() {
+    let plan = SerialExport.plan(
+      projectTitle: "x", episodes: [.init(number: 1, title: "", text: "![](../images/Cat.PNG)")], totalEpisodes: 1,
+      existing: ["cat.png"])
+    #expect(plan.folders[0].pictures.map(\.source) == ["cat.png"])
+    #expect(plan.missing.isEmpty)
+  }
+
+  /// The disk allows 255 bytes per name, and one emoji can be 25: names are capped by bytes as well as characters.
+  @Test func namesFitTheDiskLimitEvenWithEmoji() {
+    let title = String(repeating: "👨‍👩‍👧‍👦", count: 80)
+    #expect(SerialExport.folderName(number: 1, title: title, width: 5).utf8.count <= 255)
+    #expect(SerialExport.folderName(number: 1, title: String(repeating: "가", count: 200), width: 5).utf8.count <= 255)
+    let root = SerialExport.rootName(projectTitle: String(repeating: "❤️", count: 60), numbers: [9998, 9999])
+    #expect(SerialExport.uniqueName(root, pathExtension: "zip", taken: [root + ".zip"]).utf8.count <= 255)
+    #expect(SerialExport.folderName(number: 1, title: "👨‍👩‍👧‍👦 가족", width: 3) == "001화 👨‍👩‍👧‍👦 가족")
   }
 
   @Test func rootNameShowsTheRange() {

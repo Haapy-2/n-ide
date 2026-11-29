@@ -93,6 +93,15 @@ struct ImageUsageTests {
     #expect(!rows[0].isRecovered)
   }
 
+  /// The default disk ignores case, so the editor shows `cat.png` for a `Cat.PNG` line: the panel must not call it missing or unused.
+  @Test func lineMatchesItsFileIgnoringCase() {
+    let one = EpisodeID.make()
+    let rows = ImageUsage.rows(
+      episodes: [one], uses: [one: uses("![](../images/Cat.PNG)")], files: [.init(fileName: "cat.png")], names: [])
+    #expect(rows.map(\.fileName) == ["Cat.PNG"])
+    #expect(rows.map(\.isMissing) == [false])
+  }
+
   @Test func fileNotInProjectJSONIsRecoveredWithAReadableName() throws {
     var calendar = Calendar(identifier: .gregorian)
     calendar.timeZone = try #require(TimeZone(identifier: "Asia/Seoul"))

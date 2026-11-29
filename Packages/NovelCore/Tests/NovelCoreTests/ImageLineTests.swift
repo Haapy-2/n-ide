@@ -13,6 +13,18 @@ struct ImageLineTests {
     #expect(ImageLine.parse(line)?.source == .project(fileName: "\(id).png"))
   }
 
+  /// Files the writer put in `images/` keep names the parser would refuse raw (spaces, brackets, `%`): encoded, they still read back.
+  @Test func writerNamedFilesRoundTrip() {
+    let names = [
+      "스크린샷 2026-11-29 오후 3.12.45.png", "a(1).png", "100%.png", "a%20b.png", "따옴표\".png", "탭\t.png",
+      "전각\u{3000}공백.png", "끝 .png",
+    ]
+    for name in names {
+      #expect(ImageLine.parse(ImageLine.markdown(fileName: name))?.source == .project(fileName: name), "\(name)")
+    }
+    #expect(ImageLine.markdown(fileName: "표지 1.png") == "![](../images/표지%201.png)")
+  }
+
   @Test func imagesFolderWithoutDotsIsInProject() {
     #expect(ImageLine.parse("![](images/a.jpg)")?.source == .project(fileName: "a.jpg"))
   }
@@ -155,5 +167,20 @@ struct ImageLineTests {
     #expect(ImageMeta.name(fromOriginalFileName: ".png") == ".png")
     #expect(ImageMeta.name(fromOriginalFileName: "  ") == "그림")
     #expect(ImageID(fileName: "\(id).heic").rawValue == id)
+    #expect(ImageID(fileName: "\(id.uppercased()).heic").rawValue == id)
+  }
+
+  /// `표지.png` and `표지.jpg` are two pictures, so renaming one must not rename the other.
+  @Test func writerFilesWithTheSameBaseHaveTheirOwnIDs() {
+    #expect(ImageID(fileName: "표지.png") != ImageID(fileName: "표지.jpg"))
+    #expect(ImageID(fileName: "표지.png").rawValue == "표지.png")
+  }
+
+  /// A name saved under the older extensionless ID still shows until the writer renames that picture again.
+  @Test func nameSavedUnderTheOlderIDStillApplies() {
+    let names = [ImageID(rawValue: "표지"): "옛 이름", ImageID(rawValue: "지도.png"): "새 이름"]
+    #expect(ImageUsage.knownName(fileName: "표지.png", names: names) == "옛 이름")
+    #expect(ImageUsage.knownName(fileName: "지도.png", names: names) == "새 이름")
+    #expect(ImageUsage.knownName(fileName: "없음.png", names: names) == nil)
   }
 }

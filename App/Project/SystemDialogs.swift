@@ -62,7 +62,7 @@ enum SystemDialogs {
   /// Pictures a line points at but `images/` lacks (`3화 그림 2`). true = export without them.
   static func confirmMissingPictures(_ labels: [String]) -> Bool {
     let alert = NSAlert()
-    alert.messageText = "찾을 수 없는 그림이 \(labels.count)개 있어요"
+    alert.messageText = "함께 내보낼 수 없는 그림이 \(labels.count)개 있어요"
     let shown = labels.prefix(10).map { "· \($0)" }
     let more = labels.count > 10 ? ["· 그 밖에 \(labels.count - 10)개"] : []
     alert.informativeText = (shown + more).joined(separator: "\n")

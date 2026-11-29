@@ -41,40 +41,51 @@ public enum SerialExport {
   public struct Missing: Equatable, Sendable {
     public let episodeNumber: Int
     public let pictureNumber: Int
+    /// File name in `images/`, or the path of a line pointing outside the project.
     public let source: String
+    /// The line points outside the project (G4). Its picture is never copied in, just like a missing file.
+    public let isOutside: Bool
 
     /// `3화 그림 2` (no particle after it: `그림 1을` / `그림 2를` depends on how the number is read)
-    public var label: String { "\(episodeNumber)화 그림 \(pictureNumber)" }
+    public var label: String { "\(episodeNumber)화 그림 \(pictureNumber)" + (isOutside ? " (작품 밖 그림)" : "") }
   }
 
   public struct Plan: Equatable, Sendable {
     public let rootName: String
     public let folders: [Folder]
-    /// Lines whose file isn't in `images/`. They keep their `[그림 N]` so later numbers don't shift; only the file is left out.
+    /// Lines whose file isn't in `images/`, or that point outside the project. They keep their `[그림 N]` so later numbers
+    /// don't shift; only the file is left out.
     public let missing: [Missing]
   }
 
   public static let bodyFileName = "본문.txt"
 
   /// `existing` = file names in `images/`. `totalEpisodes` sets the number width (`012화` up to 999, `0012화` beyond).
+  /// Every line the editor shows as a picture gets a number, outside ones too: left as markdown they would be pasted onto the site.
   public static func plan(
     projectTitle: String, episodes: [Episode], totalEpisodes: Int, existing: Set<String>
   ) -> Plan {
     let width = max(3, String(max(totalEpisodes, episodes.map(\.number).max() ?? 0)).count)
     var missing: [Missing] = []
+    let files = ImageUsage.FileNames(existing)
     let folders = episodes.map { episode in
-      let occurrences = ImageUsage.occurrences(in: episode.text)
+      let occurrences = ImageLine.mayContainImageLine(episode.text) ? ImageLine.occurrences(in: episode.text) : []
       var body = episode.text as NSString
       var pictures: [Picture] = []
       for (index, occurrence) in occurrences.enumerated() {
         let number = index + 1
-        let ext = (occurrence.fileName as NSString).pathExtension.lowercased()
-        let converts = ext == "heic" || ext == "heif"
-        if existing.contains(occurrence.fileName) {
+        switch occurrence.line.source {
+        case .project(let name):
+          guard let file = files.match(name) else {
+            missing.append(Missing(episodeNumber: episode.number, pictureNumber: number, source: name, isOutside: false))
+            continue
+          }
+          let ext = (file as NSString).pathExtension.lowercased()
+          let converts = ext == "heic" || ext == "heif"
           let suffix = converts ? ".jpg" : ext.isEmpty ? "" : ".\(ext)"
-          pictures.append(Picture(source: occurrence.fileName, fileName: "그림 \(number)\(suffix)", convertsToJPEG: converts))
-        } else {
-          missing.append(Missing(episodeNumber: episode.number, pictureNumber: number, source: occurrence.fileName))
+          pictures.append(Picture(source: file, fileName: "그림 \(number)\(suffix)", convertsToJPEG: converts))
+        case .outside(let path):
+          missing.append(Missing(episodeNumber: episode.number, pictureNumber: number, source: path, isOutside: true))
         }
       }
       // Back to front, so earlier ranges stay valid.
@@ -93,7 +104,7 @@ public enum SerialExport {
   static func folderName(number: Int, title: String, width: Int) -> String {
     let digits = String(number)
     let label = String(repeating: "0", count: max(0, width - digits.count)) + digits + "화"
-    let clean = safeName(extraTitle(number: number, title: title) ?? "", limit: 80)
+    let clean = safeName(extraTitle(number: number, title: title) ?? "", limit: 80, maxBytes: 240)
     return clean.isEmpty ? label : "\(label) \(clean)"
   }
 
@@ -105,7 +116,7 @@ public enum SerialExport {
 
   /// `연재_작품_12-14화`, `연재_작품_12화` for one episode.
   static func rootName(projectTitle: String, numbers: [Int]) -> String {
-    let title = safeName(projectTitle, limit: 60)
+    let title = safeName(projectTitle, limit: 60, maxBytes: 180)
     let range: String
     if let first = numbers.min(), let last = numbers.max() {
       range = first == last ? "\(first)화" : "\(first)-\(last)화"
@@ -116,13 +127,22 @@ public enum SerialExport {
   }
 
   /// A name Finder, zip and Windows all accept: no `/ \ : * ? " < > |` or control characters, no leading dot, not too long.
-  static func safeName(_ text: String, limit: Int) -> String {
+  /// The disk's limit is 255 UTF-8 bytes, not characters: one emoji can be 25 bytes, so `maxBytes` caps it too
+  /// (the default leaves room for a `0012화 ` folder number).
+  static func safeName(_ text: String, limit: Int, maxBytes: Int = 240) -> String {
     let banned = Set("/\\:*?\"<>|")
     let replaced = String(text.precomposedStringWithCanonicalMapping.map { banned.contains($0) || $0.isNewline ? " " : $0 })
       .filter { !($0.unicodeScalars.first.map(CharacterSet.controlCharacters.contains) ?? false) }
     var clean = replaced.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     while clean.hasPrefix(".") { clean.removeFirst() }
-    clean = String(clean.prefix(limit)).trimmingCharacters(in: .whitespaces)
+    var cut = ""
+    var bytes = 0
+    for character in clean.prefix(limit) {
+      bytes += character.utf8.count
+      guard bytes <= maxBytes else { break }
+      cut.append(character)
+    }
+    clean = cut.trimmingCharacters(in: .whitespaces)
     while clean.hasSuffix(".") { clean.removeLast() }
     return clean
   }

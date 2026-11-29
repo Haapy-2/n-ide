@@ -229,7 +229,8 @@ struct ImageCleanupSheet: View {
           name: ImageUsage.displayName(fileName: file.fileName, names: names, added: file.added), bytes: bytes)
       }
       .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    let kept = all.filter { [.snapshot, .trashedEpisode].contains(scan.place(of: $0.0.fileName)) }.count
+    let places = scan.places(of: all.map(\.0.fileName))
+    let kept = all.filter { [.snapshot, .trashedEpisode].contains(places[$0.0.fileName]) }.count
     picked = Set(candidates.map(\.fileName))
     phase = .ready(candidates: candidates, kept: kept)
   }

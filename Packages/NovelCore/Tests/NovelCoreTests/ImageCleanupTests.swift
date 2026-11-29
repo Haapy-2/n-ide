@@ -34,6 +34,18 @@ struct ImageCleanupTests {
     #expect(scan.unused([a, b, c, d]) == [c, d])
   }
 
+  /// The editor shows `cat.png` for a `Cat.PNG` line (the default disk ignores case), so it must never be offered to the Trash.
+  @Test func lineNamingTheFileInAnotherCaseKeepsIt() throws {
+    let folder = try TestFolder()
+    defer { folder.remove() }
+    let store = try makeStore(folder)
+    let id = EpisodeID.make()
+    try store.writeEpisode("본문\n![](../images/Cat.PNG)", id: id)
+    let scan = store.scanImageUse(liveTexts: [:])
+    #expect(scan.place(of: "cat.png") == .manuscript)
+    #expect(scan.unused(["cat.png", a]) == [a])
+  }
+
   @Test func unsavedTextWinsOverTheFile() throws {
     let folder = try TestFolder()
     defer { folder.remove() }

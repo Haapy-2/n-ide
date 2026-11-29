@@ -399,6 +399,33 @@ final class ImageInsertionTests: XCTestCase {
     XCTAssertEqual(imageFiles(), [existing])
   }
 
+  /// A file the writer put in `images/` themselves keeps names like `스크린샷 … 3.12.45.png`. Its line must still be a picture,
+  /// from the panel drag and from Finder, not markdown text.
+  func testWriterNamedPictureGoesInAsAPictureLine() async throws {
+    let name = "스크린샷 2026-11-29 오후 3.12.45 (1).png"
+    try FileManager.default.createDirectory(at: store.layout.imagesFolder, withIntermediateDirectories: true)
+    try picture(.png).write(to: store.layout.imageFile(named: name))
+    let pasteboard = NSPasteboard(name: .init("NovelEditorTests-\(UUID().uuidString)"))
+    defer { pasteboard.releaseGlobally() }
+    pasteboard.clearContents()
+    pasteboard.setString(ImageLine.markdown(fileName: name), forType: .string)
+    guard case .projectFile(let dragged)? = ImageImporter.projectPicture(on: pasteboard) else {
+      return XCTFail("panel picture expected")
+    }
+    XCTAssertEqual(dragged, name)
+
+    let (_, textView) = makeEditor("첫 줄")
+    textView.setSelectedRange(NSRange(location: 4, length: 0))
+    textView.insertImages([.projectFile(name)])
+    await waitUntil { textView.manuscriptLayout!.imageLines.entries.count == 1 }
+    textView.setSelectedRange(NSRange(location: (textView.string as NSString).length, length: 0))
+    textView.insertImages([.file(store.layout.imageFile(named: name))])
+    await waitUntil { textView.manuscriptLayout!.imageLines.entries.count == 2 }
+    let sources = textView.manuscriptLayout!.imageLines.entries.map(\.line.source)
+    XCTAssertEqual(sources, [.project(fileName: name), .project(fileName: name)])
+    XCTAssertEqual(imageFiles(), [name], "nothing is copied")
+  }
+
   func testPanelSourceWithAPathIsRefused() {
     XCTAssertThrowsError(try ImageImporter.write(.projectFile("../밖.png"), to: store))
     XCTAssertThrowsError(try ImageImporter.write(.projectFile("하위/그림.png"), to: store))

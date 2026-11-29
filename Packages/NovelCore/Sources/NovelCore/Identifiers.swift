@@ -40,9 +40,17 @@ public struct ImageID: Hashable, Codable, Sendable, CustomStringConvertible {
   public static func make() -> ImageID { ImageID(rawValue: UUID().uuidString.lowercased()) }
   public var description: String { rawValue }
 
-  /// ID from a file name inside `images/` (the part before the extension). The whole name if there's no extension.
+  /// ID from a file name inside `images/`: the UUID of an app-made `<UUID>.<ext>`, else the whole name.
+  /// A file the writer put there keeps its extension in the ID, so `표지.png` and `표지.jpg` don't share one name.
+  /// The UUID is lowercased like `make()`: the disk ignores case, so an uppercased line still shows that file and should keep its name.
   public init(fileName: String) {
-    rawValue = (fileName as NSString).deletingPathExtension
+    let base = (fileName as NSString).deletingPathExtension
+    rawValue = UUID(uuidString: base) != nil ? base.lowercased() : fileName
+  }
+
+  /// The ID the writer's own files had before they kept their extension (`표지`). Names saved under it still apply.
+  static func legacy(fileName: String) -> ImageID {
+    ImageID(rawValue: (fileName as NSString).deletingPathExtension)
   }
 
   public init(from decoder: Decoder) throws {
