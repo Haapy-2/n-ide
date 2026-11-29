@@ -7,11 +7,13 @@ import UniformTypeIdentifiers
 nonisolated enum ImageSource: Sendable {
   case file(URL)
   case data(Data)
+  /// A picture already in the project's `images/` (picture panel drag): only a line goes in, nothing is copied.
+  case projectFile(String)
 
   var originalName: String {
     switch self {
     case .file(let url): url.lastPathComponent
-    case .data: ""
+    case .data, .projectFile: ""
     }
   }
 }
@@ -21,7 +23,8 @@ nonisolated enum ImageSource: Sendable {
 enum ImageImporter {
   nonisolated struct Imported: Sendable {
     let fileName: String
-    let meta: ImageMeta
+    /// nil for a picture that was already in the project (its name is already in `project.json`, or it has none to give).
+    let meta: ImageMeta?
   }
 
   nonisolated enum Failure: Error {
@@ -31,8 +34,11 @@ enum ImageImporter {
   }
 
   nonisolated static func write(_ source: ImageSource, to store: ProjectStore) throws(Failure) -> Imported {
+    if let fileName = existingFileName(source, in: store) { return Imported(fileName: fileName, meta: nil) }
     let data: Data
     switch source {
+    case .projectFile:
+      throw .unreadable
     case .file(let url):
       guard let contents = try? Data(contentsOf: url, options: .mappedIfSafe) else { throw .unreadable }
       data = contents
@@ -49,6 +55,25 @@ enum ImageImporter {
     } catch {
       throw .writeFailed(error.localizedDescription)
     }
+  }
+
+  /// The file name when the source is already inside this project's `images/`, so it isn't copied a second time.
+  nonisolated private static func existingFileName(_ source: ImageSource, in store: ProjectStore) -> String? {
+    switch source {
+    case .projectFile(let name):
+      return ImageLine.parse(ImageLine.markdown(fileName: name))?.source == .project(fileName: name) ? name : nil
+    case .file(let url):
+      let folder = store.layout.imagesFolder.resolvingSymlinksInPath().path(percentEncoded: false)
+      let parent = url.deletingLastPathComponent().resolvingSymlinksInPath().path(percentEncoded: false)
+      guard trimmedSlash(folder) == trimmedSlash(parent) else { return nil }
+      return url.lastPathComponent
+    case .data:
+      return nil
+    }
+  }
+
+  nonisolated private static func trimmedSlash(_ path: String) -> String {
+    path.hasSuffix("/") ? String(path.dropLast()) : path
   }
 
   nonisolated private static func storable(_ data: Data) throws(Failure) -> (Data, String) {
@@ -69,6 +94,20 @@ enum ImageImporter {
     return (output as Data, "png")
   }
 
+  /// One notice for the pictures that couldn't be added, or nil when all went in.
+  static func failureNotice(_ results: [Result<Imported, Failure>]) -> String? {
+    let failures = results.compactMap { result -> ImageImporter.Failure? in
+      if case .failure(let failure) = result { return failure }
+      return nil
+    }
+    guard let first = failures.first else { return nil }
+    let some = failures.count < results.count ? "그림 \(failures.count)개는 " : "그림을 "
+    switch first {
+    case .unreadable: return some + "읽지 못해 넣지 않았어요. 그림 파일이 아니거나 iCloud에서 아직 내려받지 않았을 수 있어요."
+    case .writeFailed(let reason): return some + "작품 폴더에 저장하지 못했어요. \(reason)"
+    }
+  }
+
   // MARK: - Pasteboard
 
   /// Picture data types the editor accepts besides files.
@@ -87,6 +126,15 @@ enum ImageImporter {
       if let data = pasteboard.data(forType: type) { return [.data(data)] }
     }
     return nil
+  }
+
+  /// A dragged text that is exactly one project picture line (a picture panel row): that picture, with no copy.
+  /// The panel drags text rather than the file so Finder and the Trash can never take a picture the manuscript uses.
+  static func projectPicture(on pasteboard: NSPasteboard) -> ImageSource? {
+    guard let text = pasteboard.string(forType: .string), !text.contains("\n"),
+      case .project(let name)? = ImageLine.parse(text)?.source
+    else { return nil }
+    return .projectFile(name)
   }
 
   static func isImageFile(_ url: URL) -> Bool {

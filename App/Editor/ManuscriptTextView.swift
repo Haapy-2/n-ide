@@ -652,12 +652,13 @@ final class ManuscriptTextView: NSTextView {
       guard let nearest else { return }
       range = NSRange(location: nearest.location, length: nearest.length)
     }
-    setSelectedRange(range)
-    window?.makeFirstResponder(self)
+    let selection = target.besideMatch ? NSRange(location: NSMaxRange(range), length: 0) : range
+    setSelectedRange(selection)
+    if !target.besideMatch { window?.makeFirstResponder(self) }
     scrollRangeToVisible(range)
     // Right after an episode switch the body height isn't fully known. Center and show the yellow highlight one turn later.
     DispatchQueue.main.async { [weak self] in
-      guard let self, self.selectedRange() == range else { return }
+      guard let self, self.selectedRange() == selection else { return }
       self.centerVertically(on: range)
       self.showFindIndicator(for: range)
     }

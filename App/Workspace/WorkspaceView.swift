@@ -253,9 +253,26 @@ struct WorkspaceView: View {
             inset: listInset ?? TrafficLightOffsetReader.contentInset(for: nil),
             texts: { model.autosaver.searchTexts() },
             episodes: project.episodes.map(\.id), names: project.images,
-            onReveal: { revealImage($0) })
+            onReveal: { revealImage($0) },
+            onAddFiles: { addImageFiles($0) })
         }
       }
+    }
+  }
+
+  /// Finder pictures dropped on the picture panel: copied into `images/` with their names, no line (PLAN ch.19 #8).
+  /// The copy is written fully before the name is saved, so a quit in between leaves a "recovered" picture, never a broken one.
+  private func addImageFiles(_ urls: [URL]) {
+    guard let model else { return }
+    let store = model.store
+    Task {
+      let results = await Task.detached(priority: .userInitiated) {
+        urls.map { url in Result { () throws(ImageImporter.Failure) in try ImageImporter.write(.file(url), to: store) } }
+      }.value
+      let metas = results.compactMap { try? $0.get().meta }
+      if !metas.isEmpty { model.addImageNames(metas) }
+      model.imageUsage.refreshFiles()
+      if let notice = ImageImporter.failureNotice(results) { toasts.show(notice, systemImage: "exclamationmark.circle") }
     }
   }
 
@@ -265,7 +282,7 @@ struct WorkspaceView: View {
     selection = use.episodeID
     reveal = TextReveal(
       episodeID: use.episodeID, location: use.occurrence.range.location, length: use.occurrence.range.length,
-      query: use.occurrence.line, caseSensitive: true)
+      query: use.occurrence.line, caseSensitive: true, besideMatch: true)
   }
 
   private var episodeList: some View {

@@ -31,7 +31,10 @@ extension ManuscriptTextView {
 
   /// Picture files or data dropped on the editor go in at the drop point. False to let the text view handle the drop.
   func dropImages(_ info: NSDraggingInfo) -> Bool {
-    guard project != nil, let sources = ImageImporter.sources(on: info.draggingPasteboard) else { return false }
+    let pasteboard = info.draggingPasteboard
+    guard project != nil,
+      let sources = ImageImporter.projectPicture(on: pasteboard).map({ [$0] }) ?? ImageImporter.sources(on: pasteboard)
+    else { return false }
     let point = convert(info.draggingLocation, from: nil)
     window?.makeFirstResponder(self)
     finishComposition()
@@ -121,9 +124,10 @@ extension ManuscriptTextView {
       }.value
       guard let self else { return }
       let imported = results.compactMap { try? $0.get() }
-      if let notice = Self.failureNotice(results) { onNotice(notice) }
+      if let notice = ImageImporter.failureNotice(results) { onNotice(notice) }
       guard !imported.isEmpty else { return }
-      onImagesAdded(imported.map(\.meta))
+      let metas = imported.compactMap(\.meta)
+      if !metas.isEmpty { onImagesAdded(metas) }
       // Nothing ends composition when the window closes; stop waiting then instead of holding the editor forever.
       while hasMarkedText() {
         guard window != nil else { return }
@@ -131,19 +135,6 @@ extension ManuscriptTextView {
       }
       guard textGeneration == generation, project?.root == layout.root else { return }
       place(self, imported)
-    }
-  }
-
-  private static func failureNotice(_ results: [Result<ImageImporter.Imported, ImageImporter.Failure>]) -> String? {
-    let failures = results.compactMap { result -> ImageImporter.Failure? in
-      if case .failure(let failure) = result { return failure }
-      return nil
-    }
-    guard let first = failures.first else { return nil }
-    let some = failures.count < results.count ? "그림 \(failures.count)개는 " : "그림을 "
-    switch first {
-    case .unreadable: return some + "읽지 못해 넣지 않았어요. 그림 파일이 아니거나 iCloud에서 아직 내려받지 않았을 수 있어요."
-    case .writeFailed(let reason): return some + "작품 폴더에 저장하지 못했어요. \(reason)"
     }
   }
 

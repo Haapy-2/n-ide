@@ -76,8 +76,8 @@ final class ImageInsertionTests: XCTestCase {
       let imported = try ImageImporter.write(.file(writeFile("원본.\(ext)", data)), to: store)
       XCTAssertTrue(imported.fileName.hasSuffix(".\(ext)"))
       XCTAssertEqual(FileManager.default.contents(atPath: store.layout.imageFile(named: imported.fileName).path), data)
-      XCTAssertEqual(imported.meta.name, "원본")
-      XCTAssertEqual(imported.meta.id, ImageID(fileName: imported.fileName))
+      XCTAssertEqual(imported.meta?.name, "원본")
+      XCTAssertEqual(imported.meta?.id, ImageID(fileName: imported.fileName))
     }
   }
 
@@ -92,7 +92,7 @@ final class ImageInsertionTests: XCTestCase {
   func testCopiedPictureDataIsNamedPlainly() throws {
     let imported = try ImageImporter.write(.data(picture(.tiff)), to: store)
     XCTAssertTrue(imported.fileName.hasSuffix(".png"))
-    XCTAssertEqual(imported.meta.name, "그림")
+    XCTAssertEqual(imported.meta?.name, "그림")
   }
 
   func testNonImageIsRefusedAndWritesNothing() throws {
@@ -325,6 +325,48 @@ final class ImageInsertionTests: XCTestCase {
     XCTAssertEqual(lines.last, "둘째 줄")
     XCTAssertEqual(textView.manuscriptLayout!.imageLines.entries.count, 2)
     XCTAssertTrue(imageFiles().allSatisfy { $0.hasSuffix(".png") }, "GIF and TIFF are stored as PNG")
+  }
+
+  // MARK: - Pictures already in the project (picture panel, ③-1b)
+
+  func testPicturePanelDragAddsOnlyALineToTheSameFile() async throws {
+    let existing = try store.addImage(picture(.png), fileExtension: "png")
+    let pasteboard = NSPasteboard(name: .init("NovelEditorTests-\(UUID().uuidString)"))
+    defer { pasteboard.releaseGlobally() }
+    pasteboard.clearContents()
+    pasteboard.setString("![](../images/\(existing))", forType: .string)
+    guard case .projectFile(let name)? = ImageImporter.projectPicture(on: pasteboard) else {
+      return XCTFail("panel picture expected")
+    }
+    XCTAssertEqual(name, existing)
+    pasteboard.clearContents()
+    pasteboard.setString("앞 ![](../images/\(existing))", forType: .string)
+    XCTAssertNil(ImageImporter.projectPicture(on: pasteboard), "a picture mid-sentence stays text")
+    pasteboard.clearContents()
+    pasteboard.setString("![](/Users/me/밖.png)", forType: .string)
+    XCTAssertNil(ImageImporter.projectPicture(on: pasteboard), "outside paths are not project pictures")
+
+    let (_, textView) = makeEditor("첫 줄")
+    textView.setSelectedRange(NSRange(location: 4, length: 0))
+    textView.insertImages([.projectFile(existing)])
+    await waitUntil { textView.string.contains("![](") }
+    XCTAssertEqual(textView.string, "첫 줄\n![](../images/\(existing))")
+    XCTAssertEqual(imageFiles(), [existing], "nothing is copied")
+    XCTAssertTrue(added.isEmpty, "its name is already known, so project.json isn't touched")
+  }
+
+  func testFinderFileAlreadyInImagesIsNotCopiedAgain() throws {
+    let existing = try store.addImage(picture(.png), fileExtension: "png")
+    let imported = try ImageImporter.write(.file(store.layout.imageFile(named: existing)), to: store)
+    XCTAssertEqual(imported.fileName, existing)
+    XCTAssertNil(imported.meta)
+    XCTAssertEqual(imageFiles(), [existing])
+  }
+
+  func testPanelSourceWithAPathIsRefused() {
+    XCTAssertThrowsError(try ImageImporter.write(.projectFile("../밖.png"), to: store))
+    XCTAssertThrowsError(try ImageImporter.write(.projectFile("하위/그림.png"), to: store))
+    XCTAssertTrue(imageFiles().isEmpty)
   }
 }
 

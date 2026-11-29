@@ -93,4 +93,7 @@ struct TextReveal: Equatable {
   let length: Int
   let query: String
   let caseSensitive: Bool
+  /// Picture panel: put the caret right after the found line instead of selecting it (typing over a selected picture line
+  /// would replace the picture), and leave keyboard focus where it is so the panel keeps ↑↓ and Space.
+  var besideMatch = false
 }
