@@ -19,6 +19,13 @@ final class CaretLayer {
   /// Caret rects currently shown (view coords). Empty while hidden.
   private(set) var shownRects: [NSRect] = []
 
+  /// A caret placed by the mouse jumps; only keyboard moves and typing glide. The redraw that shows the caret runs
+  /// right after the event, so the app's current event is the click (or its drag/release).
+  static func isMouse(_ event: NSEvent?) -> Bool {
+    guard let event else { return false }
+    return [.leftMouseDown, .leftMouseDragged, .leftMouseUp, .rightMouseDown, .otherMouseDown].contains(event.type)
+  }
+
   init(in view: NSView, color: NSColor) {
     self.color = color
     host.frame = view.bounds

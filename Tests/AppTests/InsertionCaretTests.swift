@@ -93,6 +93,23 @@ final class InsertionCaretTests: XCTestCase {
     XCTAssertNil(textView.caretLayer.carets[0].animation(forKey: "move"), "선택이 그대로면 바로 옮긴다")
   }
 
+  /// A caret placed by clicking jumps; keys glide.
+  func testMouseEventsMakeCaretJump() {
+    func event(_ type: NSEvent.EventType) -> NSEvent? {
+      NSEvent.mouseEvent(
+        with: type, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+        eventNumber: 0, clickCount: 1, pressure: 1)
+    }
+    XCTAssertTrue(CaretLayer.isMouse(event(.leftMouseDown)))
+    XCTAssertTrue(CaretLayer.isMouse(event(.leftMouseUp)))
+    XCTAssertTrue(CaretLayer.isMouse(event(.leftMouseDragged)))
+    let key = NSEvent.keyEvent(
+      with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+      characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0)
+    XCTAssertFalse(CaretLayer.isMouse(key))
+    XCTAssertFalse(CaretLayer.isMouse(nil))
+  }
+
   /// Selecting text hides the caret; the system stops reporting it without turning it off.
   func testSelectionHidesCaret() {
     let textView = makeEditor()

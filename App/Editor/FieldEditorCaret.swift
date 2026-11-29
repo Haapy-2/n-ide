@@ -59,7 +59,7 @@ final class FieldEditorCaret: NSObject {
     let moved = entry.shownFor.map { $0.range != state.range || $0.length != state.length } ?? false
     entry.shownFor = state
     attached[ObjectIdentifier(editor)] = entry
-    entry.layer.show([rect], animated: moved)
+    entry.layer.show([rect], animated: moved && !CaretLayer.isMouse(NSApp.currentEvent))
   }
 
   private func hide(_ editor: NSTextView) {

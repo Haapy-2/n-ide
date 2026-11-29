@@ -179,7 +179,8 @@ final class ManuscriptTextView: NSTextView {
     let moved = caretShownFor.map { $0.ranges != state.ranges || $0.length != state.length } ?? false
     caretShownFor = state
     // A caret added or merged away jumps: layers are matched by order, so gliding would fly one caret to another's spot.
-    caretLayer.show(rects, animated: moved && rects.count == caretLayer.shownRects.count)
+    caretLayer.show(
+      rects, animated: moved && rects.count == caretLayer.shownRects.count && !CaretLayer.isMouse(NSApp.currentEvent))
   }
 
   func hideCaret() {
