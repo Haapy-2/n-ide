@@ -120,6 +120,7 @@ row("여러 회차 이름 변경 500화 (스냅샷까지)", perf("batch_rename_5
 row("여러 회차 이름 변경 500화 중 화면 멈춤", perf("batch_rename_500_main_gap_ms", app), 100)
 # 스냅샷으로 되돌리기: 본문 통째 바꾸기(메인 스레드). 회차 전환과 같은 50ms 기준.
 row("되돌리기 본문 바꾸기 (10만 자)", perf("restore_100k_ms", app), 50)
+row("연재용 내보내기 10화 + 그림 30장 (zip)", perf("serial_export_zip_ms", app), 1000)
 runs = [float(v) for v in re.findall(r"launch_ms ([0-9.]+)", launch)]
 hung = launch.count("launch_hung")
 row("앱 실행 → 입력 가능 (첫 실행 제외 5회)", runs[1:], 500)

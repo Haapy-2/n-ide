@@ -6,6 +6,8 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
   case newProject, openOther, switchProject, saveNow
   /// Pictures no body or snapshot uses, to the Trash (PLAN ch.19 G2). No default shortcut.
   case cleanUpImages
+  /// Episodes as per-episode folders with `[그림 N]` bodies (PLAN ch.19 #5). No default shortcut.
+  case serialExport
   /// Snapshot on save. Used only when enabled in Settings; meanwhile the save-now / take-snapshot fields lock.
   case saveWithSnapshot
   case takeSnapshot, showSnapshots
@@ -28,6 +30,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .switchProject: "작품 전환…"
     case .saveNow: "지금 저장"
     case .cleanUpImages: "안 쓰는 그림 정리…"
+    case .serialExport: "연재용 내보내기…"
     case .saveWithSnapshot: "저장하면서 스냅샷 찍기"
     case .takeSnapshot: "스냅샷 찍기"
     case .showSnapshots: "스냅샷 보기…"
@@ -47,7 +50,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
 
   var category: Category {
     switch self {
-    case .newProject, .openOther, .switchProject, .saveNow, .saveWithSnapshot, .cleanUpImages: .file
+    case .newProject, .openOther, .switchProject, .saveNow, .saveWithSnapshot, .cleanUpImages, .serialExport: .file
     case .takeSnapshot, .showSnapshots: .snapshot
     case .searchProject, .selectNextOccurrence, .insertImage: .edit
     case .newEpisode, .previousEpisode, .nextEpisode, .renameEpisode, .trashEpisode, .episodeGoal, .groupEpisodes, .ungroupEpisodes: .episode
@@ -72,7 +75,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .nextEpisode: KeyCombo(.downArrow, [.command, .option])
     case .renameEpisode: KeyCombo("r", [.command, .shift])
     case .trashEpisode: KeyCombo(.delete, [.command, .option])
-    case .episodeGoal, .groupEpisodes, .ungroupEpisodes, .insertImage, .cleanUpImages: nil
+    case .episodeGoal, .groupEpisodes, .ungroupEpisodes, .insertImage, .cleanUpImages, .serialExport: nil
     }
   }
 

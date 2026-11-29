@@ -5,12 +5,16 @@ import Foundation
 public enum ImageCleanup {
   public enum Place: Sendable, Equatable {
     case manuscript
+    /// Only an episode in the Trash uses it (⌘Z can bring that episode back).
+    case trashedEpisode
     case snapshot
   }
 
   public struct Scan: Sendable, Equatable {
     /// Pictures a listed episode's body points at.
     public var inManuscripts: Set<String> = []
+    /// Pictures only Trash episodes point at (bodies win).
+    public var inTrashedEpisodes: Set<String> = []
     /// Pictures only snapshots point at (bodies win: a name in both is in `inManuscripts` only).
     public var inSnapshots: Set<String> = []
     /// Files that couldn't be read. Their lines are unknown, so nothing may be called unused.
@@ -22,6 +26,7 @@ public enum ImageCleanup {
 
     public func place(of fileName: String) -> Place? {
       if inManuscripts.contains(fileName) { return .manuscript }
+      if inTrashedEpisodes.contains(fileName) { return .trashedEpisode }
       if inSnapshots.contains(fileName) { return .snapshot }
       return nil
     }
@@ -35,21 +40,29 @@ public enum ImageCleanup {
 }
 
 extension ProjectStore {
-  /// Reads every listed body (`liveTexts` wins over the file: unsaved edits) and every snapshot of every episode folder,
-  /// trashed episodes included (⌘Z can bring them back). Run off the main thread.
-  public func scanImageUse(episodes: [EpisodeID], liveTexts: [EpisodeID: String]) -> ImageCleanup.Scan {
+  /// Reads every body file in `episodes/` (listed or not yet adopted), every note, `extraBodies` (episodes in the Trash that
+  /// ⌘Z can bring back) and every snapshot of every episode folder. `liveTexts` wins over a body file: unsaved edits.
+  /// Run off the main thread.
+  public func scanImageUse(liveTexts: [EpisodeID: String], extraBodies: [URL] = []) -> ImageCleanup.Scan {
     var scan = ImageCleanup.Scan()
-    for id in episodes {
-      if let text = liveTexts[id] {
-        scan.inManuscripts.formUnion(ImageUsage.occurrences(in: text).map(\.fileName))
-        continue
-      }
-      let url = layout.episodeFile(id)
+    for text in liveTexts.values {
+      scan.inManuscripts.formUnion(ImageUsage.occurrences(in: text).map(\.fileName))
+    }
+    let live = Set(liveTexts.keys.map { layout.episodeFile($0).lastPathComponent })
+    let bodies = markdownFiles(in: layout.episodesFolder, &scan).filter { !live.contains($0.lastPathComponent) }
+    for url in bodies + markdownFiles(in: layout.notesFolder, &scan) {
       guard let names = Self.imageNames(at: url) else {
         scan.unreadable.append(url)
         continue
       }
       scan.inManuscripts.formUnion(names)
+    }
+    for url in extraBodies {
+      guard let names = Self.imageNames(at: url) else {
+        scan.unreadable.append(url)
+        continue
+      }
+      scan.inTrashedEpisodes.formUnion(names)
     }
     for url in snapshotFiles(&scan) {
       guard let names = Self.imageNames(at: url) else {
@@ -58,30 +71,34 @@ extension ProjectStore {
       }
       scan.inSnapshots.formUnion(names)
     }
-    scan.inSnapshots.subtract(scan.inManuscripts)
+    scan.inTrashedEpisodes.subtract(scan.inManuscripts)
+    scan.inSnapshots.subtract(scan.inManuscripts.union(scan.inTrashedEpisodes))
     return scan
+  }
+
+  /// `.md` files directly in `folder`. A missing folder is empty; one that can't be listed goes to `unreadable`.
+  private func markdownFiles(in folder: URL, _ scan: inout ImageCleanup.Scan) -> [URL] {
+    guard FileManager.default.fileExists(atPath: folder.path(percentEncoded: false)) else { return [] }
+    guard let urls = try? FileManager.default.contentsOfDirectory(
+      at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+    else {
+      scan.unreadable.append(folder)
+      return []
+    }
+    return urls.filter { $0.pathExtension == "md" }
   }
 
   /// Every `.md` under `snapshots/<id>/`. A folder that can't be listed goes to `unreadable`.
   private func snapshotFiles(_ scan: inout ImageCleanup.Scan) -> [URL] {
-    let manager = FileManager.default
     let root = layout.snapshotsFolder
-    guard manager.fileExists(atPath: root.path(percentEncoded: false)) else { return [] }
-    guard let folders = try? manager.contentsOfDirectory(at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
+    guard FileManager.default.fileExists(atPath: root.path(percentEncoded: false)) else { return [] }
+    guard let folders = try? FileManager.default.contentsOfDirectory(
+      at: root, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
     else {
       scan.unreadable.append(root)
       return []
     }
-    var files: [URL] = []
-    for folder in folders where folder.hasDirectoryPath || Self.isDirectory(folder) {
-      guard let urls = try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])
-      else {
-        scan.unreadable.append(folder)
-        continue
-      }
-      files += urls.filter { $0.pathExtension == "md" }
-    }
-    return files
+    return folders.filter(Self.isDirectory).flatMap { markdownFiles(in: $0, &scan) }
   }
 
   /// nil when unreadable. Lines are ASCII, so a body that isn't valid UTF-8 is still decoded leniently rather than counted unreadable.

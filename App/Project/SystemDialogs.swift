@@ -45,6 +45,33 @@ enum SystemDialogs {
     return panel.urls
   }
 
+  /// Folder to put a serial export in. nil if cancelled.
+  static func askExportFolder() -> URL? {
+    let panel = NSOpenPanel()
+    panel.title = "연재용 내보내기"
+    panel.message = "내보낼 폴더를 고르세요. 작품 폴더는 그대로예요."
+    panel.prompt = "여기에 내보내기"
+    panel.canChooseDirectories = true
+    panel.canChooseFiles = false
+    panel.canCreateDirectories = true
+    panel.allowsMultipleSelection = false
+    guard panel.runModal() == .OK else { return nil }
+    return panel.url
+  }
+
+  /// Pictures a line points at but `images/` lacks (`3화 그림 2`). true = export without them.
+  static func confirmMissingPictures(_ labels: [String]) -> Bool {
+    let alert = NSAlert()
+    alert.messageText = "찾을 수 없는 그림이 \(labels.count)개 있어요"
+    let shown = labels.prefix(10).map { "· \($0)" }
+    let more = labels.count > 10 ? ["· 그 밖에 \(labels.count - 10)개"] : []
+    alert.informativeText = (shown + more).joined(separator: "\n")
+      + "\n\n그래도 내보내면 본문의 [그림 N] 자리는 남고 그 그림 파일만 빠져요."
+    alert.addButton(withTitle: "그래도 내보내기")
+    alert.addButton(withTitle: "취소")
+    return alert.runModal() == .alertFirstButtonReturn
+  }
+
   static func revealInFinder(_ url: URL) {
     NSWorkspace.shared.activateFileViewerSelecting([url])
   }

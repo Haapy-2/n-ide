@@ -26,6 +26,8 @@ struct WorkspaceActions {
   var ungroupSelected: (() -> Void)?
   /// File menu "안 쓰는 그림 정리…": opens the cleanup sheet.
   var cleanUpImages: (() -> Void)? = nil
+  /// File menu "연재용 내보내기…": opens the range sheet. nil without episodes.
+  var serialExport: (() -> Void)? = nil
   /// View menu hide/show sidebar (⌥⌘S)
   var toggleSidebar: (() -> Void)? = nil
   var isSidebarVisible = true

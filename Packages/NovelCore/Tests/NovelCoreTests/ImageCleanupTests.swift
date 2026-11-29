@@ -24,7 +24,7 @@ struct ImageCleanupTests {
     try store.writeEpisode("글만", id: two)
     try store.writeSnapshot("옛 글\n\(line(b))\n\(line(a))", episode: two, kind: .auto)
 
-    let scan = store.scanImageUse(episodes: [one, two], liveTexts: [:])
+    let scan = store.scanImageUse(liveTexts: [:])
 
     #expect(scan.isComplete)
     #expect(scan.inManuscripts == [a])
@@ -41,7 +41,7 @@ struct ImageCleanupTests {
     let id = EpisodeID.make()
     try store.writeEpisode(line(a), id: id)
 
-    let scan = store.scanImageUse(episodes: [id], liveTexts: [id: "방금 쓴 글\n\(line(c))"])
+    let scan = store.scanImageUse(liveTexts: [id: "방금 쓴 글\n\(line(c))"])
 
     #expect(scan.inManuscripts == [c])
     #expect(scan.unused([a, c]) == [a])
@@ -54,7 +54,7 @@ struct ImageCleanupTests {
     let gone = EpisodeID.make()
     try store.writeSnapshot(line(d), episode: gone, kind: .leave)
 
-    let scan = store.scanImageUse(episodes: [], liveTexts: [:])
+    let scan = store.scanImageUse(liveTexts: [:])
 
     #expect(scan.inSnapshots == [d])
     #expect(scan.unused([d]).isEmpty)
@@ -68,7 +68,7 @@ struct ImageCleanupTests {
     // A folder where the body file should be: it exists but can't be read as a file.
     try FileManager.default.createDirectory(at: store.layout.episodeFile(id), withIntermediateDirectories: true)
 
-    let scan = store.scanImageUse(episodes: [id], liveTexts: [:])
+    let scan = store.scanImageUse(liveTexts: [:])
 
     #expect(!scan.isComplete)
     #expect(scan.unused([a, b]).isEmpty, "못 읽은 원고가 있으면 아무 그림도 안 쓴다고 하지 않는다")
@@ -79,7 +79,7 @@ struct ImageCleanupTests {
     defer { folder.remove() }
     let store = try makeStore(folder)
 
-    let scan = store.scanImageUse(episodes: [EpisodeID.make()], liveTexts: [:])
+    let scan = store.scanImageUse(liveTexts: [:])
 
     #expect(scan.isComplete)
     #expect(scan.unused([a]) == [a])
@@ -95,9 +95,47 @@ struct ImageCleanupTests {
     data.append(Data(line(b).utf8))
     try data.write(to: snapshot.url)
 
-    let scan = store.scanImageUse(episodes: [], liveTexts: [:])
+    let scan = store.scanImageUse(liveTexts: [:])
 
     #expect(scan.isComplete)
     #expect(scan.inSnapshots == [b])
+  }
+
+  /// A body file not in the list yet (adopted as a recovered episode a moment after opening) still uses its pictures.
+  @Test func unlistedBodyFileCounts() throws {
+    let folder = try TestFolder()
+    defer { folder.remove() }
+    let store = try makeStore(folder)
+    try store.writeEpisode(line(a), id: EpisodeID.make())
+
+    let scan = store.scanImageUse(liveTexts: [:])
+
+    #expect(scan.unused([a]).isEmpty)
+  }
+
+  @Test func notesCount() throws {
+    let folder = try TestFolder()
+    defer { folder.remove() }
+    let store = try makeStore(folder)
+    try store.writeNote("인물 메모\n\(line(b))", id: NoteID.make())
+
+    let scan = store.scanImageUse(liveTexts: [:])
+
+    #expect(scan.unused([b]).isEmpty)
+  }
+
+  @Test func trashedEpisodeBodiesHaveTheirOwnPlace() throws {
+    let folder = try TestFolder()
+    defer { folder.remove() }
+    let store = try makeStore(folder)
+    let trashed = folder.url.appending(path: "휴지통의 회차.md")
+    try Data("\(line(c))\n\(line(a))".utf8).write(to: trashed)
+    try store.writeEpisode(line(a), id: EpisodeID.make())
+
+    let scan = store.scanImageUse(liveTexts: [:], extraBodies: [trashed])
+
+    #expect(scan.place(of: a) == .manuscript)
+    #expect(scan.place(of: c) == .trashedEpisode)
+    #expect(scan.unused([a, c, d]) == [d])
   }
 }

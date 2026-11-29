@@ -59,7 +59,8 @@ App/                 앱 소스: 화면(SwiftUI)과 편집기(AppKit)
   Workspace/         작업 공간 창 (사이드바, 편집 영역)
   Settings/          설정 창 (⌘,)
   Editor/            원고 편집기 (NSTextView)
-  Images/            사이드바 그림 칸, 쓰인 회차 색인, 썸네일
+  Images/            사이드바 그림 칸, 쓰인 회차 색인, 썸네일, 안 쓰는 그림 정리
+  Export/            연재용 내보내기(회차 범위 창, 폴더·zip 쓰기)
   Project/           작품 만들기·열기, 최근 작품 목록, 비상 백업 되살리기
   Perf/              성능 측정용 갈고리 (perf.sh 전용)
   Snapshots/         스냅샷 판, 과거↔현재 두 칸 비교

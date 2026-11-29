@@ -38,6 +38,9 @@ struct ProjectCommands: Commands {
         .keyboardShortcut(shortcuts.shortcut(.showSnapshots))
         .disabled(actions?.showSnapshots == nil)
       Divider()
+      Button(ShortcutCommand.serialExport.title) { actions?.serialExport?() }
+        .keyboardShortcut(shortcuts.shortcut(.serialExport))
+        .disabled(actions?.serialExport == nil)
       Button(ShortcutCommand.cleanUpImages.title) { actions?.cleanUpImages?() }
         .keyboardShortcut(shortcuts.shortcut(.cleanUpImages))
         .disabled(actions?.cleanUpImages == nil)

@@ -244,6 +244,50 @@ final class EditorPerformanceTests: XCTestCase {
     try rep.representation(using: .png, properties: [:])!.write(to: url, options: .atomic)
   }
 
+  /// Serial export (PLAN ch.19 #6): 10 episodes of 5,000 chars + 30 pictures (5 HEIC turned into JPEG), as a zip.
+  /// From reading the bodies to the zip in its place.
+  func testSerialExportZip() throws {
+    let folder = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+      .appending(path: "build/tmp/perf-export-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let layout = ProjectLayout(root: folder.appending(path: "작품.novel"))
+    let destination = folder.appending(path: "out")
+    try FileManager.default.createDirectory(at: layout.imagesFolder, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+    var names: [String] = []
+    for index in 0..<30 {
+      let png = layout.imageFile(named: "\(index).png")
+      try writePerfImage(png, width: 1600, height: 1200)
+      if index.isMultiple(of: 6) {
+        let heic = layout.imageFile(named: "\(index).heic")
+        try SerialExporterTests.convert(png, to: heic, type: "public.heic")
+        try FileManager.default.removeItem(at: png)
+        names.append("\(index).heic")
+      } else {
+        names.append("\(index).png")
+      }
+    }
+    let bodies = try project.episodes.prefix(10).map { try store.readEpisode($0.id) }
+    var values: [Double] = []
+    for run in 0..<5 {
+      let started = ContinuousClock.now
+      let episodes = bodies.enumerated().map { index, body in
+        var paragraphs = body.components(separatedBy: "\n")
+        for picture in (0..<3).reversed() {
+          paragraphs.insert(ImageLine.markdown(fileName: names[index * 3 + picture]), at: min(paragraphs.count, (picture + 1) * 5))
+        }
+        return SerialExport.Episode(number: index + 1, title: "회차 \(index + 1)", text: paragraphs.joined(separator: "\n"))
+      }
+      let existing = Set(ProjectStore(root: layout.root).imageFiles().map(\.fileName))
+      let plan = SerialExport.plan(projectTitle: "성능", episodes: episodes, totalEpisodes: 500, existing: existing)
+      let work = folder.appending(path: "work-\(run)")
+      try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+      _ = try SerialExporter.write(plan, layout: layout, to: destination, format: .zip, workFolder: work)
+      values.append(milliseconds(ContinuousClock.now - started))
+    }
+    report("serial_export_zip_ms", values)
+  }
+
   /// Dragging a slider in Settings: style values change, new attributes are applied to the whole body, and the visible area redraws.
   /// Two sizes: 5,000 chars (normal episode) and 100k chars (very long episode). Font size alternates 17↔18.
   func testStyleChange() throws {

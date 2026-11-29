@@ -58,6 +58,7 @@ struct WorkspaceView: View {
   /// `자르기·돌리기…` from a picture in the body (decision 56)
   @State private var bodyImageEdit: BodyImageEdit?
   @State private var cleaningImages = false
+  @State private var exportingRange: ClosedRange<Int>?
   /// The window's undo history. The editor keeps per-episode histories, so ⌘Z uses this when the sidebar has focus.
   @Environment(\.undoManager) private var undoManager
   /// When this window comes to the front (key window), Settings shows this project's goal.
@@ -188,6 +189,14 @@ struct WorkspaceView: View {
             }
           })
       }
+    }
+    .sheet(isPresented: isExporting) {
+      SerialExportSheet(
+        episodes: project.episodes, initial: exportingRange ?? 1...1, onCancel: { exportingRange = nil },
+        onExport: { range, format in
+          exportingRange = nil
+          if let model { exportSerial(range, format: format, model: model) }
+        })
     }
     .sheet(isPresented: $cleaningImages) {
       if let model {
@@ -443,6 +452,7 @@ struct WorkspaceView: View {
         { Task { await model?.ungroup(group, undoManager: undoManager) } }
       },
       cleanUpImages: model == nil ? nil : { cleaningImages = true },
+      serialExport: model == nil || project.episodes.isEmpty ? nil : { exportingRange = initialExportRange() },
       toggleSidebar: { columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly },
       isSidebarVisible: columnVisibility != .detailOnly)
   }
@@ -457,6 +467,48 @@ struct WorkspaceView: View {
     else { return nil }
     let id = episodes[index + step].id
     return { self.selection = id }
+  }
+
+  private var isExporting: Binding<Bool> {
+    Binding(get: { exportingRange != nil }, set: { if !$0 { exportingRange = nil } })
+  }
+
+  /// The marked episodes' span, else the open one.
+  private func initialExportRange() -> ClosedRange<Int> {
+    let numbers = project.episodes.enumerated()
+      .filter { marked.contains($0.element.id) || (marked.isEmpty && $0.element.id == selection) }
+      .map { $0.offset + 1 }
+    guard let low = numbers.min(), let high = numbers.max() else { return 1...1 }
+    return low...high
+  }
+
+  private func exportSerial(_ range: ClosedRange<Int>, format: SerialExporter.Format, model: ProjectModel) {
+    Task {
+      let plan: SerialExport.Plan
+      do {
+        plan = try await model.serialExportPlan(numbers: range)
+      } catch {
+        toasts.show(error.localizedDescription, systemImage: "exclamationmark.circle")
+        return
+      }
+      guard plan.missing.isEmpty || SystemDialogs.confirmMissingPictures(plan.missing.map(\.label)),
+        let destination = SystemDialogs.askExportFolder()
+      else { return }
+      let layout = model.store.layout
+      let result = await Task.detached(priority: .userInitiated) {
+        Result { () throws(SerialExporter.Failure) in
+          try SerialExporter.write(plan, layout: layout, to: destination, format: format)
+        }
+      }.value
+      switch result {
+      case .success(let url):
+        toasts.show(
+          "연재용으로 내보냈어요", systemImage: "square.and.arrow.up",
+          action: Toast.Action(title: "Finder에서 보기") { SystemDialogs.revealInFinder(url) })
+      case .failure(let failure):
+        toasts.show(failure.notice, systemImage: "exclamationmark.circle")
+      }
+    }
   }
 
   private func trashUnusedImages(_ files: [String], model: ProjectModel) {

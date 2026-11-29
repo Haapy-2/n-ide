@@ -29,6 +29,8 @@ final class ProjectModel {
   /// Move a file to the trash and return its new location there (to bring it back on undo).
   /// Tests swap this to move elsewhere instead of the real Trash.
   @ObservationIgnored private let moveToTrash: @Sendable (URL) throws -> URL
+  /// Bodies of episodes this window sent to the Trash: ⌘Z can bring them back, so their pictures still count as used.
+  @ObservationIgnored private var trashedEpisodeBodies: [EpisodeID: URL] = [:]
   /// Delay batching `project.json` saves when only counts changed (docs/PERFORMANCE.md ch.2).
   @ObservationIgnored private let countSaveDelay: Duration
   @ObservationIgnored private var countSave: Task<Void, Never>?
@@ -387,12 +389,14 @@ final class ProjectModel {
     return result
   }
 
-  /// Every listed body (unsaved text first) and every snapshot, off the main thread.
+  /// Every body (unsaved text first), episodes in the Trash, notes and every snapshot, off the main thread.
   func scanImageUse() async -> ImageCleanup.Scan {
     let store = store
     let texts = autosaver.searchTexts()
-    let ids = project.episodes.map(\.id)
-    return await Task.detached(priority: .userInitiated) { store.scanImageUse(episodes: ids, liveTexts: texts) }.value
+    let trashed = Array(trashedEpisodeBodies.values)
+    return await Task.detached(priority: .userInitiated) {
+      store.scanImageUse(liveTexts: texts, extraBodies: trashed)
+    }.value
   }
 
   /// Never replaces a file of the same name that appeared meanwhile (that move fails and says so; the others still come back).
@@ -489,6 +493,7 @@ final class ProjectModel {
     record.trashedURL = try await Task.detached {
       FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) ? try moveToTrash(file) : nil
     }.value
+    if let trashed = record.trashedURL { trashedEpisodeBodies[id] = trashed }
     autosaver.forget(episode: id)
     project.episodes.removeAll { $0.id == id }
     await saveProject()
@@ -503,6 +508,7 @@ final class ProjectModel {
       record.trashedURL = nil
     }
     project.episodes.insert(record.episode, at: min(record.index, project.episodes.count))
+    trashedEpisodeBodies[record.episode.id] = nil
     // If group shapes changed meanwhile, regather to satisfy the group rule (contiguous episodes).
     let list = EpisodeGrouping.normalized(.init(episodes: project.episodes, groups: project.groups))
     project.episodes = list.episodes
@@ -657,6 +663,7 @@ struct ImageInUse: LocalizedError {
   var errorDescription: String? {
     switch place {
     case .manuscript: "원고에 쓰이고 있어서 휴지통으로 옮기지 않았어요."
+    case .trashedEpisode: "휴지통에 보낸 회차에 쓰여 있어서 옮기지 않았어요. 그 회차를 되살려도 그림이 보이게 남겨 뒀어요."
     case .snapshot: "스냅샷에 쓰여 있어서 휴지통으로 옮기지 않았어요. 스냅샷을 되살려도 그림이 보이게 남겨 뒀어요."
     }
   }

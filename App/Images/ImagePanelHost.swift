@@ -83,6 +83,14 @@ struct ImagePanelHost: View {
     }
   }
 
+  static func keptNotice(_ place: ImageCleanup.Place) -> String {
+    switch place {
+    case .manuscript: "그 사이 원고에 쓰여서 옮기지 않았어요"
+    case .trashedEpisode: "휴지통에 보낸 회차에 쓰여 있어서 남겨 뒀어요"
+    case .snapshot: "스냅샷에 쓰여 있어서 남겨 뒀어요"
+    }
+  }
+
   /// `2화`, or `5화 (2번째)` when that episode uses the picture more than once.
   static func label(_ use: ImageUsageIndex.Use, in uses: [ImageUsageIndex.Use]) -> String {
     let inEpisode = uses.filter { $0.episodeID == use.episodeID }.count
@@ -122,8 +130,7 @@ struct ImagePanelHost: View {
         try await model.trashImage(fileName: row.fileName, undoManager: undoManager)
         toasts.show("휴지통으로 옮겼어요", systemImage: "trash")
       } catch let error as ImageInUse {
-        toasts.show(error.place == .snapshot ? "스냅샷에 쓰여 있어서 남겨 뒀어요" : "그 사이 원고에 쓰여서 옮기지 않았어요",
-          systemImage: "exclamationmark.circle")
+        toasts.show(Self.keptNotice(error.place), systemImage: "exclamationmark.circle")
       } catch is ImageScanIncomplete {
         toasts.show("읽지 못한 원고나 스냅샷이 있어서 옮기지 않았어요", systemImage: "exclamationmark.circle")
       } catch {

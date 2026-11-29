@@ -143,6 +143,20 @@ final class ImagePanelActionTests: XCTestCase {
     XCTAssertTrue(exists(file))
   }
 
+  /// An episode in the Trash comes back with ⌘Z, so a picture only its body uses must stay (no snapshot holds that line).
+  func testTrashKeepsAPictureOnlyATrashedEpisodeUses() async throws {
+    let model = try makeModel()
+    let file = try store.addImage(Data([1, 2]), fileExtension: "png")
+    let episode = try await model.addEpisode()
+    try store.writeEpisode("가\n![](../images/\(file))", id: episode)
+    try await model.trashEpisode(episode, undoManager: UndoManager())
+
+    let result = await model.trashImages([file], actionName: "안 쓰는 그림 정리", undoManager: nil)
+    XCTAssertEqual(result.moved, 0)
+    XCTAssertEqual(result.kept, [.trashedEpisode])
+    XCTAssertTrue(exists(file))
+  }
+
   /// The cleanup menu moves several pictures as one ⌘Z step, skipping one used meanwhile.
   func testCleanupMovesAllUnusedAsOneUndoStep() async throws {
     let model = try makeModel()

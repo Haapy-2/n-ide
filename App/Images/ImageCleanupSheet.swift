@@ -16,7 +16,8 @@ struct ImageCleanupSheet: View {
 
   private enum Phase {
     case scanning
-    case ready(candidates: [Candidate], snapshotOnly: Int)
+    /// `kept`: pictures only snapshots or Trash episodes use.
+    case ready(candidates: [Candidate], kept: Int)
     case incomplete(Int)
   }
 
@@ -94,9 +95,9 @@ struct ImageCleanupSheet: View {
   }
 
   private var footnote: String {
-    guard case .ready(_, let snapshotOnly) = phase else { return "" }
-    let kept = snapshotOnly > 0 ? "스냅샷에만 쓰인 그림 \(snapshotOnly.formatted())개는 남겨 둬요. " : ""
-    return kept + "⌘Z나 휴지통에서 되살릴 수 있어요."
+    guard case .ready(_, let kept) = phase else { return "" }
+    let note = kept > 0 ? "스냅샷이나 휴지통의 회차에만 쓰인 그림 \(kept.formatted())개는 남겨 둬요. " : ""
+    return note + "⌘Z나 휴지통에서 되살릴 수 있어요."
   }
 
   private func message(_ text: String) -> some View {
@@ -137,8 +138,8 @@ struct ImageCleanupSheet: View {
     let candidates = all.filter { unused.contains($0.fileName) }
       .map { Candidate(fileName: $0.fileName, name: ImageUsage.displayName(fileName: $0.fileName, names: names, added: $0.added)) }
       .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    let snapshotOnly = all.filter { scan.place(of: $0.fileName) == .snapshot }.count
+    let kept = all.filter { [.snapshot, .trashedEpisode].contains(scan.place(of: $0.fileName)) }.count
     picked = Set(candidates.map(\.fileName))
-    phase = .ready(candidates: candidates, snapshotOnly: snapshotOnly)
+    phase = .ready(candidates: candidates, kept: kept)
   }
 }
