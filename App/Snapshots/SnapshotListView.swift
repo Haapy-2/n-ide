@@ -146,6 +146,7 @@ struct SnapshotListView: View {
     case .revert: "되돌리기 전"
     case .rename: "이름 변경"
     case .multiCursor: "여러 커서 전"
+    case .reload: "불러오기 전"
     }
   }
 }

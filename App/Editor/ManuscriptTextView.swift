@@ -358,7 +358,8 @@ final class ManuscriptTextView: NSTextView {
 
   /// Swap in a body changed outside the app. Unlike episode switch, keep caret and scroll position where possible.
   /// Undo history is cleared: applying records based on the old body to the new body would change the wrong places.
-  func reloadText(with text: String) {
+  /// `tracking` maps old positions to new ones, so the caret stays beside the same characters; without it the caret keeps its offset.
+  func reloadText(with text: String, tracking: TextTracking? = nil) {
     // Commit composition and tell the IME it ended. With only unmarkText the IME still thinks it's composing,
     // and the next key could merge with the previous episode's jamo into the new body.
     finishComposition()
@@ -368,7 +369,8 @@ final class ManuscriptTextView: NSTextView {
     let origin = enclosingScrollView?.contentView.bounds.origin ?? .zero
     manuscriptLayout?.revalidateImages()
     textStorage?.setAttributedString(NSAttributedString(string: text, attributes: style.textAttributes))
-    setSelectedRange(NSRange(location: min(cursor, (text as NSString).length), length: 0))
+    let tracked = tracking?.track(NSRange(location: cursor, length: 0))?.location
+    setSelectedRange(NSRange(location: min(tracked ?? cursor, (text as NSString).length), length: 0))
     episodeUndoManager.removeAllActions()
     scroll(origin)
   }
@@ -658,7 +660,7 @@ final class ManuscriptTextView: NSTextView {
     }
     let selection = target.besideMatch ? NSRange(location: NSMaxRange(range), length: 0) : range
     setSelectedRange(selection)
-    if !target.besideMatch { window?.makeFirstResponder(self) }
+    if !target.besideMatch, !target.keepsFocus { window?.makeFirstResponder(self) }
     scrollRangeToVisible(range)
     // Right after an episode switch the body height isn't fully known. Center and show the yellow highlight one turn later.
     DispatchQueue.main.async { [weak self] in

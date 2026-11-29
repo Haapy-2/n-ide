@@ -11,7 +11,8 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
   /// Snapshot on save. Used only when enabled in Settings; meanwhile the save-now / take-snapshot fields lock.
   case saveWithSnapshot
   case takeSnapshot, showSnapshots
-  case searchProject
+  /// ⌘F opens the same project search, starting from the editor's selected words.
+  case find, searchProject
   /// Select next occurrence (⌘D, PLAN ch.16). Works only when the editor has keyboard focus.
   case selectNextOccurrence
   /// Put pictures into the manuscript (PLAN ch.19). No default shortcut.
@@ -34,6 +35,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .saveWithSnapshot: "저장하면서 스냅샷 찍기"
     case .takeSnapshot: "스냅샷 찍기"
     case .showSnapshots: "스냅샷 보기…"
+    case .find: "찾기"
     case .searchProject: "작품 전체 검색"
     case .selectNextOccurrence: "같은 말 하나 더 고르기"
     case .insertImage: "그림 넣기…"
@@ -52,7 +54,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     switch self {
     case .newProject, .openOther, .switchProject, .saveNow, .saveWithSnapshot, .cleanUpImages, .serialExport: .file
     case .takeSnapshot, .showSnapshots: .snapshot
-    case .searchProject, .selectNextOccurrence, .insertImage: .edit
+    case .find, .searchProject, .selectNextOccurrence, .insertImage: .edit
     case .newEpisode, .previousEpisode, .nextEpisode, .renameEpisode, .trashEpisode, .episodeGoal, .groupEpisodes, .ungroupEpisodes: .episode
     }
   }
@@ -68,6 +70,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     // ⌥⌘S clashes with the system "Show Sidebar", so ⌃⌘S
     case .takeSnapshot: KeyCombo("s", [.command, .control])
     case .showSnapshots: KeyCombo("s", [.command, .shift])
+    case .find: KeyCombo("f", [.command])
     case .searchProject: KeyCombo("f", [.command, .shift])
     case .selectNextOccurrence: KeyCombo("d", [.command])
     case .newEpisode: KeyCombo("n", [.command])

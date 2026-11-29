@@ -35,7 +35,10 @@ struct EpisodeList: View {
   var onUndoCommand: ((_ isRedo: Bool) -> Void)? = nil
   /// The episode's count box. nil (preview) shows the value in the episode info.
   var countBox: ((EpisodeID) -> EpisodeCountBox)? = nil
-  /// Clicking an episode gives the sidebar keyboard focus. With focus: ↑↓ move, ↩ rename, ⌘⌫ trash.
+  /// A plain click picked a different episode: the workspace gives the editor focus once it's shown.
+  var onOpenToWrite: ((EpisodeID) -> Void)? = nil
+  /// Clicking another episode opens it ready to type (`onOpenToWrite`). Clicking the open episode again, or ⌘/⇧-clicking,
+  /// gives the sidebar keyboard focus instead. With focus: ↑↓ move, ↩ rename, ⌘⌫ trash.
   @FocusState private var isFocused: Bool
   @AppStorage(AppSettingKey.characterCountGoalBasis) private var basis: CharacterCountBasis = .withSpaces
   @AppStorage(AppSettingKey.sidebarShowsCharacterCount) private var showsCount = true
@@ -169,9 +172,14 @@ struct EpisodeList: View {
         TapGesture().modifiers(.command).onEnded { toggleMarked(episode.id) }
           .exclusively(before: TapGesture().modifiers(.shift).onEnded { markRange(to: episode.id) })
           .exclusively(before: TapGesture().onEnded {
+            let switching = episode.id != selection
             selection = episode.id
             marked = [episode.id]
-            isFocused = true
+            if switching, let onOpenToWrite {
+              onOpenToWrite(episode.id)
+            } else {
+              isFocused = true
+            }
           }))
       .contextMenu { episodeMenu(episode) }
       .listRowInsets(Self.rowInsets)

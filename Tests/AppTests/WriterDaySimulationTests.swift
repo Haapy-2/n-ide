@@ -208,9 +208,14 @@ final class WriterDaySimulationTests: XCTestCase {
         day.returnToApp()
         try day.waitFor("앱 쪽 변경이 없으면 바깥 글로") { day.editor.string == outside }
         day.expected[day.ep3] = outside
-        day.knownBreak("findings 3: 바깥 글로 갈아 끼우면 커서가 숫자 자리에 남아 다른 글자 앞으로 밀린다", fixedWhen: day.editor.selectedRange().location == inside + (added as NSString).length)
+        day.see(day.editor.selectedRange().location, inside + (added as NSString).length, "커서는 같은 글자 옆에 남는다")
+        try day.run { await day.model.autosaver.snapshots.waitForWrites() }
         let reloaded = try day.newSnapshots(day.ep3, since: day.marks[0])
-        day.knownBreak("findings 3: 말없이 불러와 그 전 글로 돌아갈 스냅샷이 없다", fixedWhen: !reloaded.isEmpty)
+        day.see(reloaded.map(\.kind), [.reload], "불러오기 전 글이 스냅샷으로 남는다")
+        if let before = reloaded.first {
+          day.see(try day.store.readSnapshot(before), text, "그 스냅샷은 바깥 글이 덮기 전 글")
+        }
+        day.see(day.model.autosaver.lastReload?.snapshot, reloaded.first, "알림의 비교 버튼이 그 스냅샷을 연다")
 
         day.marks = [try day.snapshotIDs(day.ep3)]
         try day.type(" 앱에서 쓴 글.", .replacing)
@@ -511,7 +516,7 @@ private final class WriterDay {
       index += step
     }
     see(editor.string, expected[id], "고른 회차의 본문이 편집기에")
-    knownBreak("findings 1: 사이드바에서 회차를 고르면 키보드 초점이 사이드바에 남아 바로 쓰지 못한다", fixedWhen: editorHasFocus)
+    ok(!editorHasFocus, "↑↓로 훑는 동안 초점은 사이드바")
   }
 
   /// Click the body to start writing. The caret isn't moved (to check the remembered position; a real click moves it to the clicked spot, findings 1).

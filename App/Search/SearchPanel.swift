@@ -20,6 +20,8 @@ struct SearchPanel: View {
   @FocusState private var fieldFocused: Bool
   /// Last clicked result (gray rect)
   @State private var picked: PickedMatch?
+  /// ↩ arrived before the search for the current phrase finished; go to the first match once it does.
+  @State private var stepsWhenFound = false
   /// Last clicked episode in the replaced-episodes list
   @State private var pickedReplaced: EpisodeID?
 
@@ -55,8 +57,9 @@ struct SearchPanel: View {
         TextField("작품 전체에서 찾기", text: $search.query)
           .textFieldStyle(.roundedBorder)
           .focused($fieldFocused)
-          .onSubmit { search.refresh() }
+          .onSubmit { stepToNextMatch() }
           .onExitCommand(perform: onClose)
+          .help("↩ 다음 찾은 곳")
         Toggle(isOn: $search.caseSensitive) {
           Text("Aa").font(.system(size: 12, weight: .medium))
         }
@@ -71,11 +74,10 @@ struct SearchPanel: View {
       HStack(spacing: 6) {
         TextField("바꿀 말", text: $replace.replacement)
           .textFieldStyle(.roundedBorder)
+          .onSubmit { prepareReplace() }
           .onExitCommand(perform: onClose)
           .help("비우면 찾은 말을 지워요")
-        Button("모두 바꾸기") {
-          Task { await replace.prepare(query: search.query, caseSensitive: search.caseSensitive) }
-        }
+        Button("모두 바꾸기") { prepareReplace() }
         .disabled(!canReplace)
       }
       .padding(.leading, contentInset - 4)
@@ -92,65 +94,82 @@ struct SearchPanel: View {
           .padding(.bottom, 6)
       }
 
-      List {
-        if let finished = replace.finished {
-          Section {
-            ForEach(finished.replaced, id: \.id) { entry in
-              Button {
-                pickedReplaced = entry.id
-                onShowReplaced(entry)
-              } label: {
-                ReplacedEpisodeRow(
-                  number: number(entry.id, positions), title: title(entry.id, positions), count: entry.count,
-                  inset: contentInset,
-                  isPicked: pickedReplaced == entry.id)
-              }
-              .buttonStyle(.plain)
-              .listRowInsets(EdgeInsets())
-              .listRowBackground(Color.clear)
-              .help("이 회차로 가서 바꾸기 전과 비교")
-            }
-          } header: {
-            Text("바꾼 회차")
-              .font(.system(size: 11, weight: .semibold))
-              .foregroundStyle(Color.inkMuted)
-              .padding(.leading, contentInset)
-          }
-        } else if let result = search.result {
-          ForEach(result.episodes, id: \.id) { found in
+      ScrollViewReader { proxy in
+        List {
+          if let finished = replace.finished {
             Section {
-              ForEach(Array(found.matches.enumerated()), id: \.offset) { index, match in
-                // A real button, so VoiceOver and keyboard can press it.
+              ForEach(finished.replaced, id: \.id) { entry in
                 Button {
-                  picked = PickedMatch(id: found.id, index: index)
-                  onReveal(TextReveal(
-                    episodeID: found.id, location: match.location, length: match.length,
-                    query: search.resultQuery, caseSensitive: search.resultCaseSensitive))
+                  pickedReplaced = entry.id
+                  onShowReplaced(entry)
                 } label: {
-                  SearchMatchRow(
-                    match: match, replacement: previewReplacement, inset: contentInset,
-                    isPicked: picked == PickedMatch(id: found.id, index: index))
+                  ReplacedEpisodeRow(
+                    number: number(entry.id, positions), title: title(entry.id, positions), count: entry.count,
+                    inset: contentInset,
+                    isPicked: pickedReplaced == entry.id)
                 }
                 .buttonStyle(.plain)
                 .listRowInsets(EdgeInsets())
-                  .listRowBackground(Color.clear)
+                .listRowBackground(Color.clear)
+                .help("이 회차로 가서 바꾸기 전과 비교")
               }
             } header: {
-              header(for: found, positions)
+              Text("바꾼 회차")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Color.inkMuted)
+                .padding(.leading, contentInset)
+            }
+          } else if let result = search.result {
+            ForEach(result.episodes, id: \.id) { found in
+              Section {
+                ForEach(Array(found.matches.enumerated()), id: \.offset) { index, match in
+                  // A real button, so VoiceOver and keyboard can press it.
+                  Button {
+                    picked = PickedMatch(id: found.id, index: index)
+                    onReveal(TextReveal(
+                      episodeID: found.id, location: match.location, length: match.length,
+                      query: search.resultQuery, caseSensitive: search.resultCaseSensitive))
+                  } label: {
+                    SearchMatchRow(
+                      match: match, replacement: previewReplacement, inset: contentInset,
+                      isPicked: picked == PickedMatch(id: found.id, index: index))
+                  }
+                  .buttonStyle(.plain)
+                  .listRowInsets(EdgeInsets())
+                  .listRowBackground(Color.clear)
+                  .id(PickedMatch(id: found.id, index: index))
+                }
+              } header: {
+                header(for: found, positions)
+              }
             }
           }
         }
+        .environment(\.defaultMinListRowHeight, 0)
+        .onChange(of: picked) {
+          guard let picked else { return }
+          proxy.scrollTo(picked)
+        }
       }
-      .environment(\.defaultMinListRowHeight, 0)
     }
     // On first open in a window, hidden until measured (after one draw). Showing with default padding first would make it jump sideways.
     .opacity(measuredInset == nil ? 0 : 1)
     .onChange(of: search.query) {
+      stepsWhenFound = false
+      picked = nil
       replace.clearFinished()
       pickedReplaced = nil
       search.schedule()
     }
-    .onChange(of: search.caseSensitive) { search.schedule() }
+    .onChange(of: search.caseSensitive) {
+      stepsWhenFound = false
+      search.schedule()
+    }
+    .onChange(of: search.isSearching) {
+      guard !search.isSearching, stepsWhenFound, isResultCurrent else { return }
+      stepsWhenFound = false
+      stepToNextMatch()
+    }
     // Search again when the episode list changes via trash or ⌘Z. Otherwise results for deleted episodes linger and restored ones are missing.
     .onChange(of: episodes.map(\.id)) { search.refresh() }
     .onChange(of: focusRequest, initial: true) { fieldFocused = true }
@@ -170,6 +189,33 @@ struct SearchPanel: View {
     } message: { pending in
       Text(pending.message)
     }
+  }
+
+  /// ↩ in the search field: show the match after the picked one (wrapping), selected in the editor while focus stays here.
+  /// If the shown results are for an older phrase, search now and go to the first match when it's done.
+  private func stepToNextMatch() {
+    guard isResultCurrent, let result = search.result else {
+      stepsWhenFound = true
+      search.refresh()
+      return
+    }
+    let all = result.episodes.flatMap { found in found.matches.indices.map { (found.id, $0, found.matches[$0]) } }
+    guard !all.isEmpty else { return }
+    let current = picked.flatMap { picked in all.firstIndex { $0.0 == picked.id && $0.1 == picked.index } }
+    let (id, index, match) = all[current.map { ($0 + 1) % all.count } ?? 0]
+    picked = PickedMatch(id: id, index: index)
+    onReveal(TextReveal(
+      episodeID: id, location: match.location, length: match.length,
+      query: search.resultQuery, caseSensitive: search.resultCaseSensitive, keepsFocus: true))
+  }
+
+  private var isResultCurrent: Bool {
+    search.result != nil && search.resultQuery == search.query && search.resultCaseSensitive == search.caseSensitive
+  }
+
+  private func prepareReplace() {
+    guard canReplace else { return }
+    Task { await replace.prepare(query: search.query, caseSensitive: search.caseSensitive) }
   }
 
   /// Replacement shown in result rows. Only while a replacement is typed (empty = plain search results).
@@ -282,7 +328,7 @@ private struct ReplacedEpisodeRow: View {
   }
 }
 
-private struct PickedMatch: Equatable {
+private struct PickedMatch: Hashable {
   let id: EpisodeID
   let index: Int
 }

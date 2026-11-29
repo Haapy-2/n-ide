@@ -34,8 +34,9 @@ struct WorkspaceView: View {
   @State private var snapshotBrowser: SnapshotBrowser?
   /// Whether the editor had focus when the panel opened. Focus is returned there on close.
   @State private var editorHadFocus = false
-  /// Whether the editor had focus when the search panel opened. Returned there on close (same as the snapshot panel).
-  @State private var searchTookEditorFocus = false
+  /// Give the editor focus when the search panel closes: it had focus when the panel opened (same as the snapshot panel),
+  /// or ↩ in the search field showed a match there.
+  @State private var searchReturnsFocus = false
   /// Sidebar undo awaiting confirmation. When non-nil the confirmation appears.
   @State private var pendingUndo: PendingUndo?
   @State private var stopAskingUndo = false
@@ -48,6 +49,8 @@ struct WorkspaceView: View {
   /// Episode chosen in the replaced-episodes list. The snapshot panel opens after its body is loaded into the editor.
   @State private var snapshotRequest: SnapshotRequest?
   @State private var showingSearch = false
+  /// Episode picked by a plain sidebar click: the editor takes focus once it shows it, so typing can start right away.
+  @State private var focusEditorWhenShown: EpisodeID?
   /// Measured left padding for both sidebar panels. Kept here so it survives panel switches (EpisodeList.measuredInset).
   @State private var listInset: CGFloat?
   @State private var searchInset: CGFloat?
@@ -239,6 +242,18 @@ struct WorkspaceView: View {
       }
     }
     // Finish pending saves on window close (a Task retains the saver, so saving completes even after the window is gone).
+    // Text changed outside the app was loaded without asking; say so, with the way back to the text it replaced.
+    .onChange(of: model?.autosaver.lastReload) { _, reload in
+      guard let reload, reload.episodeID == selection, snapshotBrowser == nil else { return }
+      guard let snapshot = reload.snapshot else {
+        toasts.show("바깥에서 고친 글을 불러왔어요. 그 전 글은 스냅샷으로 남기지 못했어요", systemImage: "exclamationmark.circle")
+        return
+      }
+      toasts.show(
+        "바깥에서 고친 글을 불러왔어요", systemImage: "arrow.down.doc",
+        action: .init(title: "그 전과 비교") { if selection == reload.episodeID { showSnapshots(preferring: snapshot.id) } },
+        duration: .seconds(6))
+    }
     .onChange(of: appearsActive, initial: true) {
       if appearsActive, let model {
         ActiveWorkspace.shared.activate(model, undoManager: undoManager)
@@ -268,6 +283,7 @@ struct WorkspaceView: View {
           guard project.episodes.contains(where: { $0.id == target.episodeID }) else { return }
           selection = target.episodeID
           reveal = target
+          if target.keepsFocus { searchReturnsFocus = true }
         },
         onReplaced: { report in
           let first = replace.finished?.replaced.first
@@ -330,7 +346,8 @@ struct WorkspaceView: View {
         Task { await model?.addEpisodes(ids, to: group, undoManager: undoManager) }
       },
       onUndoCommand: model == nil ? nil : { requestUndo(isRedo: $0) },
-      countBox: model.map { model in { model.countBox(for: $0) } })
+      countBox: model.map { model in { model.countBox(for: $0) } },
+      onOpenToWrite: model == nil ? nil : { focusEditorWhenShown = $0 })
   }
 
   /// Selection after the episode list changes (trash, ⌘Z, outside edits). If the viewed episode vanished, the one at the same position (or above);
@@ -391,7 +408,8 @@ struct WorkspaceView: View {
         store: model.store, autosaver: autosaver, episodeIDs: { model.episodes.map(\.id) },
         recordCount: { model.recordCount($0, for: $1) })
     }
-    if !showingSearch { searchTookEditorFocus = model.autosaver.yieldFocus() }
+    if let phrase = model.autosaver.selectedPhrase() { search?.query = phrase }
+    if !showingSearch { searchReturnsFocus = model.autosaver.yieldFocus() }
     // The search panel appears in the sidebar slot, so with the sidebar hidden it must be shown.
     if columnVisibility == .detailOnly { columnVisibility = .all }
     showingSearch = true
@@ -400,8 +418,8 @@ struct WorkspaceView: View {
 
   private func closeSearch() {
     showingSearch = false
-    if searchTookEditorFocus { model?.autosaver.regainFocus() }
-    searchTookEditorFocus = false
+    if searchReturnsFocus { model?.autosaver.regainFocus() }
+    searchReturnsFocus = false
   }
 
   @ViewBuilder
@@ -679,6 +697,10 @@ struct WorkspaceView: View {
   }
 
   private func episodeShown(_ id: EpisodeID) {
+    if focusEditorWhenShown == id, selection == id {
+      focusEditorWhenShown = nil
+      model?.autosaver.regainFocus()
+    }
     guard let request = snapshotRequest, request.episodeID == id, selection == id else { return }
     snapshotRequest = nil
     showSnapshots(preferring: request.preferredID)
@@ -859,9 +881,17 @@ struct WorkspaceView: View {
     trashing = nil
     let episodes = project.episodes
     let index = episodes.firstIndex { $0.id == id }
+    let name = index.map { EpisodeLabel.text(number: $0 + 1, title: episodes[$0].title, quoted: true) } ?? ""
     Task {
       do {
         try await model.trashEpisode(id, undoManager: undoManager)
+        // Sidebar ⌘Z is the only other way back, and from the editor ⌘Z undoes typing instead.
+        toasts.show(
+          "\(KoreanParticle.attach(.objectMarker, to: name)) 휴지통으로 옮겼어요", systemImage: "trash",
+          action: .init(title: "되돌리기") {
+            if undoManager?.undoActionName == ProjectModel.trashActionName { undoManager?.undo() }
+          },
+          duration: .seconds(5))
         // If the deleted episode was being viewed, move to the one right below (or above).
         if selection == id, let index {
           let remaining = model.episodes

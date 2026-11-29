@@ -11,6 +11,7 @@ struct ProjectPickerView: View {
   /// - Parameter recent: for previews/snapshots. nil reads from app settings.
   init(recent: [RecentProject]? = nil) {
     _recent = State(initialValue: recent ?? [])
+    _selection = State(initialValue: recent?.first?.id)
     loadsRecentOnAppear = recent == nil
   }
 
@@ -36,6 +37,13 @@ struct ProjectPickerView: View {
         Button("새 작품…") { Task { await launcher.createNew() } }
           .keyboardShortcut(recent.isEmpty ? .defaultAction : nil)
         Button("다른 위치에서 열기…") { launcher.openExisting() }
+        if !recent.isEmpty {
+          Spacer()
+          // The default button, so ↩ opens the chosen project wherever focus is (the list can't be given focus on open).
+          Button("열기") { openSelected() }
+            .keyboardShortcut(.defaultAction)
+            .disabled(selection == nil)
+        }
       }
     }
     .padding(32)
@@ -43,6 +51,9 @@ struct ProjectPickerView: View {
     .onAppear {
       if let url = LaunchProbe.projectToOpen { launcher.open(url) }
       if loadsRecentOnAppear { recent = RecentProjects.load() }
+      // The last project is preselected, so ↩ (열기) reopens it straight away.
+      // The window is reused by 작품 전환, so this runs again each time it's shown with a freshly ordered list.
+      selection = recent.first?.id
     }
     // Double-clicking a .novel in Finder arrives here.
     .onOpenURL { url in
@@ -51,7 +62,7 @@ struct ProjectPickerView: View {
   }
 
   /// Selection is the same custom-drawn gray rect as the workspace sidebar (instead of the system blue, DESIGN.md ch.4).
-  /// Single click selects, double click opens; ↩ on a selection also opens.
+  /// Single click selects, double click opens; once clicked, ↑↓ move the selection.
   private var recentList: some View {
     List {
       ForEach(recent) { project in
@@ -78,11 +89,23 @@ struct ProjectPickerView: View {
       }
     }
     .scrollContentBackground(.hidden)
-    .onKeyPress(.return) {
-      guard let project = recent.first(where: { $0.id == selection }) else { return .ignored }
-      launcher.open(project.url)
-      return .handled
-    }
+    .focusable()
+    .focusEffectDisabled()
+    .onKeyPress(.upArrow) { move(by: -1) }
+    .onKeyPress(.downArrow) { move(by: 1) }
+  }
+
+  private func openSelected() {
+    guard let project = recent.first(where: { $0.id == selection }) else { return }
+    launcher.open(project.url)
+  }
+
+  private func move(by offset: Int) -> KeyPress.Result {
+    guard !recent.isEmpty else { return .ignored }
+    let current = recent.firstIndex { $0.id == selection }
+    let next = current.map { min(max($0 + offset, 0), recent.count - 1) } ?? 0
+    selection = recent[next].id
+    return .handled
   }
 
   private var launcher: ProjectLauncher {

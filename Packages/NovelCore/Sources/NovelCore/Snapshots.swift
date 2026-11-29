@@ -25,12 +25,14 @@ public enum SnapshotKind: String, Sendable, CaseIterable {
   case rename
   /// Body right before entering same-word multi-cursor (⌘D). Named explicitly to keep uppercase out of file names.
   case multiCursor = "multicursor"
+  /// Open episode's body right before text changed outside the app was loaded in its place.
+  case reload
 
   /// Kinds that may be deleted beyond the keep count. An allowlist naming each deletable kind,
   /// so kinds added later aren't deleted unless listed here.
   public var isPrunable: Bool {
     switch self {
-    case .auto, .leave, .rename, .multiCursor: true
+    case .auto, .leave, .rename, .multiCursor, .reload: true
     case .manual, .restore, .conflict, .external, .replace, .replaced, .revert: false
     }
   }

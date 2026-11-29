@@ -88,6 +88,11 @@ final class EpisodeSnapshotter {
     enqueue(text, id, .multiCursor, skipIfSame: true)
   }
 
+  /// Right before text changed outside the app replaces the open episode (`reload`). Always taken, then pruned by keep count.
+  func takeBeforeReload(_ id: EpisodeID, text: String) -> Task<Snapshot?, any Error> {
+    enqueue(text, id, .reload)
+  }
+
   /// On rename (`rename`). Always taken even if text is identical, together with the old title, then pruned by keep count.
   /// If `text` is nil, the file is read when its turn comes: renaming 500 episodes at once doesn't gather bodies in memory.
   /// Device cache isn't flushed: it's a record, and the F_FULLFSYNC of `project.json` saved at the same time flushes it too.

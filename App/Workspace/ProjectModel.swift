@@ -205,6 +205,7 @@ final class ProjectModel {
   }
 
   static func renameActionName(count: Int) -> String { count > 1 ? "여러 회차 이름 변경" : "이름 변경" }
+  static let trashActionName = "휴지통으로 이동"
 
   private static func quoted(_ title: String) -> String { title.isEmpty ? "(제목 없음)" : "'\(title)'" }
 
@@ -448,7 +449,7 @@ final class ProjectModel {
     guard let index = project.episodes.firstIndex(where: { $0.id == id }) else { return }
     let record = TrashRecord(episode: project.episodes[index], index: index)
     try await moveToTrash(record)
-    registerUndoByRestoring(record, actionName: "휴지통으로 이동", undoManager: undoManager)
+    registerUndoByRestoring(record, actionName: Self.trashActionName, undoManager: undoManager)
   }
 
   /// Append episode files missing from `project.json` (`unlistedEpisodes`) at the end as "recovered episodes" and save. Returns how many.

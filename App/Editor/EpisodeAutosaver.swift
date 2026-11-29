@@ -65,6 +65,15 @@ final class EpisodeAutosaver {
   private(set) var showsSavingIndicator = false
   /// Notice shown in the status bar right after a restore (`14:23:05 버전으로 되돌렸어요`). Disappears on the next input or episode switch.
   private(set) var restoreNotice: String?
+  /// Last time text changed outside the app was loaded into the open episode, once the text it replaced is kept (or failed to be).
+  private(set) var lastReload: Reload?
+
+  struct Reload: Equatable {
+    let token = UUID()
+    let episodeID: EpisodeID
+    /// The `reload` snapshot holding the replaced text. nil if it couldn't be written.
+    let snapshot: Snapshot?
+  }
 
   let store: ProjectStore
   let snapshots: EpisodeSnapshotter
@@ -333,6 +342,16 @@ final class EpisodeAutosaver {
 
   func regainFocus() {
     textView?.regainFocusAfterPanel()
+  }
+
+  /// The editor's selected words, to start a search with (⌘F). nil when nothing searchable is selected.
+  func selectedPhrase() -> String? {
+    guard let textView, !textView.hasMarkedText() else { return nil }
+    let range = textView.selectedRange()
+    guard range.length > 0, range.length <= 200 else { return nil }
+    let phrase = (textView.string as NSString).substring(with: range)
+    guard TextSearch.isSearchable(phrase), ImageLine.parse(phrase) == nil else { return nil }
+    return phrase
   }
 
   /// Called after an episode is trashed. Discards remaining save state for that episode.
@@ -660,18 +679,22 @@ final class EpisodeAutosaver {
     guard !isHoldingExternalChanges, let id = episodeID, conflicts[id] == nil, let known = disk[id] else { return }
     let store = store
     let disk = disk
-    let result = await Task.detached { () -> DiskCheck? in
+    let checked = await Task.detached { () -> (DiskCheck, TextTracking?)? in
       guard let result = try? store.checkEpisode(id, against: known) else { return nil }
       if case .unchanged(let refreshed) = result {
         if refreshed != known { _ = disk.replace(id, ifStill: known, with: refreshed) }
-        return result
+        return (result, nil)
       }
       // If the app saved and moved the baseline during the check, the change just seen may be the app's own save, so drop it.
       // (A real external change would be caught first by that save's pre-write check.)
-      return disk[id] == known ? result : nil
+      guard disk[id] == known else { return nil }
+      // Where the old text's characters went, so the caret can stay beside the same words after loading.
+      guard case .changed(let current) = result else { return (result, nil) }
+      return (result, try? TextTracking(old: known.text, new: current.text))
     }.value
     // Don't touch anything if the episode changed or a finished save moved the baseline while waiting.
-    guard let result, !isHoldingExternalChanges, episodeID == id, conflicts[id] == nil, disk[id] == known else { return }
+    guard let (result, tracking) = checked, !isHoldingExternalChanges, episodeID == id, conflicts[id] == nil, disk[id] == known
+    else { return }
     switch result {
     case .unchanged:
       break
@@ -684,8 +707,16 @@ final class EpisodeAutosaver {
         raiseConflict(id, disk: diskVersion, appText: textView?.string ?? "")
       } else {
         // No app-side changes, so switch to the external content without asking. No await between decision and swap, so input can't slip in.
+        guard let textView else { return }
+        let before = textView.string
         disk[id] = diskVersion
-        textView?.reloadText(with: diskVersion.text)
+        textView.reloadText(with: diskVersion.text, tracking: before == known.text ? tracking : nil)
+        // The replaced text was only on disk, which the outside edit overwrote; keep it so it can be compared or restored.
+        let taking = snapshots.takeBeforeReload(id, text: before)
+        Task {
+          let snapshot = try? await taking.value
+          lastReload = Reload(episodeID: id, snapshot: snapshot ?? nil)
+        }
       }
     }
   }

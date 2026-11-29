@@ -4,7 +4,8 @@ import SwiftUI
 
 /// Sidebar picture panel list (PLAN ch.19 #8): thumbnail + name + episodes that use it. Built only while the panel is open,
 /// and the index runs only while this view exists.
-/// Click or ↑↓ goes to the first place a picture is used, keeping keyboard focus here; Space shows it large.
+/// Click or ↑↓ only selects, so the body caret stays where the writer was; double-click or ↩ goes to the first place
+/// the picture is used, keeping keyboard focus here. Space shows it large.
 /// Drag a row into the body for another line pointing at the same file; drop Finder files here to add them without a line.
 struct ImagePanel<RowMenu: View>: View {
   let index: ImageUsageIndex
@@ -65,8 +66,10 @@ struct ImagePanel<RowMenu: View>: View {
         isSelected: selected == row.fileName, inset: inset)
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
-        .onTapGesture { choose(row) }
-        .accessibilityAction { choose(row) }
+        // Single-click selection happens at once instead of waiting for double-click detection.
+        .onTapGesture(count: 2) { showFirstUse(row) }
+        .simultaneousGesture(TapGesture().onEnded { choose(row) })
+        .accessibilityAction { showFirstUse(row) }
         .onDrag { dragItem(row) }
         .contextMenu { menu(row) }
     }
@@ -80,6 +83,11 @@ struct ImagePanel<RowMenu: View>: View {
     .onCommand(Selector(("redo:"))) { onUndoCommand(true) }
     .onKeyPress(.upArrow) { move(by: -1) }
     .onKeyPress(.downArrow) { move(by: 1) }
+    .onKeyPress(.return) {
+      guard let selected, let row = index.rows.first(where: { $0.fileName == selected }) else { return .ignored }
+      showFirstUse(row)
+      return .handled
+    }
     .onKeyPress(.space) {
       guard let selected, let row = index.rows.first(where: { $0.fileName == selected }), !row.isMissing else {
         return .ignored
@@ -98,6 +106,10 @@ struct ImagePanel<RowMenu: View>: View {
     selected = row.fileName
     isFocused = true
     if preview != nil, !row.isMissing { preview = project.imageFile(named: row.fileName) }
+  }
+
+  private func showFirstUse(_ row: ImageUsage.Row) {
+    choose(row)
     if let first = row.firstUse { onReveal(first.episodeID, first.occurrence) }
   }
 

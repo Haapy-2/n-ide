@@ -96,4 +96,6 @@ struct TextReveal: Equatable {
   /// Picture panel: put the caret right after the found line instead of selecting it (typing over a selected picture line
   /// would replace the picture), and leave keyboard focus where it is so the panel keeps ↑↓ and Space.
   var besideMatch = false
+  /// Search field ↩: select the match but leave focus in the field, so ↩ again goes on to the next one.
+  var keepsFocus = false
 }
