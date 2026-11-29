@@ -322,6 +322,45 @@ final class MultiCursorEditingTests: XCTestCase {
     XCTAssertEqual(view.caretLayer.shownRects.count, 1)
   }
 
+  // MARK: - ⌥-click
+
+  /// ⌥-click next to a bare caret makes two carets; typing goes to both; Esc keeps only the frontmost spot.
+  func testOptionClickAddsCaretAndEscEnds() {
+    view.setSelectedRange(NSRange(location: 2, length: 0))
+    view.addCaret(at: 7)
+    XCTAssertEqual(view.multiCursorRanges, [NSRange(location: 2, length: 0), NSRange(location: 7, length: 0)])
+
+    key { view.insertText("!", replacementRange: none) }
+    XCTAssertEqual(view.string, "민준! 가 민준! 나 민준")
+
+    view.doCommand(by: #selector(NSResponder.cancelOperation(_:)))
+    XCTAssertNil(view.multiCursor)
+    XCTAssertEqual(view.selectedRange(), NSRange(location: 3, length: 0))
+  }
+
+  /// A click before the current caret becomes the leading spot; a click on an existing spot adds nothing.
+  func testOptionClickKeepsSpotsInOrderAndMerges() {
+    view.setSelectedRange(NSRange(location: 7, length: 0))
+    view.addCaret(at: 2)
+    view.addCaret(at: 11)
+    view.addCaret(at: 7)
+    XCTAssertEqual(view.multiCursorRanges?.map(\.location), [2, 7, 11])
+    XCTAssertEqual(view.selectedRange(), NSRange(location: 2, length: 0), "NSTextView 선택은 맨 앞 자리")
+
+    view.setSelectedRange(NSRange(location: 4, length: 0))
+    view.addCaret(at: 4)
+    XCTAssertNil(view.multiCursor, "같은 자리 한 번 더는 커서가 하나뿐이라 여러 커서가 아니다")
+  }
+
+  /// With multi-cursor turned off in Settings, ⌥-click is an ordinary click.
+  func testOptionClickNeedsMultiCursorSetting() {
+    view.multiCursorEnabled = false
+    let event = NSEvent.mouseEvent(
+      with: .leftMouseDown, location: .zero, modifierFlags: .option, timestamp: 0, windowNumber: 0, context: nil,
+      eventNumber: 0, clickCount: 1, pressure: 1)!
+    XCTAssertFalse(view.isOptionClick(event))
+  }
+
   // MARK: - Copy and paste
 
   /// A per-test pasteboard so the user's clipboard isn't touched

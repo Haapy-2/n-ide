@@ -178,7 +178,8 @@ final class ManuscriptTextView: NSTextView {
     let state = (ranges: multiCursorRanges ?? selectedRanges.map(\.rangeValue), length: textStorage?.length ?? 0)
     let moved = caretShownFor.map { $0.ranges != state.ranges || $0.length != state.length } ?? false
     caretShownFor = state
-    caretLayer.show(rects, animated: moved)
+    // A caret added or merged away jumps: layers are matched by order, so gliding would fly one caret to another's spot.
+    caretLayer.show(rects, animated: moved && rects.count == caretLayer.shownRects.count)
   }
 
   func hideCaret() {
@@ -189,6 +190,12 @@ final class ManuscriptTextView: NSTextView {
   /// The system stops calling `drawInsertionPoint` once there's a selection, without turning the caret off.
   private func hideCaretIfSelecting() {
     if (multiCursorRanges ?? selectedRanges.map(\.rangeValue)).contains(where: { $0.length > 0 }) { hideCaret() }
+  }
+
+  // ⌥-click adds a caret (`MultiCursorClick.swift`); everything else, ⌥-drag included, is the usual click.
+  override func mouseDown(with event: NSEvent) {
+    if isOptionClick(event) { return addCaret(at: event) }
+    super.mouseDown(with: event)
   }
 
   override func resignFirstResponder() -> Bool {
