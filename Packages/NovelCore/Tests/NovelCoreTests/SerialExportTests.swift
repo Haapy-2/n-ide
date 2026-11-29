@@ -89,4 +89,11 @@ struct SerialExportTests {
       existing: ["지도"])
     #expect(plan.folders[0].pictures.map(\.fileName) == ["그림 1"])
   }
+
+  @Test func aTitleThatOnlyRepeatsTheNumberIsLeftOut() {
+    #expect(SerialExport.folderName(number: 1, title: "1화", width: 3) == "001화")
+    #expect(SerialExport.folderName(number: 1, title: "1화 만남", width: 3) == "001화 1화 만남")
+    #expect(SerialExport.extraTitle(number: 2, title: " 2화 ") == nil)
+    #expect(SerialExport.extraTitle(number: 2, title: "3화") == "3화")
+  }
 }

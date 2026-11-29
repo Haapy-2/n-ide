@@ -89,12 +89,18 @@ public enum SerialExport {
     return Plan(rootName: rootName(projectTitle: projectTitle, numbers: episodes.map(\.number)), folders: folders, missing: missing)
   }
 
-  /// `012화 제목`, or `012화` for an empty title.
+  /// `012화 제목`, or `012화` when the title adds nothing.
   static func folderName(number: Int, title: String, width: Int) -> String {
     let digits = String(number)
     let label = String(repeating: "0", count: max(0, width - digits.count)) + digits + "화"
-    let clean = safeName(title, limit: 80)
+    let clean = safeName(extraTitle(number: number, title: title) ?? "", limit: 80)
     return clean.isEmpty ? label : "\(label) \(clean)"
+  }
+
+  /// The title beside the number, or nil when it is empty or just repeats it (`1화` titled "1화" would read `1화 1화`).
+  public static func extraTitle(number: Int, title: String) -> String? {
+    let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    return trimmed.isEmpty || trimmed == "\(number)화" ? nil : trimmed
   }
 
   /// `연재_작품_12-14화`, `연재_작품_12화` for one episode.

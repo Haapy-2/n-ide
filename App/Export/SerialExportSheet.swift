@@ -67,11 +67,10 @@ struct SerialExportSheet: View {
       }
     }
     .labelsHidden()
-    .frame(maxWidth: 170)
+    .fixedSize()
   }
 
   private static func label(number: Int, title: String) -> String {
-    let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-    return trimmed.isEmpty ? "\(number)화" : "\(number)화 \(trimmed)"
+    SerialExport.extraTitle(number: number, title: title).map { "\(number)화 \($0)" } ?? "\(number)화"
   }
 }

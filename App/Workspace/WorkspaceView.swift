@@ -513,8 +513,13 @@ struct WorkspaceView: View {
 
   private func trashUnusedImages(_ files: [String], model: ProjectModel) {
     Task {
-      let result = await model.trashImages(files, actionName: "안 쓰는 그림 정리", undoManager: undoManager)
-      toasts.show(ImageCleanupSheet.notice(result), systemImage: result.moved > 0 ? "trash" : "exclamationmark.circle")
+      let result = await model.trashImages(files, actionName: ImageCleanupSheet.actionName, undoManager: undoManager)
+      // The editor keeps its own undo, so ⌘Z there never reaches this; the toast is the way back.
+      toasts.show(
+        ImageCleanupSheet.notice(result), systemImage: result.moved > 0 ? "trash" : "exclamationmark.circle",
+        action: result.moved == 0 ? nil : .init(title: "되돌리기") {
+          if undoManager?.undoActionName == ImageCleanupSheet.actionName { undoManager?.undo() }
+        })
     }
   }
 

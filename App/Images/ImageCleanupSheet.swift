@@ -97,7 +97,7 @@ struct ImageCleanupSheet: View {
   private var footnote: String {
     guard case .ready(_, let kept) = phase else { return "" }
     let note = kept > 0 ? "스냅샷이나 휴지통의 회차에만 쓰인 그림 \(kept.formatted())개는 남겨 둬요. " : ""
-    return note + "⌘Z나 휴지통에서 되살릴 수 있어요."
+    return note + "옮긴 뒤 알림의 되돌리기나 휴지통에서 되살릴 수 있어요."
   }
 
   private func message(_ text: String) -> some View {
@@ -113,6 +113,8 @@ struct ImageCleanupSheet: View {
       get: { picked.contains(fileName) },
       set: { if $0 { picked.insert(fileName) } else { picked.remove(fileName) } })
   }
+
+  static let actionName = "안 쓰는 그림 정리"
 
   /// Toast after the move: what went, and why anything stayed.
   static func notice(_ result: ImageTrashResult) -> String {
