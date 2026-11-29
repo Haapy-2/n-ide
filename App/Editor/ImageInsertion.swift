@@ -64,9 +64,11 @@ extension ManuscriptTextView {
     dropMultiCursor()
     let generation = textGeneration
     onEditImage(fileName) { [weak self] copy in
-      guard let self, textGeneration == generation else { return }
+      guard let self else { return }
       let text = string as NSString
-      guard NSMaxRange(target.range) <= text.length, text.substring(with: target.range) == target.text else {
+      guard textGeneration == generation, NSMaxRange(target.range) <= text.length,
+        text.substring(with: target.range) == target.text
+      else {
         onNotice("그림 줄이 바뀌어서 넣지 않았어요. 새 그림은 그림 칸에 남아 있어요.")
         return
       }

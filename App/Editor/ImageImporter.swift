@@ -31,6 +31,8 @@ enum ImageImporter {
     /// Not an image ImageIO can read, or an iCloud file not downloaded yet.
     case unreadable
     case writeFailed(String)
+    /// A panel row from another project's window: its file isn't in this project, and the line would show broken.
+    case notInProject
   }
 
   nonisolated static func write(_ source: ImageSource, to store: ProjectStore) throws(Failure) -> Imported {
@@ -38,7 +40,7 @@ enum ImageImporter {
     let data: Data
     switch source {
     case .projectFile:
-      throw .unreadable
+      throw .notInProject
     case .file(let url):
       guard let contents = try? Data(contentsOf: url, options: .mappedIfSafe) else { throw .unreadable }
       data = contents
@@ -61,7 +63,10 @@ enum ImageImporter {
   nonisolated private static func existingFileName(_ source: ImageSource, in store: ProjectStore) -> String? {
     switch source {
     case .projectFile(let name):
-      return ImageLine.parse(ImageLine.markdown(fileName: name))?.source == .project(fileName: name) ? name : nil
+      guard ImageLine.parse(ImageLine.markdown(fileName: name))?.source == .project(fileName: name),
+        FileManager.default.fileExists(atPath: store.layout.imageFile(named: name).path(percentEncoded: false))
+      else { return nil }
+      return name
     case .file(let url):
       let folder = store.layout.imagesFolder.resolvingSymlinksInPath().path(percentEncoded: false)
       let parent = url.deletingLastPathComponent().resolvingSymlinksInPath().path(percentEncoded: false)
@@ -105,6 +110,7 @@ enum ImageImporter {
     switch first {
     case .unreadable: return some + "읽지 못해 넣지 않았어요. 그림 파일이 아니거나 iCloud에서 아직 내려받지 않았을 수 있어요."
     case .writeFailed(let reason): return some + "작품 폴더에 저장하지 못했어요. \(reason)"
+    case .notInProject: return some + "넣지 않았어요. 이 작품에 없는 그림이에요. 다른 작품의 그림은 Finder에서 끌어 와 주세요."
     }
   }
 

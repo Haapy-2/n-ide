@@ -352,11 +352,27 @@ final class ProjectModel {
     registerImageRestore(record, undoManager: undoManager)
   }
 
+  /// Checks the manuscripts themselves, not the panel's index: the body has its own undo, so a picture can be used again
+  /// between a ⌘Z and a ⇧⌘Z in the panel, or while the panel is closed.
   private func moveImageToTrash(_ record: ImageTrashRecord) async throws {
+    guard await !isImageUsed(record.fileName) else { throw ImageInUse() }
     let file = store.layout.imageFile(named: record.fileName)
     let moveToTrash = moveToTrash
     record.trashedURL = try await Task.detached { try moveToTrash(file) }.value
     imageUsage.refreshFiles()
+  }
+
+  /// Whether any listed episode has a line pointing at `fileName`. Unsaved text wins over the file; an unreadable body counts as using it.
+  func isImageUsed(_ fileName: String) async -> Bool {
+    let store = store
+    let texts = autosaver.searchTexts()
+    let ids = project.episodes.map(\.id)
+    return await Task.detached(priority: .userInitiated) {
+      ids.contains { id in
+        guard let text = texts[id] ?? (try? store.readEpisode(id)) else { return true }
+        return ImageUsage.occurrences(in: text).contains { $0.fileName == fileName }
+      }
+    }.value
   }
 
   /// Never replaces a file of the same name that appeared meanwhile (the move fails and says so).
@@ -607,6 +623,10 @@ final class EpisodeCountBox {
 }
 
 /// A picture file sent to the Trash, and where it went (to bring it back on ⌘Z).
+struct ImageInUse: LocalizedError {
+  var errorDescription: String? { "원고에 쓰이고 있어서 휴지통으로 옮기지 않았어요." }
+}
+
 private final class ImageTrashRecord {
   let fileName: String
   var trashedURL: URL?

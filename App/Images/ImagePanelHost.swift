@@ -121,6 +121,8 @@ struct ImagePanelHost: View {
       do {
         try await model.trashImage(fileName: row.fileName, undoManager: undoManager)
         toasts.show("휴지통으로 옮겼어요", systemImage: "trash")
+      } catch is ImageInUse {
+        toasts.show("그 사이 원고에 쓰여서 옮기지 않았어요", systemImage: "exclamationmark.circle")
       } catch {
         toasts.show("휴지통으로 옮기지 못했어요. 파일은 그대로예요.", systemImage: "exclamationmark.circle")
       }
@@ -218,7 +220,7 @@ struct ImagePanelHost: View {
       toasts.show(parts.joined(separator: " · "), systemImage: "exclamationmark.circle")
       return
     }
-    if registers { registerSwap(name: name, from: new, to: old, in: report.episodes, undoing: true) }
+    if registers { registerSwap(name: name, from: new, to: old, lines: report.changed, undoing: true) }
     toasts.show(
       parts.joined(separator: " · "), systemImage: "photo",
       action: !registers ? nil : .init(title: "되돌리기") {
@@ -231,23 +233,23 @@ struct ImagePanelHost: View {
   static let actionName = "그림 바꾸기"
 
   /// When ⌘Z/⇧⌘Z reaches it: register the opposite swap right away (inside the undo, so it lands on the right stack),
-  /// then run this one.
-  private func registerSwap(name: String, from old: String, to new: String, in episodes: [EpisodeID], undoing: Bool) {
+  /// then run this one. Both directions touch only the lines the first swap changed.
+  private func registerSwap(name: String, from old: String, to new: String, lines: ImageSwap.Lines, undoing: Bool) {
     undoManager?.registerUndo(withTarget: model) { _ in
       MainActor.assumeIsolated {
-        registerSwap(name: name, from: new, to: old, in: episodes, undoing: !undoing)
-        runSwap(name: name, from: old, to: new, in: episodes, undoing: undoing)
+        registerSwap(name: name, from: new, to: old, lines: lines, undoing: !undoing)
+        runSwap(name: name, from: old, to: new, lines: lines, undoing: undoing)
       }
     }
     undoManager?.setActionName(Self.actionName)
   }
 
-  private func runSwap(name: String, from old: String, to new: String, in episodes: [EpisodeID], undoing: Bool) {
+  private func runSwap(name: String, from old: String, to new: String, lines: ImageSwap.Lines, undoing: Bool) {
     isSwapping = true
     Task {
       defer { isSwapping = false }
       let memo = undoing ? "그림 '\(name)' 바꾸기 되돌림" : "그림 '\(name)' 다시 바꾸기"
-      let report = await ImageSwap.run(from: old, to: new, in: episodes, memo: memo, model: model)
+      let report = await ImageSwap.run(from: old, to: new, in: [], only: lines, memo: memo, model: model)
       finishSwap(report, name: name, old: old, new: new, undoing: undoing, registers: false)
     }
   }

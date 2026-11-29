@@ -19,6 +19,8 @@ struct ImageEditSheet: View {
 
   nonisolated private static let previewPixels = 1600
   private static let handle: CGFloat = 12
+  /// Room around the picture for a whole handle and its grab area, so corners at the picture's edge aren't clipped.
+  private static let margin: CGFloat = 16
 
   var body: some View {
     VStack(spacing: 14) {
@@ -70,7 +72,7 @@ struct ImageEditSheet: View {
 
   private func canvas(_ image: CGImage) -> some View {
     GeometryReader { geometry in
-      let frame = Self.fitted(CGSize(width: image.width, height: image.height), in: geometry.size)
+      let frame = Self.fitted(CGSize(width: image.width, height: image.height), in: geometry.size, margin: Self.margin)
       let box = CGRect(
         x: frame.minX + edit.crop.x * frame.width, y: frame.minY + edit.crop.y * frame.height,
         width: edit.crop.width * frame.width, height: edit.crop.height * frame.height)
@@ -151,8 +153,9 @@ struct ImageEditSheet: View {
     }
   }
 
-  static func fitted(_ size: CGSize, in area: CGSize) -> CGRect {
-    let scale = min(area.width / max(size.width, 1), area.height / max(size.height, 1))
+  static func fitted(_ size: CGSize, in area: CGSize, margin: CGFloat = 0) -> CGRect {
+    let inner = CGSize(width: max(area.width - margin * 2, 1), height: max(area.height - margin * 2, 1))
+    let scale = min(inner.width / max(size.width, 1), inner.height / max(size.height, 1))
     let width = size.width * scale
     let height = size.height * scale
     return CGRect(x: (area.width - width) / 2, y: (area.height - height) / 2, width: width, height: height)

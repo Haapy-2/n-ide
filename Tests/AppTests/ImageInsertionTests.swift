@@ -404,6 +404,16 @@ final class ImageInsertionTests: XCTestCase {
     XCTAssertThrowsError(try ImageImporter.write(.projectFile("하위/그림.png"), to: store))
     XCTAssertTrue(imageFiles().isEmpty)
   }
+
+  /// A panel row dragged from another project's window names a file this project doesn't have: no broken line goes in.
+  func testPanelPictureFromAnotherProjectIsRefused() {
+    let name = "\(UUID().uuidString).png"
+    XCTAssertThrowsError(try ImageImporter.write(.projectFile(name), to: store)) { error in
+      guard case ImageImporter.Failure.notInProject = error else { return XCTFail("\(error)") }
+    }
+    let notice = ImageImporter.failureNotice([.failure(.notInProject)])
+    XCTAssertEqual(notice, "그림을 넣지 않았어요. 이 작품에 없는 그림이에요. 다른 작품의 그림은 Finder에서 끌어 와 주세요.")
+  }
 }
 
 /// Minimal drag for driving the text view's drop methods without a real drag session.

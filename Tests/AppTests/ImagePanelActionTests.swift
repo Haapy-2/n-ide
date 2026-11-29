@@ -106,6 +106,27 @@ final class ImagePanelActionTests: XCTestCase {
     XCTAssertFalse(exists(file))
   }
 
+  /// The body has its own undo, so a picture brought back and then used must not go to the Trash again on the panel's ⇧⌘Z.
+  func testRedoingTheTrashLeavesAPictureThatIsNowUsed() async throws {
+    let model = try makeModel()
+    let file = try store.addImage(Data([1, 2]), fileExtension: "png")
+    let episode = try await model.addEpisode()
+    let undo = UndoManager()
+    undo.groupsByEvent = false
+
+    undo.beginUndoGrouping()
+    try await model.trashImage(fileName: file, undoManager: undo)
+    undo.endUndoGrouping()
+    undo.undo()
+    await model.finishFileUndos()
+    try store.writeEpisode("가\n![](../images/\(file))", id: episode)
+
+    undo.redo()
+    await model.finishFileUndos()
+    XCTAssertTrue(exists(file), "a used picture stays in images/")
+    XCTAssertNotNil(model.errorMessage)
+  }
+
   // MARK: - Swap (decision 55)
 
   func testSwapRewritesOnlyThatPictureInEveryEpisodeWithASnapshotFirst() async throws {
@@ -133,9 +154,33 @@ final class ImagePanelActionTests: XCTestCase {
     let memos = try store.snapshots(of: first).compactMap { store.readMemo($0) }
     XCTAssertTrue(memos.contains { $0.hasPrefix("그림 '지도' 바꾸기 · 바꾸기 전") }, "\(memos)")
 
-    let back = await ImageSwap.run(from: new, to: old, in: report.episodes, memo: "되돌림", model: model)
+    let back = await ImageSwap.run(from: new, to: old, in: [], only: report.changed, memo: "되돌림", model: model)
     XCTAssertEqual(back.count, 3)
     XCTAssertEqual(try store.readEpisode(second), "![](../images/\(other))\n![](../images/\(old))")
+  }
+
+  /// A line pointing at the new picture that the swap didn't make (there before, or added since) stays when the swap is undone.
+  func testUndoingASwapTurnsBackOnlyTheLinesItChanged() async throws {
+    let model = try makeModel()
+    let old = try store.addImage(Data([1]), fileExtension: "png")
+    let new = try store.addImage(Data([2]), fileExtension: "png")
+    let episode = try await model.addEpisode()
+    try store.writeEpisode("![](../images/\(new))\n가\n![](../images/\(old))", id: episode)
+
+    let report = await ImageSwap.run(from: old, to: new, in: [episode], memo: "바꾸기", model: model)
+    XCTAssertEqual(report.count, 1)
+    XCTAssertEqual(report.changed, [episode: [1]])
+    // The writer drags the new picture in once more before undoing.
+    try store.writeEpisode("![](../images/\(new))\n가\n![](../images/\(new))\n![](../images/\(new))", id: episode)
+
+    let back = await ImageSwap.run(from: new, to: old, in: [], only: report.changed, memo: "되돌림", model: model)
+    XCTAssertEqual(back.count, 1)
+    XCTAssertEqual(
+      try store.readEpisode(episode), "![](../images/\(new))\n가\n![](../images/\(old))\n![](../images/\(new))")
+    let again = await ImageSwap.run(from: old, to: new, in: [], only: report.changed, memo: "다시", model: model)
+    XCTAssertEqual(again.count, 1, "redo changes the same line again")
+    XCTAssertEqual(
+      try store.readEpisode(episode), "![](../images/\(new))\n가\n![](../images/\(new))\n![](../images/\(new))")
   }
 
   // MARK: - Used-in labels
