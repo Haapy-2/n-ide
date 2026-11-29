@@ -24,6 +24,14 @@ struct SerialExportSheet: View {
           Text("부터").font(.system(size: 12))
           picker("마지막 회차", selection: $last)
           Text("까지").font(.system(size: 12))
+          Spacer()
+          Button("전체 회차") {
+            first = 1
+            last = episodes.count
+          }
+          .buttonStyle(.borderless)
+          .font(.system(size: 12))
+          .disabled(episodes.isEmpty || (first == 1 && last == episodes.count))
         }
         Picker("형식", selection: $format) {
           ForEach(SerialExporter.Format.allCases) { Text($0.title).tag($0) }
