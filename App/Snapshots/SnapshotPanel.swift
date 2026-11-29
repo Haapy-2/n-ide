@@ -9,6 +9,8 @@ struct SnapshotPanel: View {
   let title: String
   /// Restore is blocked while an external-change conflict is unresolved (PLAN ch.10 #6).
   var hasConflict = false
+  /// Picture names (decision 52), so an image line reads `그림: 표지` rather than its file name.
+  var imageNames: [ImageMeta] = []
   let onClose: () -> Void
   var onRestore: () -> Void = {}
   @State private var editingMemoID: String?
@@ -111,7 +113,7 @@ struct SnapshotPanel: View {
   private var detail: some View {
     switch browser.comparison {
     case .ready(let diff):
-      DiffView(diff: diff, pastTitle: pastTitle)
+      DiffView(diff: diff, pastTitle: pastTitle, imageNames: imageNames)
     case .failed(let message):
       Text(message)
         .font(.system(size: 12))

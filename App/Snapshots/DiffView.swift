@@ -8,13 +8,15 @@ struct DiffView: View {
   let diff: TextDiff
   let pastTitle: String
   let presentTitle: String
+  let imageNames: [ImageID: String]
   @State private var expanded: Set<Int> = []
   private var editorSettings = EditorStyleSettings()
 
-  init(diff: TextDiff, pastTitle: String, presentTitle: String = "현재") {
+  init(diff: TextDiff, pastTitle: String, presentTitle: String = "현재", imageNames: [ImageMeta] = []) {
     self.diff = diff
     self.pastTitle = pastTitle
     self.presentTitle = presentTitle
+    self.imageNames = Dictionary(imageNames.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
   }
 
   var body: some View {
@@ -42,7 +44,7 @@ struct DiffView: View {
           ForEach(items) { item in
             switch item {
             case .row(_, let row):
-              DiffRow(row: row, diff: diff, font: font, widestNumber: widestNumber)
+              DiffRow(row: row, diff: diff, font: font, widestNumber: widestNumber, imageNames: imageNames)
             case .folded(let range):
               Button {
                 expanded.insert(range.lowerBound)
@@ -78,10 +80,10 @@ struct DiffView: View {
 
 /// One diff row: past column on the left, present on the right.
 extension DiffView {
-  /// "그림: 파일 이름" for an image line, nil for text.
-  static func imageLabel(_ line: String) -> String? {
+  /// "그림: 표지" for an image line (its name, else the file name), nil for text.
+  static func imageLabel(_ line: String, names: [ImageID: String] = [:]) -> String? {
     switch ImageLine.parse(line)?.source {
-    case .project(let fileName): "그림: \(fileName)"
+    case .project(let fileName): "그림: \(names[ImageID(fileName: fileName)] ?? fileName)"
     case .outside(let path): "그림(작품 밖): \(path)"
     case nil: nil
     }
@@ -93,6 +95,7 @@ private struct DiffRow: View {
   let diff: TextDiff
   let font: Font
   let widestNumber: String
+  let imageNames: [ImageID: String]
 
   var body: some View {
     HStack(alignment: .top, spacing: 0) {
@@ -167,7 +170,7 @@ private struct DiffRow: View {
     // Empty paragraphs still take one line's height (so two-column alignment and line numbers show).
     if string.isEmpty { return Text(" ") }
     // An image line shows what it is, not its path characters (G14). The comparison itself still runs on the real text.
-    if let label = DiffView.imageLabel(string) { return Text(label).foregroundColor(.inkMuted) }
+    if let label = DiffView.imageLabel(string, names: imageNames) { return Text(label).foregroundColor(.inkMuted) }
     guard case .changed(_, _, .ranges(let old, let new)) = row else { return Text(string) }
     let ranges = side == .old ? old : new
     guard !ranges.isEmpty else { return Text(string) }

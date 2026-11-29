@@ -178,6 +178,9 @@ final class ManuscriptLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
     MainActor.assumeIsolated { manager.drawImages(forGlyphRange: glyphsToShow, at: origin) }
   }
 
+  /// Pictures and the boxes standing in for them share one corner (DESIGN ch.3).
+  static let imageCornerRadius: CGFloat = 6
+
   private func drawImages(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
     guard !imageLines.entries.isEmpty else { return }
     let characters = characterRange(forGlyphRange: glyphsToShow, actualGlyphRange: nil)
@@ -188,7 +191,7 @@ final class ManuscriptLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
       draw(entry, in: rect, scale: scale)
       if selection.contains(where: { NSIntersectionRange($0, entry.range).length == entry.range.length && $0.length > 0 }) {
         NSColor.selectionToken.setFill()
-        rect.fill(using: .sourceOver)
+        NSBezierPath(roundedRect: rect, xRadius: Self.imageCornerRadius, yRadius: Self.imageCornerRadius).fill()
       }
     }
   }
@@ -197,12 +200,15 @@ final class ManuscriptLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
     switch (images.status(of: entry.line), entry.line.source) {
     case (.ready, .project(let name)):
       let maxPixel = Int((max(rect.width, rect.height) * scale).rounded(.up))
+      NSGraphicsContext.saveGraphicsState()
+      NSBezierPath(roundedRect: rect, xRadius: Self.imageCornerRadius, yRadius: Self.imageCornerRadius).addClip()
       if let image = images.thumbnail(fileName: name, maxPixel: maxPixel) {
         image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
       } else {
         NSColor.ruleToken.withAlphaComponent(0.35).setFill()
         rect.fill()
       }
+      NSGraphicsContext.restoreGraphicsState()
     case (.missing, .project(let name)):
       drawBox(in: rect, title: "그림을 찾을 수 없어요", detail: name)
     case (.unreadable, .project(let name)):
@@ -216,7 +222,8 @@ final class ManuscriptLayoutManager: NSLayoutManager, NSLayoutManagerDelegate {
 
   /// Gray box for a picture that can't be shown (G1·G4·G17). The manuscript line stays; it is never removed automatically.
   private func drawBox(in rect: NSRect, title: String, detail: String) {
-    let box = NSBezierPath(roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: 6, yRadius: 6)
+    let box = NSBezierPath(
+      roundedRect: rect.insetBy(dx: 0.5, dy: 0.5), xRadius: Self.imageCornerRadius, yRadius: Self.imageCornerRadius)
     NSColor.ruleToken.withAlphaComponent(0.25).setFill()
     box.fill()
     NSColor.ruleToken.setStroke()

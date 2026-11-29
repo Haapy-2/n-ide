@@ -107,7 +107,7 @@ struct WorkspaceView: View {
         SnapshotPanel(
           browser: snapshotBrowser, title: snapshotPanelTitle,
           hasConflict: model?.autosaver.conflicts[snapshotBrowser.episodeID] != nil,
-          onClose: closeSnapshots, onRestore: restoreSnapshot)
+          imageNames: project.images, onClose: closeSnapshots, onRestore: restoreSnapshot)
       }
     }
     .frame(minWidth: 720, minHeight: 480)
@@ -593,6 +593,8 @@ struct WorkspaceView: View {
       store: model.store, episodeID: id, currentText: editor.text, currentTitle: model.episode(id)?.title ?? "",
       preferredID: preferredID)
     snapshotBrowser = browser
+    // A toast would sit half under the panel; the panel itself offers what it offered (a memo per snapshot).
+    toasts.dismiss()
     Task { await browser.load() }
   }
 

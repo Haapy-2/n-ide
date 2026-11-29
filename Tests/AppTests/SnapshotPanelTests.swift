@@ -42,6 +42,8 @@ final class SnapshotPanelTests: XCTestCase {
     XCTAssertEqual(DiffView.imageLabel("![](/Users/me/a.png)"), "그림(작품 밖): /Users/me/a.png")
     XCTAssertNil(DiffView.imageLabel("![설명](../images/abc.png)"), "alt가 있으면 글")
     XCTAssertNil(DiffView.imageLabel("그냥 문장"))
+    let names = [ImageID(fileName: "abc.png"): "표지"]
+    XCTAssertEqual(DiffView.imageLabel("![](../images/abc.png)", names: names), "그림: 표지", "the writer's name, not the file name")
   }
 
   func testFoldsLongSameRunsKeepingThreeLinesAroundChanges() throws {

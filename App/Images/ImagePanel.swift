@@ -134,7 +134,7 @@ private struct ImagePanelRow: View {
         if row.isMissing {
           Text("찾을 수 없음")
             .font(.system(size: 11))
-            .foregroundStyle(Color.error)
+            .foregroundStyle(Color.inkMuted)
         }
       }
       Spacer(minLength: 4)
