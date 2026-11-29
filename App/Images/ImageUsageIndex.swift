@@ -105,6 +105,30 @@ final class ImageUsageIndex {
     rebuildRows()
   }
 
+  /// One place a picture is used, for the `쓰인 곳` submenu.
+  struct Use: Identifiable {
+    let id = UUID()
+    let episodeID: EpisodeID
+    /// Episode number in project order (1-based)
+    let number: Int
+    /// Which of this picture's lines in that episode (1-based); 1 when it appears once.
+    let ordinal: Int
+    let occurrence: ImageUsage.Occurrence
+  }
+
+  /// Every line using `fileName`, in episode order then top to bottom.
+  func uses(of fileName: String) -> [Use] {
+    var found: [Use] = []
+    for (index, id) in episodes.enumerated() {
+      var ordinal = 0
+      for occurrence in uses[id] ?? [] where occurrence.fileName == fileName {
+        ordinal += 1
+        found.append(Use(episodeID: id, number: index + 1, ordinal: ordinal, occurrence: occurrence))
+      }
+    }
+    return found
+  }
+
   private func rebuildRows() {
     guard scan == nil else { return }
     let fresh = ImageUsage.rows(episodes: episodes, uses: uses, files: files, names: names)

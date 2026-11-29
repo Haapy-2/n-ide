@@ -1,0 +1,154 @@
+import Foundation
+import NovelCore
+import XCTest
+@testable import NovelEditor
+
+/// Picture panel right-click actions (PLAN ch.19 #8, decisions 52·55): rename and Trash with ⌘Z, swapping a picture in every
+/// episode with a snapshot first, and the `쓰인 곳` labels.
+@MainActor
+final class ImagePanelActionTests: XCTestCase {
+  private var folder: URL!
+  private var trash: URL!
+  private var store: ProjectStore!
+
+  override func setUp() async throws {
+    let repo = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    folder = repo.appending(path: "build/tmp/image-panel-\(UUID().uuidString)")
+    trash = folder.appending(path: "휴지통")
+    try FileManager.default.createDirectory(at: trash, withIntermediateDirectories: true)
+    store = try ProjectStore.create(at: folder.appending(path: "작품.novel"), title: "x")
+  }
+
+  override func tearDown() async throws {
+    try? FileManager.default.removeItem(at: folder)
+  }
+
+  private func makeModel() throws -> ProjectModel {
+    let trash = trash!
+    return ProjectModel(
+      project: try store.loadProject(), store: store, queue: SaveQueue(retryDelays: [.milliseconds(5)]),
+      autosaveDelay: .milliseconds(20),
+      moveToTrash: { url in
+        let destination = trash.appending(path: url.lastPathComponent)
+        try FileManager.default.moveItem(at: url, to: destination)
+        return destination
+      })
+  }
+
+  private func waitUntil(_ condition: () throws -> Bool, timeout: Duration = .seconds(3)) async {
+    let end = ContinuousClock.now + timeout
+    while (try? condition()) != true, ContinuousClock.now < end { try? await Task.sleep(for: .milliseconds(10)) }
+  }
+
+  private func exists(_ name: String) -> Bool {
+    FileManager.default.fileExists(atPath: store.layout.imageFile(named: name).path(percentEncoded: false))
+  }
+
+  // MARK: - Rename
+
+  func testRenameChangesOnlyProjectJSONAndUndoRestoresIt() async throws {
+    let model = try makeModel()
+    let file = try store.addImage(Data([1]), fileExtension: "png")
+    let id = ImageID(fileName: file)
+    model.addImageNames([ImageMeta(id: id, name: "지도")])
+    let undo = UndoManager()
+    undo.groupsByEvent = false
+
+    undo.beginUndoGrouping()
+    model.renameImage(id, to: "  옛 지도 ", undoManager: undo)
+    undo.endUndoGrouping()
+    XCTAssertEqual(model.project.images.first?.name, "옛 지도")
+    await waitUntil { try self.store.loadProject().images.first?.name == "옛 지도" }
+    XCTAssertEqual(try store.loadProject().images.first?.name, "옛 지도")
+    XCTAssertEqual(undo.undoActionName, "그림 이름 변경")
+
+    undo.undo()
+    XCTAssertEqual(model.project.images.first?.name, "지도")
+    undo.redo()
+    XCTAssertEqual(model.project.images.first?.name, "옛 지도")
+
+    model.renameImage(id, to: "   ", undoManager: undo)
+    XCTAssertEqual(model.project.images.first?.name, "옛 지도", "an empty name is ignored")
+  }
+
+  func testNamingARecoveredPictureAddsItAndUndoRemovesIt() throws {
+    let model = try makeModel()
+    let id = ImageID(fileName: try store.addImage(Data([1]), fileExtension: "png"))
+    let undo = UndoManager()
+    undo.groupsByEvent = false
+    undo.beginUndoGrouping()
+    model.renameImage(id, to: "표지", undoManager: undo)
+    undo.endUndoGrouping()
+    XCTAssertEqual(model.project.images, [ImageMeta(id: id, name: "표지")])
+    undo.undo()
+    XCTAssertTrue(model.project.images.isEmpty)
+  }
+
+  // MARK: - Trash
+
+  func testTrashMovesTheFileAndUndoBringsItBack() async throws {
+    let model = try makeModel()
+    let file = try store.addImage(Data([1, 2]), fileExtension: "png")
+    let undo = UndoManager()
+    undo.groupsByEvent = false
+
+    undo.beginUndoGrouping()
+    try await model.trashImage(fileName: file, undoManager: undo)
+    undo.endUndoGrouping()
+    XCTAssertFalse(exists(file))
+    XCTAssertTrue(FileManager.default.fileExists(atPath: trash.appending(path: file).path(percentEncoded: false)))
+
+    undo.undo()
+    await model.finishFileUndos()
+    XCTAssertTrue(exists(file), "⌘Z takes it out of the Trash")
+    undo.redo()
+    await model.finishFileUndos()
+    XCTAssertFalse(exists(file))
+  }
+
+  // MARK: - Swap (decision 55)
+
+  func testSwapRewritesOnlyThatPictureInEveryEpisodeWithASnapshotFirst() async throws {
+    let model = try makeModel()
+    let old = try store.addImage(Data([1]), fileExtension: "png")
+    let other = try store.addImage(Data([2]), fileExtension: "png")
+    let new = try store.addImage(Data([3]), fileExtension: "png")
+    let first = try await model.addEpisode()
+    let second = try await model.addEpisode()
+    let untouched = try await model.addEpisode()
+    try store.writeEpisode("가\n![](../images/\(old))\n나\n  ![](images/\(old))", id: first)
+    try store.writeEpisode("![](../images/\(other))\n![](../images/\(old))", id: second)
+    try store.writeEpisode("![](../images/\(other))", id: untouched)
+
+    let report = await ImageSwap.run(
+      from: old, to: new, in: [first, second, untouched], memo: "그림 '지도' 바꾸기", model: model)
+
+    XCTAssertEqual(report.episodes, [first, second])
+    XCTAssertEqual(report.count, 3)
+    XCTAssertEqual(report.skipped, 0)
+    XCTAssertEqual(try store.readEpisode(first), "가\n![](../images/\(new))\n나\n![](../images/\(new))")
+    XCTAssertEqual(try store.readEpisode(second), "![](../images/\(other))\n![](../images/\(new))")
+    XCTAssertEqual(try store.readEpisode(untouched), "![](../images/\(other))")
+    XCTAssertTrue(exists(old), "the old file stays")
+    let memos = try store.snapshots(of: first).compactMap { store.readMemo($0) }
+    XCTAssertTrue(memos.contains { $0.hasPrefix("그림 '지도' 바꾸기 · 바꾸기 전") }, "\(memos)")
+
+    let back = await ImageSwap.run(from: new, to: old, in: report.episodes, memo: "되돌림", model: model)
+    XCTAssertEqual(back.count, 3)
+    XCTAssertEqual(try store.readEpisode(second), "![](../images/\(other))\n![](../images/\(old))")
+  }
+
+  // MARK: - Used-in labels
+
+  func testUseLabelsNameTheOrdinalOnlyWhenAnEpisodeUsesItTwice() {
+    let one = EpisodeID.make()
+    let two = EpisodeID.make()
+    let occurrence = ImageUsage.Occurrence(fileName: "a.png", range: NSRange(location: 0, length: 1), line: "")
+    let uses = [
+      ImageUsageIndex.Use(episodeID: one, number: 2, ordinal: 1, occurrence: occurrence),
+      ImageUsageIndex.Use(episodeID: two, number: 5, ordinal: 1, occurrence: occurrence),
+      ImageUsageIndex.Use(episodeID: two, number: 5, ordinal: 2, occurrence: occurrence),
+    ]
+    XCTAssertEqual(uses.map { ImagePanelHost.label($0, in: uses) }, ["2화", "5화 (1번째)", "5화 (2번째)"])
+  }
+}

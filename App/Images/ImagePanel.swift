@@ -6,7 +6,7 @@ import SwiftUI
 /// and the index runs only while this view exists.
 /// Click or ↑↓ goes to the first place a picture is used, keeping keyboard focus here; Space shows it large.
 /// Drag a row into the body for another line pointing at the same file; drop Finder files here to add them without a line.
-struct ImagePanel: View {
+struct ImagePanel<RowMenu: View>: View {
   let index: ImageUsageIndex
   let project: ProjectLayout
   let inset: CGFloat
@@ -14,9 +14,12 @@ struct ImagePanel: View {
   let texts: () -> [EpisodeID: String]
   let episodes: [EpisodeID]
   let names: [ImageMeta]
-  let onReveal: (ImageUsage.FirstUse) -> Void
+  let onReveal: (EpisodeID, ImageUsage.Occurrence) -> Void
   /// Finder files dropped on the panel (already filtered to pictures).
   let onAddFiles: ([URL]) -> Void
+  /// Right-click menu of one row
+  @ViewBuilder let menu: (ImageUsage.Row) -> RowMenu
+  let onUndoCommand: (_ isRedo: Bool) -> Void
 
   @State private var selected: String?
   @State private var cache = ImageThumbnailCache()
@@ -65,12 +68,16 @@ struct ImagePanel: View {
         .onTapGesture { choose(row) }
         .accessibilityAction { choose(row) }
         .onDrag { dragItem(row) }
+        .contextMenu { menu(row) }
     }
     .environment(\.defaultMinListRowHeight, 0)
     .scrollContentBackground(.hidden)
     .focusable()
     .focused($isFocused)
     .focusEffectDisabled()
+    // Window undo goes through the workspace's confirmation, as in the episode list.
+    .onCommand(Selector(("undo:"))) { onUndoCommand(false) }
+    .onCommand(Selector(("redo:"))) { onUndoCommand(true) }
     .onKeyPress(.upArrow) { move(by: -1) }
     .onKeyPress(.downArrow) { move(by: 1) }
     .onKeyPress(.space) {
@@ -91,7 +98,7 @@ struct ImagePanel: View {
     selected = row.fileName
     isFocused = true
     if preview != nil, !row.isMissing { preview = project.imageFile(named: row.fileName) }
-    if let first = row.firstUse { onReveal(first) }
+    if let first = row.firstUse { onReveal(first.episodeID, first.occurrence) }
   }
 
   private func move(by offset: Int) -> KeyPress.Result {

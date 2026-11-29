@@ -320,6 +320,74 @@ final class ProjectModel {
     _ = startProjectSave()
   }
 
+  /// Rename a picture (decision 52): only `project.json` changes, never manuscript lines or the file. ⌘Z restores the old name.
+  func renameImage(_ id: ImageID, to name: String, undoManager: UndoManager?) {
+    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return }
+    setImageName(id, trimmed, actionName: "그림 이름 변경", undoManager: undoManager)
+  }
+
+  /// nil removes the entry (undoing the first name of a recovered picture). Registers its own undo, so redo stacks up too.
+  private func setImageName(_ id: ImageID, _ name: String?, actionName: String, undoManager: UndoManager?) {
+    let index = project.images.firstIndex { $0.id == id }
+    let previous = index.map { project.images[$0].name }
+    guard previous != name else { return }
+    if let name {
+      if let index { project.images[index].name = name } else { project.images.append(ImageMeta(id: id, name: name)) }
+    } else {
+      project.images.removeAll { $0.id == id }
+    }
+    undoManager?.registerUndo(withTarget: self) { model in
+      MainActor.assumeIsolated { model.setImageName(id, previous, actionName: actionName, undoManager: undoManager) }
+    }
+    undoManager?.setActionName(actionName)
+    _ = startProjectSave()
+  }
+
+  /// Move an unused picture file to the Trash (never a permanent delete). Its name stays in `project.json`, so ⌘Z brings back
+  /// both. The caller checks it is unused; a snapshot may still point at it, which the Trash keeps recoverable.
+  func trashImage(fileName: String, undoManager: UndoManager?) async throws {
+    let record = ImageTrashRecord(fileName: fileName)
+    try await moveImageToTrash(record)
+    registerImageRestore(record, undoManager: undoManager)
+  }
+
+  private func moveImageToTrash(_ record: ImageTrashRecord) async throws {
+    let file = store.layout.imageFile(named: record.fileName)
+    let moveToTrash = moveToTrash
+    record.trashedURL = try await Task.detached { try moveToTrash(file) }.value
+    imageUsage.refreshFiles()
+  }
+
+  /// Never replaces a file of the same name that appeared meanwhile (the move fails and says so).
+  private func restoreImage(_ record: ImageTrashRecord) async throws {
+    guard let trashed = record.trashedURL else { return }
+    let destination = store.layout.imageFile(named: record.fileName)
+    try await Task.detached { try FileManager.default.moveItem(at: trashed, to: destination) }.value
+    record.trashedURL = nil
+    imageUsage.refreshFiles()
+  }
+
+  private func registerImageRestore(_ record: ImageTrashRecord, undoManager: UndoManager?) {
+    undoManager?.registerUndo(withTarget: self) { model in
+      MainActor.assumeIsolated {
+        model.registerImageTrash(record, undoManager: undoManager)
+        model.enqueueFileUndo { try await model.restoreImage(record) }
+      }
+    }
+    undoManager?.setActionName("그림 휴지통으로 이동")
+  }
+
+  private func registerImageTrash(_ record: ImageTrashRecord, undoManager: UndoManager?) {
+    undoManager?.registerUndo(withTarget: self) { model in
+      MainActor.assumeIsolated {
+        model.registerImageRestore(record, undoManager: undoManager)
+        model.enqueueFileUndo { try await model.moveImageToTrash(record) }
+      }
+    }
+    undoManager?.setActionName("그림 휴지통으로 이동")
+  }
+
   /// Move an episode to the trash. If it can't be trashed, change nothing and throw (no permanent delete as a substitute).
   /// With `undoManager`, ⌘Z takes it out of the trash back to its original position.
   func trashEpisode(_ id: EpisodeID, undoManager: UndoManager? = nil) async throws {
@@ -536,4 +604,14 @@ struct UnsavedEpisodeError: LocalizedError {
 final class EpisodeCountBox {
   var value: CharacterCount?
   init(_ value: CharacterCount?) { self.value = value }
+}
+
+/// A picture file sent to the Trash, and where it went (to bring it back on ⌘Z).
+private final class ImageTrashRecord {
+  let fileName: String
+  var trashedURL: URL?
+
+  init(fileName: String) {
+    self.fileName = fileName
+  }
 }

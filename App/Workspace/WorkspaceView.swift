@@ -248,41 +248,22 @@ struct WorkspaceView: View {
         episodeList
       } images: {
         if let model {
-          ImagePanel(
-            index: model.imageUsage, project: model.store.layout,
-            inset: listInset ?? TrafficLightOffsetReader.contentInset(for: nil),
-            texts: { model.autosaver.searchTexts() },
-            episodes: project.episodes.map(\.id), names: project.images,
-            onReveal: { revealImage($0) },
-            onAddFiles: { addImageFiles($0) })
+          ImagePanelHost(
+            model: model, inset: listInset ?? TrafficLightOffsetReader.contentInset(for: nil), toasts: toasts,
+            undoManager: undoManager, onReveal: { revealImage($0, $1) },
+            onUndoCommand: { requestUndo(isRedo: $0) })
         }
       }
     }
   }
 
-  /// Finder pictures dropped on the picture panel: copied into `images/` with their names, no line (PLAN ch.19 #8).
-  /// The copy is written fully before the name is saved, so a quit in between leaves a "recovered" picture, never a broken one.
-  private func addImageFiles(_ urls: [URL]) {
-    guard let model else { return }
-    let store = model.store
-    Task {
-      let results = await Task.detached(priority: .userInitiated) {
-        urls.map { url in Result { () throws(ImageImporter.Failure) in try ImageImporter.write(.file(url), to: store) } }
-      }.value
-      let metas = results.compactMap { try? $0.get().meta }
-      if !metas.isEmpty { model.addImageNames(metas) }
-      model.imageUsage.refreshFiles()
-      if let notice = ImageImporter.failureNotice(results) { toasts.show(notice, systemImage: "exclamationmark.circle") }
-    }
-  }
-
   /// Go to a picture line from the picture panel. Same path as a search result, matching the line as written.
-  private func revealImage(_ use: ImageUsage.FirstUse) {
-    guard project.episodes.contains(where: { $0.id == use.episodeID }) else { return }
-    selection = use.episodeID
+  private func revealImage(_ episodeID: EpisodeID, _ occurrence: ImageUsage.Occurrence) {
+    guard project.episodes.contains(where: { $0.id == episodeID }) else { return }
+    selection = episodeID
     reveal = TextReveal(
-      episodeID: use.episodeID, location: use.occurrence.range.location, length: use.occurrence.range.length,
-      query: use.occurrence.line, caseSensitive: true, besideMatch: true)
+      episodeID: episodeID, location: occurrence.range.location, length: occurrence.range.length,
+      query: occurrence.line, caseSensitive: true, besideMatch: true)
   }
 
   private var episodeList: some View {
