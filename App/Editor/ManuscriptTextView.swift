@@ -80,6 +80,9 @@ final class ManuscriptTextView: NSTextView {
   var onNotice: (String) -> Void = { _ in }
   /// Names of picture files just written into the project (`project.json` `images`).
   var onImagesAdded: ([ImageMeta]) -> Void = { _ in }
+  /// `자르기·돌리기…` on a picture: the window and the new file are the workspace's; it calls back with the copy's file name,
+  /// and the line goes in only if it still reads the same (`ImageInsertion.swift`).
+  var onEditImage: (_ fileName: String, _ place: @escaping (String) -> Void) -> Void = { _, _ in }
   /// Bumped when the whole body is swapped (episode switch), so a picture finishing afterwards doesn't land in another episode.
   private(set) var textGeneration = 0
   /// Pictures whose files are being written or whose lines wait for composition to end. Quit waits for them.
@@ -620,7 +623,8 @@ final class ManuscriptTextView: NSTextView {
 
   override func menu(for event: NSEvent) -> NSMenu? {
     let menu = super.menu(for: event) ?? NSMenu()
-    let items = brokenImageMenuItems(at: convert(event.locationInWindow, from: nil))
+    let point = convert(event.locationInWindow, from: nil)
+    let items = editImageMenuItems(at: point) + brokenImageMenuItems(at: point)
     guard !items.isEmpty else { return menu }
     menu.insertItem(.separator(), at: 0)
     for item in items.reversed() { menu.insertItem(item, at: 0) }

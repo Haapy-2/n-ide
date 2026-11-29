@@ -55,6 +55,8 @@ struct WorkspaceView: View {
   @State private var searchFocusRequest = 0
   /// Go to a search result. Handled after the editor loads that episode's body.
   @State private var reveal: TextReveal?
+  /// `자르기·돌리기…` from a picture in the body (decision 56)
+  @State private var bodyImageEdit: BodyImageEdit?
   /// The window's undo history. The editor keeps per-episode histories, so ⌘Z uses this when the sidebar has focus.
   @Environment(\.undoManager) private var undoManager
   /// When this window comes to the front (key window), Settings shows this project's goal.
@@ -169,6 +171,22 @@ struct WorkspaceView: View {
           batchRenaming = nil
           renameBatch(request.episodeIDs, by: rule)
         })
+    }
+    .sheet(item: $bodyImageEdit) { request in
+      if let model {
+        ImageEditSheet(
+          url: model.store.layout.imageFile(named: request.fileName),
+          title: "'\(model.imageName(fileName: request.fileName))' 자르기·돌리기", onCancel: { bodyImageEdit = nil },
+          onApply: { edit in
+            bodyImageEdit = nil
+            Task {
+              switch await model.makeEditedCopy(of: request.fileName, edit: edit) {
+              case .success(let copy): request.place(copy)
+              case .failure(let failure): toasts.show(failure.notice, systemImage: "exclamationmark.circle")
+              }
+            }
+          })
+      }
     }
     .sheet(item: $revertSession) { session in
       RevertSheet(
@@ -383,6 +401,7 @@ struct WorkspaceView: View {
           model.addImageNames($0)
           model.imageUsage.refreshFiles()
         },
+        onEditImage: { bodyImageEdit = BodyImageEdit(fileName: $0, place: $1) },
         onImageLinesChanged: { model.imageUsage.update($0, occurrences: $1) })
     } else {
       Color.clear

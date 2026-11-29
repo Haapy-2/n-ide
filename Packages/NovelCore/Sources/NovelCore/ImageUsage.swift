@@ -111,6 +111,13 @@ public enum ImageUsage {
     return used + unused
   }
 
+  /// The name the writer sees: from `project.json`, or for a picture without one, the same fallback the panel shows.
+  public static func displayName(
+    fileName: String, names: [ImageMeta], added: Date?, calendar: Calendar = .current
+  ) -> String {
+    names.first { $0.id == ImageID(fileName: fileName) }?.name ?? recoveredName(fileName, added: added, calendar: calendar)
+  }
+
   /// A file the writer put in `images/` keeps its own name. An app-made UUID name means `project.json` lost it,
   /// so "그림 + 추가한 날짜" reads better than a UUID (PLAN ch.19 #8).
   static func recoveredName(_ fileName: String, added: Date?, calendar: Calendar) -> String {

@@ -45,6 +45,35 @@ extension ManuscriptTextView {
 
   // MARK: - Broken box
 
+  /// Right-click on a shown project picture: crop or turn it into a new file that only this line points at (decision 56).
+  func editImageMenuItems(at point: NSPoint) -> [NSMenuItem] {
+    guard let entry = imageEntry(at: point), let images = manuscriptLayout?.images, case .ready = images.status(of: entry.line),
+      case .project = entry.line.source
+    else { return [] }
+    let item = NSMenuItem(title: "자르기·돌리기…", action: #selector(editImage(_:)), keyEquivalent: "")
+    item.representedObject = ImageLineTarget(range: entry.range, text: (string as NSString).substring(with: entry.range))
+    item.target = self
+    return [item]
+  }
+
+  @objc private func editImage(_ sender: NSMenuItem) {
+    guard let target = sender.representedObject as? ImageLineTarget,
+      case .project(let fileName)? = ImageLine.parse(target.text)?.source
+    else { return }
+    finishComposition()
+    dropMultiCursor()
+    let generation = textGeneration
+    onEditImage(fileName) { [weak self] copy in
+      guard let self, textGeneration == generation else { return }
+      let text = string as NSString
+      guard NSMaxRange(target.range) <= text.length, text.substring(with: target.range) == target.text else {
+        onNotice("그림 줄이 바뀌어서 넣지 않았어요. 새 그림은 그림 칸에 남아 있어요.")
+        return
+      }
+      replaceForImages(target.range, fileNames: [copy], actionName: "자르기·돌리기")
+    }
+  }
+
   /// Right-click on a picture that can't be shown (G1·G4·G17): offer another picture, or copy an outside file into the project.
   func brokenImageMenuItems(at point: NSPoint) -> [NSMenuItem] {
     guard let entry = imageEntry(at: point), let images = manuscriptLayout?.images else { return [] }

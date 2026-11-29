@@ -16,6 +16,7 @@ struct ImagePanelHost: View {
   @State private var nameText = ""
   @State private var trashing: ImageUsage.Row?
   @State private var isSwapping = false
+  @State private var editing: ImageUsage.Row?
 
   var body: some View {
     ImagePanel(
@@ -32,6 +33,15 @@ struct ImagePanelHost: View {
         Button("취소", role: .cancel) { renaming = nil }
       } message: {
         Text("작품 안에서 보이는 이름만 바뀌어요. 원고와 그림 파일은 그대로예요.")
+      }
+      .sheet(item: $editing) { row in
+        ImageEditSheet(
+          url: model.store.layout.imageFile(named: row.fileName), title: "'\(row.name)' 자르기·돌리기",
+          onCancel: { editing = nil },
+          onApply: { edit in
+            editing = nil
+            applyEdit(edit, to: row)
+          })
       }
       .alert(trashTitle, isPresented: isTrashing) {
         Button("휴지통으로 이동", role: .destructive) { commitTrash() }
@@ -63,6 +73,8 @@ struct ImagePanelHost: View {
       Button("Finder에서 보기") { showInFinder(row) }
     }
     Divider()
+    Button("자르기·돌리기…") { editing = row }
+      .disabled(row.isMissing || isSwapping)
     // An unused picture has no lines to point elsewhere.
     Button("다른 그림으로 바꾸기…") { swap(row) }
       .disabled(row.firstUse == nil || isSwapping)
@@ -160,6 +172,33 @@ struct ImagePanelHost: View {
       let report = await ImageSwap.run(
         from: row.fileName, to: imported.fileName, in: candidates, memo: "그림 '\(row.name)' 바꾸기", model: model)
       finishSwap(report, name: row.name, old: row.fileName, new: imported.fileName, undoing: false, registers: true)
+    }
+  }
+
+  /// From the panel, the cropped or turned copy replaces the picture in every episode that uses it (decision 56),
+  /// on the same path and undo as `다른 그림으로 바꾸기`. An unused picture just gets its copy.
+  private func applyEdit(_ edit: ImageEdit, to row: ImageUsage.Row) {
+    guard !isSwapping else { return }
+    isSwapping = true
+    Task {
+      defer { isSwapping = false }
+      let copy: String
+      switch await model.makeEditedCopy(of: row.fileName, edit: edit) {
+      case .success(let made): copy = made
+      case .failure(let failure):
+        toasts.show(failure.notice, systemImage: "exclamationmark.circle")
+        return
+      }
+      let candidates = Array(Set(model.imageUsage.uses(of: row.fileName).map(\.episodeID)))
+      guard !candidates.isEmpty else {
+        toasts.show(
+          "새 그림 \(KoreanParticle.attach(.objectMarker, to: "'\(ImageEdit.editedName(row.name))'")) 만들었어요",
+          systemImage: "photo")
+        return
+      }
+      let report = await ImageSwap.run(
+        from: row.fileName, to: copy, in: candidates, memo: "그림 '\(row.name)' 자르기·돌리기", model: model)
+      finishSwap(report, name: row.name, old: row.fileName, new: copy, undoing: false, registers: true)
     }
   }
 

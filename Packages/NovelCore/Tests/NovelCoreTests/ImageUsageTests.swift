@@ -105,6 +105,17 @@ struct ImageUsageTests {
     #expect(Set(rows.map(\.name)) == ["고양이 사진", "그림 11월 29일", "그림"])
   }
 
+  @Test func displayNamePrefersProjectJSONThenThePanelFallback() throws {
+    var calendar = Calendar(identifier: .gregorian)
+    calendar.timeZone = try #require(TimeZone(identifier: "Asia/Seoul"))
+    let added = try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 12)))
+    let names = [ImageMeta(id: ImageID(fileName: a), name: "지도")]
+    #expect(ImageUsage.displayName(fileName: a, names: names, added: added, calendar: calendar) == "지도")
+    #expect(ImageUsage.displayName(fileName: c, names: names, added: added, calendar: calendar) == "그림 11월 29일")
+    #expect(ImageUsage.displayName(fileName: c, names: names, added: nil, calendar: calendar) == "그림")
+    #expect(ImageUsage.displayName(fileName: "고양이.png", names: [], added: nil) == "고양이")
+  }
+
   // MARK: - Folder listing
 
   @Test func imageFilesListsOnlyRegularVisibleFiles() throws {

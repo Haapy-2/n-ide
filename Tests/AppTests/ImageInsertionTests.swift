@@ -245,6 +245,42 @@ final class ImageInsertionTests: XCTestCase {
     XCTAssertEqual(textView.brokenImageMenuItems(at: center(of: entries[1], in: textView)), [])
   }
 
+  func testShownPictureOffersCropAndOnlyThatLineGetsTheCopy() throws {
+    let name = try store.addImage(picture(.png), fileExtension: "png")
+    let (_, textView) = makeEditor("![](../images/\(name))\n문장\n![](../images/\(name))\n![](../images/없음.png)")
+    let entries = textView.manuscriptLayout!.imageLines.entries
+    XCTAssertEqual(textView.editImageMenuItems(at: center(of: entries[2], in: textView)), [], "a broken box can't be cropped")
+    let items = textView.editImageMenuItems(at: center(of: entries[1], in: textView))
+    XCTAssertEqual(items.map(\.title), ["자르기·돌리기…"])
+
+    var asked: (String, (String) -> Void)?
+    textView.onEditImage = { asked = ($0, $1) }
+    NSApp.sendAction(items[0].action!, to: items[0].target, from: items[0])
+    let (fileName, place) = try XCTUnwrap(asked)
+    XCTAssertEqual(fileName, name)
+    place("새.png")
+    XCTAssertEqual(
+      textView.string, "![](../images/\(name))\n문장\n![](../images/새.png)\n![](../images/없음.png)", "only the clicked line")
+    XCTAssertEqual(textView.episodeUndoManager.undoActionName, "자르기·돌리기")
+    textView.undo(nil)
+    XCTAssertEqual(textView.string, "![](../images/\(name))\n문장\n![](../images/\(name))\n![](../images/없음.png)")
+  }
+
+  func testCropCopyIsNotPlacedWhenTheLineChangedMeanwhile() throws {
+    let name = try store.addImage(picture(.png), fileExtension: "png")
+    let (_, textView) = makeEditor("앞\n![](../images/\(name))")
+    let entry = textView.manuscriptLayout!.imageLines.entries[0]
+    let items = textView.editImageMenuItems(at: center(of: entry, in: textView))
+    var place: ((String) -> Void)?
+    var notices: [String] = []
+    textView.onEditImage = { place = $1 }
+    textView.onNotice = { notices.append($0) }
+    NSApp.sendAction(items[0].action!, to: items[0].target, from: items[0])
+    textView.replaceAllText(with: "앞에 글을 더 씀\n![](../images/\(name))")
+    try XCTUnwrap(place)("새.png")
+    XCTAssertFalse(textView.string.contains("새.png"))
+  }
+
   func testOutsidePictureCanBeCopiedIntoTheProjectAndUndone() async throws {
     let outside = try writeFile("바탕화면그림.png", picture(.png))
     let line = "![](\(outside.path))"
