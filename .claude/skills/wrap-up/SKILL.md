@@ -16,6 +16,7 @@ All files you write here (log, PROGRESS, commit message) are in **Korean**. Keep
 ## 2. Verify
 
 - code: `Scripts/test.sh` (runs the comment check, NovelCore + app tests, iOS build of NovelCore). On failure: fix, don't delete tests or lower targets. Same approach failing twice → change approach or ask.
+- bug fix: the new test must first fail on the pre-fix code (run it before the fix, or `git stash` the fix and run `Scripts/test.sh <Name>`). Put that failure in the log's **근거**. If it passes before the fix, it doesn't reproduce the bug: say so in **에러** and change the test before claiming the fix.
 - code touching the keystroke path, saving, search, snapshots, episode switching, sidebar, launch: also `Scripts/perf.sh`. Any miss → report cause and options and **stop** (CLAUDE.md).
 - docs/scripts only: `Scripts/check-comments.sh` if scripts changed; otherwise nothing. Say in the report that tests were skipped and why.
 - Never run two builds/tests at once (8GB machine).

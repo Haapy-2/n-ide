@@ -46,6 +46,7 @@
 | 테스트 하나만 | `Scripts/test.sh ProjectModelTests` (뒤에 `/함수 이름`을 붙이면 그 하나) |
 | 디자인 스냅샷 만들기 | `Scripts/snapshots.sh` |
 | 성능 측정 표 | `Scripts/perf.sh` |
+| 앱 실행 시간을 다른 커밋과 비교 | `Scripts/perf.sh --compare HEAD~1` (두 빌드를 번갈아 10번씩) |
 
 Xcode에서 쓰려면 `NovelEditor.xcodeproj`를 열고 실행 버튼(⌘R)을 누른다.
 

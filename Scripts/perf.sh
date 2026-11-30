@@ -1,5 +1,7 @@
 #!/bin/bash
 # 성능 측정: 더미 작품(500회차 × 5,000자)을 만들고 릴리스 빌드로 재서 표로 보여준다. 결과는 build/logs/perf.log
+#   Scripts/perf.sh                        전체 표
+#   Scripts/perf.sh --compare HEAD~1 [10]  지금 코드와 그 커밋의 앱 실행 시간만 번갈아 잰다(기본 10번씩)
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 take_build_lock
@@ -9,6 +11,65 @@ SPM=(--package-path "$ROOT/Packages/NovelCore" --scratch-path "$ROOT/build/spm")
 if [ ! -d "$DUMMY" ]; then
   swift run -c release "${SPM[@]}" make-dummy-novel "$DUMMY" >"$LOGS/perf-dummy.log" 2>&1 \
     || { echo "✗ 더미 작품 생성 실패 · build/logs/perf-dummy.log"; exit 1; }
+fi
+
+# launch_once <앱 실행 파일>: 한 번 띄워 "NOVEL_PERF launch_ms …" 한 줄을 낸다.
+# 10초 안에 입력 가능 상태가 되지 않으면 멈춘 것으로 보고 끄고 "NOVEL_PERF launch_hung"을 낸다.
+launch_once() {
+  local run="$LOGS/perf-launch-run.log" pid
+  NOVEL_PERF_OPEN="$DUMMY" NOVEL_PERF_LAUNCH=1 NOVEL_PERF_MEASURE=1 "$1" >"$run" 2>/dev/null &
+  pid=$!
+  for _ in $(seq 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
+  if kill -0 "$pid" 2>/dev/null; then
+    kill "$pid" 2>/dev/null || true
+    echo "NOVEL_PERF launch_hung"
+  fi
+  wait "$pid" 2>/dev/null || true
+  grep NOVEL_PERF "$run" || true
+}
+
+# 실행 시간은 기계 상태(부하·온도)에 따라 수십 ms 흔들려, 따로 잰 두 숫자로는 20ms 차이를 가릴 수 없다.
+# 그래서 두 빌드를 번갈아 띄우고, 한 바퀴마다 먼저 띄우는 쪽을 바꿔 순서 효과도 지운다.
+if [ "${1:-}" = "--compare" ]; then
+  rev="${2:?비교할 커밋을 주세요 (예: Scripts/perf.sh --compare HEAD~1)}"
+  rounds="${3:-10}"
+  old=$(git -C "$ROOT" rev-parse --short --verify "$rev^{commit}" 2>/dev/null) || { echo "✗ 커밋 \"$rev\"를 찾지 못했습니다"; exit 1; }
+  src="$ROOT/build/compare/src"
+  rm -rf "$src" && mkdir -p "$src"
+  git -C "$ROOT" archive "$old" | tar -x -C "$src"
+  xb perf-compare-new "릴리스 빌드(지금 코드)" -scheme NovelEditor -configuration Release build
+  XB_PROJECT="$src/NovelEditor.xcodeproj" XB_DERIVED="$ROOT/build/compare/DerivedData" \
+    xb perf-compare-old "릴리스 빌드($old)" -scheme NovelEditor -configuration Release build
+  rm -rf "$src"
+  new_app="$DERIVED/Build/Products/Release/NovelEditor.app/Contents/MacOS/NovelEditor"
+  old_app="$ROOT/build/compare/DerivedData/Build/Products/Release/NovelEditor.app/Contents/MacOS/NovelEditor"
+  : >"$LOGS/perf-compare-new.txt"; : >"$LOGS/perf-compare-old.txt"
+  launch_once "$new_app" >/dev/null; launch_once "$old_app" >/dev/null
+  for i in $(seq "$rounds"); do
+    if [ $((i % 2)) -eq 1 ]; then
+      launch_once "$new_app" >>"$LOGS/perf-compare-new.txt"; launch_once "$old_app" >>"$LOGS/perf-compare-old.txt"
+    else
+      launch_once "$old_app" >>"$LOGS/perf-compare-old.txt"; launch_once "$new_app" >>"$LOGS/perf-compare-new.txt"
+    fi
+  done
+  rm -f "$LOGS/perf-launch-run.log"
+  python3 - "$LOGS/perf-compare-new.txt" "$LOGS/perf-compare-old.txt" "$old" <<'PY'
+import re, statistics, sys
+def read(path):
+    text = open(path, encoding="utf-8").read()
+    return [float(v) for v in re.findall(r"launch_ms ([0-9.]+)", text)], text.count("launch_hung")
+new, new_hung = read(sys.argv[1]); old, old_hung = read(sys.argv[2]); name = sys.argv[3]
+print("| 빌드 | 중앙값 | 최솟값 | 최댓값 | 멈춤 |")
+print("|---|---|---|---|---|")
+for label, v, hung in (("지금 코드(작업 폴더)", new, new_hung), (name, old, old_hung)):
+    print(f"| {label} | {statistics.median(v):.1f}ms | {min(v):.1f}ms | {max(v):.1f}ms | {hung} |" if v else f"| {label} | 측정 실패 | | | {hung} |")
+if new and old:
+    d = statistics.median(new) - statistics.median(old)
+    pairs = list(zip(new, old)); faster = sum(a < b for a, b in pairs)
+    word = "느림" if d > 0 else "빠름"
+    print(f"\n지금 코드가 {name}보다 중앙값 {abs(d):.1f}ms {word} · 짝지은 {len(pairs)}번 중 {faster}번 더 빨랐음 (첫 실행 한 번씩은 버림)")
+PY
+  exit 0
 fi
 
 log="$LOGS/perf.log"
@@ -26,19 +87,8 @@ TEST_RUNNER_NOVEL_PERF_PROJECT="$DUMMY" xb perf-app "앱 성능 측정(릴리스
 # 앱 실행 시간: 6번 실행하고 첫 번째는 참고값으로만 쓴다(SPEC 8장: 한 번 실행한 적 있는 상태 기준).
 xb perf-release-build "릴리스 빌드" -scheme NovelEditor -configuration Release build >/dev/null
 APP="$DERIVED/Build/Products/Release/NovelEditor.app/Contents/MacOS/NovelEditor"
-# 한 번이 10초를 넘기면 멈춘 것으로 보고 끄고 다음으로 넘어간다(전에는 멈추면 perf.sh가 끝나지 않았다). 멈춘 횟수는 표 아래에 적는다.
 : >"$LOGS/perf-launch.log"
-for _ in 1 2 3 4 5 6; do
-  NOVEL_PERF_OPEN="$DUMMY" NOVEL_PERF_LAUNCH=1 NOVEL_PERF_MEASURE=1 "$APP" >"$LOGS/perf-launch-run.log" 2>/dev/null &
-  pid=$!
-  for _ in $(seq 100); do kill -0 "$pid" 2>/dev/null || break; sleep 0.1; done
-  if kill -0 "$pid" 2>/dev/null; then
-    kill "$pid" 2>/dev/null || true
-    echo "NOVEL_PERF launch_hung" >>"$LOGS/perf-launch.log"
-  fi
-  wait "$pid" 2>/dev/null || true
-  grep NOVEL_PERF "$LOGS/perf-launch-run.log" >>"$LOGS/perf-launch.log" || true
-done
+for _ in 1 2 3 4 5 6; do launch_once "$APP" >>"$LOGS/perf-launch.log"; done
 rm -f "$LOGS/perf-launch-run.log"
 
 # 대기 메모리: 5,000자 회차를 연 채로 30초 둔 뒤 실제 사용량(phys_footprint).
