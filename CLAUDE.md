@@ -25,7 +25,7 @@ App/                   app source (Picker/ project picker, Workspace/ workspace,
 Packages/NovelCore/    Foundation-only shared logic + unit tests + perf tests + make-dummy-novel (dummy project generator)
 Tests/AppTests/        app tests, design snapshots, app perf (EditorPerformanceTests·MemoryGrowthTests, run by perf.sh)
 Scripts/               build.sh, run.sh, test.sh, snapshots.sh, perf.sh, check-comments.sh (history-comment check), doc.sh (print one doc chapter), fill-log-hashes.sh (fill work-log commit hashes), lib.sh (shared)
-.claude/               settings.json (project plugin switches), skills/: verify-noveleditor/ (launch the real app and prove behavior; verify.sh, keys.swift real Hangul keys, features/ map), wrap-up/ (end-of-step routine)
+.claude/               settings.json (project plugin switches), skills/: verify-noveleditor/ (launch the real app and prove behavior; verify.sh, keys.swift real Hangul keys, clipboard.swift clipboard backup, features/ map), wrap-up/ (end-of-step routine)
 docs/                  SPEC, PLAN, DESIGN, PERFORMANCE, PROGRESS (now only), HISTORY (past summary·finished stages), perf-history, checklists (hangul, real-app, manual), design-snapshots/, ui/ (real app screenshots by area, list in README.md), log/ (daily work log)
 build/                 build output·temp·dummy projects·logs (git-ignored, safe to delete)
 ```
