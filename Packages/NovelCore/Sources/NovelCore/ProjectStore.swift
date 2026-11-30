@@ -47,8 +47,11 @@ public struct ProjectStore: Sendable {
   }
 
   static func decodeProject(at url: URL) throws -> ProjectFile {
-    guard let data = FileManager.default.contents(atPath: url.path(percentEncoded: false)) else {
-      throw ProjectError.missingProjectFile(url)
+    let path = url.path(percentEncoded: false)
+    guard let data = FileManager.default.contents(atPath: path) else {
+      // `contents` is nil for unreadable files too; calling that "missing" would let `open()` replace the newest list with `.bak`.
+      throw FileManager.default.fileExists(atPath: path)
+        ? ProjectError.unreadableProjectFile(url) : ProjectError.missingProjectFile(url)
     }
     return try decodeProject(data: data, url: url)
   }

@@ -49,6 +49,28 @@ struct ProjectRecoveryTests {
     #expect(try folder.fileNames(in: store.layout.root).contains { $0.hasPrefix("project.json.broken-") })
   }
 
+  /// A `project.json` that exists but can't be read (permissions, a cloud file not downloaded) is not missing:
+  /// recovering from `.bak` would replace the newest episode list with an older one. Refuse and touch nothing.
+  @Test func unreadableProjectFileIsNotRecoveredFromBackup() throws {
+    let folder = try TestFolder()
+    let (store, before) = try makeProject(in: folder)
+    var newer = before
+    newer.episodes.append(EpisodeMeta(title: "4화", goal: 5_000))
+    try store.saveProject(newer)
+    let path = store.layout.projectFile.path(percentEncoded: false)
+    try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: path)
+    defer {
+      try? FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path)
+      folder.remove()
+    }
+
+    #expect(throws: ProjectError.unreadableProjectFile(store.layout.projectFile)) { try store.open() }
+
+    try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: path)
+    #expect(try store.loadProject().episodes.count == 4, "the newest list stays in project.json")
+    #expect(!(try folder.fileNames(in: store.layout.root).contains { $0.hasPrefix("project.json.broken-") }))
+  }
+
   // MARK: - Backup
 
   @Test func saveKeepsPreviousGoodVersionAsBackup() throws {

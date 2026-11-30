@@ -44,7 +44,7 @@ extension ProjectStore {
   private func backupProject() throws -> ProjectFile? {
     do {
       return try Self.decodeProject(at: layout.projectBackupFile)
-    } catch ProjectError.corruptProjectFile, ProjectError.missingProjectFile {
+    } catch ProjectError.corruptProjectFile, ProjectError.missingProjectFile, ProjectError.unreadableProjectFile {
       return nil
     }
   }

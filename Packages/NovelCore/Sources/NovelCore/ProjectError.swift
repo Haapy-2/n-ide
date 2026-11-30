@@ -7,6 +7,8 @@ public enum ProjectError: Error, Equatable, Sendable {
   case missingProjectFile(URL)
   /// `project.json` can't be read (corrupt format).
   case corruptProjectFile(URL)
+  /// `project.json` is there but can't be opened (permissions, a cloud file not downloaded). Nothing is recovered or changed.
+  case unreadableProjectFile(URL)
   /// Newer format than the app knows. Refuses to open without modifying it.
   case newerSchemaVersion(found: Int, supported: Int)
   /// An episode or note body file is missing.

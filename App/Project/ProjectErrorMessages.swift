@@ -10,6 +10,8 @@ extension ProjectError {
       "작품 폴더가 아니거나 작품 정보(project.json)와 회차 파일을 찾을 수 없어요. 아무것도 바꾸지 않았어요."
     case .corruptProjectFile:
       "작품 정보(project.json)를 읽을 수 없어요."
+    case .unreadableProjectFile:
+      "작품 정보(project.json)를 열 수 없어요. 파일 권한이나 iCloud 내려받기를 확인해 주세요. 아무것도 바꾸지 않았어요."
     case .newerSchemaVersion(let found, let supported):
       "더 새 버전의 앱으로 만든 작품이라 열 수 없어요(형식 \(found), 이 앱은 \(supported)까지). 파일은 그대로 두었어요."
     case .missingTextFile(let url):
