@@ -89,6 +89,7 @@ build/               빌드 산출물과 임시 파일 (git 제외, 지워도 �
 - [docs/DESIGN.md](docs/DESIGN.md): 디자인 값과 결정
 - [docs/PERFORMANCE.md](docs/PERFORMANCE.md): 성능과 UX 규칙
 - [docs/PROGRESS.md](docs/PROGRESS.md): 지금 상태, 다음 할 일, 알려진 문제
+- [docs/alpha-test-guide.md](docs/alpha-test-guide.md): 알파 테스트하는 분께 드리는 설치·사용 안내서
 - [docs/HISTORY.md](docs/HISTORY.md): 지난 작업 한 줄 요약과 끝난 단계
 - [docs/perf-history.md](docs/perf-history.md): 성능 측정 기록
 - [docs/checklist-manual.md](docs/checklist-manual.md): 사용자 손 확인 목록
