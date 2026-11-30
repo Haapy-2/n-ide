@@ -71,10 +71,12 @@ Running the real 2-set Korean IME needs system key codes. It briefly takes the u
 
 On a Korean keyboard layout, computer-use `cmd+<letter>` sends key code 0 and fires the wrong shortcut (`cmd+d` arrived as ⌘A and selected all). Use `app_menu` for menu commands, and `keys` for others (e.g. ⌘D is `c2`).
 
-1. Build the tool: `xcrun swiftc -O .claude/skills/verify-noveleditor/keys.swift -o build/verify/keys`
-2. Cursor at body end (`app_click`), `request_full_control`, bring app forward: `osascript -e 'tell application id "com.haapy2.NovelEditor" to activate'`
-3. Send keys: `build/verify/keys 14,4,2,11,1,49` (= "도윤 "). 2-set codes: ㄱ 15(r) ㄴ 1(s) ㄷ 14(e) ㅇ 2(d) ㅏ 40(k) ㅗ 4(h) ㅠ 11(b) space 49 ⌫ 51 return 36. ⌘Z `c6`, ⇧⌘Z `cs6`. Re-activate the app before every ⌘ key.
-4. Check with `app_zoom` (background) and disk files. Then `release_full_control`.
+1. Build the tools: `xcrun swiftc -O .claude/skills/verify-noveleditor/keys.swift -o build/verify/keys` and the same for `ime.swift` → `build/verify/ime`
+2. Input source: key codes come out in the selected source, so on ABC "도윤" types `ehdbs`. Note `build/verify/ime current`, then `build/verify/ime select com.apple.inputmethod.Korean.2SetKorean`. It reaches the app only after the app is activated and the body is clicked again (full-screen `left_click`); selecting while the app is already in front and typing at once still gave ABC. At cleanup select the noted source back.
+3. `request_full_control`, bring app forward: `osascript -e 'tell application id "com.haapy2.NovelEditor" to activate'`, then put the caret with a full-screen `left_click` (a background `app_click` on a line below a picture put the caret at the start of the text).
+4. Send keys: `build/verify/keys 14,4,2,11,1,49` (= "도윤 "). 2-set codes: ㄱ 15(r) ㄴ 1(s) ㄷ 14(e) ㅇ 2(d) ㅎ 5(g) ㅏ 40(k) ㅗ 4(h) ㅠ 11(b) space 49 ⌫ 51 return 36 ← 123 → 124, ⌘← `c123`. ⌘Z `c6`, ⇧⌘Z `cs6`. Re-activate the app before every ⌘ key.
+5. Check with `app_zoom` (background) and disk files. Then `release_full_control`.
+- Mixing: full-screen tools refuse while an `app_*` call holds the app; call `app_release` first. The Open panel (`그림 넣기…`) is another process: `app_screenshot` its window id (from `app_list_windows`) to see it, then click with full-screen control (screen = window points × the ratio between a full-screen screenshot and the window's bounds).
 - The IME remembers a mode per app (marked text vs. replace without marked text, PLAN ch.16 #5). If results look odd, check which mode was active first.
 
 ## Can't do
