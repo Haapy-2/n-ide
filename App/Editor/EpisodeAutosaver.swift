@@ -92,6 +92,9 @@ final class EpisodeAutosaver {
   /// Body of the episode currently being written to file.
   @ObservationIgnored private var inFlight: [EpisodeID: SaveJob] = [:]
   @ObservationIgnored private var running: [UUID: Task<Void, Never>] = [:]
+  /// Episodes on their way to the trash after their last save. A save that finds the body file missing writes it fresh,
+  /// so a save starting mid-move would recreate the file at the old spot.
+  @ObservationIgnored private var sealed: Set<EpisodeID> = []
   @ObservationIgnored private var pendingSave: Task<Void, Never>?
   /// Time of the first change in the current episode not yet being saved.
   @ObservationIgnored private var waitingSince: ContinuousClock.Instant?
@@ -354,6 +357,22 @@ final class EpisodeAutosaver {
     return phrase
   }
 
+  /// Called right before the file moves to the trash, after `flush` saved it. No new saves start for it until `forget` or `unseal`;
+  /// text typed meanwhile goes away with the episode.
+  func seal(episode id: EpisodeID) {
+    sealed.insert(id)
+    if episodeID == id {
+      pendingSave?.cancel()
+      pendingSave = nil
+    }
+  }
+
+  /// The move failed and the episode stays. Save what was typed during the attempt.
+  func unseal(episode id: EpisodeID) {
+    guard sealed.remove(id) != nil else { return }
+    if episodeID == id, isDirty(id) { scheduleSave() }
+  }
+
   /// Called after an episode is trashed. Discards remaining save state for that episode.
   /// (Prevents a later save from resurrecting a deleted episode's file. Finish saving with `flush` before calling.)
   func forget(episode id: EpisodeID) {
@@ -365,6 +384,7 @@ final class EpisodeAutosaver {
     // Change numbers are never reset to 0. The save queue remembers the last number written for this episode, so
     // after restoring from trash with ⌘Z, counting from 1 again would make new saves look "old" and be silently skipped.
     if let change = changes[id] { savedChanges[id] = change }
+    sealed.remove(id)
     unsaved[id] = nil
     inFlight[id] = nil
     conflicts[id] = nil
@@ -840,6 +860,7 @@ final class EpisodeAutosaver {
   }
 
   private func start(_ job: SaveJob) {
+    guard !sealed.contains(job.id) else { return }
     if job.id == episodeID { waitingSince = nil }
     let key = UUID()
     inFlight[job.id] = job

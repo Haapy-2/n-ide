@@ -497,9 +497,15 @@ final class ProjectModel {
     guard autosaver.pendingText(for: id) == nil else { throw UnsavedEpisodeError() }
     let file = store.layout.episodeFile(id)
     let moveToTrash = moveToTrash
-    record.trashedURL = try await Task.detached {
-      FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) ? try moveToTrash(file) : nil
-    }.value
+    autosaver.seal(episode: id)
+    do {
+      record.trashedURL = try await Task.detached {
+        FileManager.default.fileExists(atPath: file.path(percentEncoded: false)) ? try moveToTrash(file) : nil
+      }.value
+    } catch {
+      autosaver.unseal(episode: id)
+      throw error
+    }
     if let trashed = record.trashedURL { trashedEpisodeBodies[id] = trashed }
     autosaver.forget(episode: id)
     project.episodes.removeAll { $0.id == id }

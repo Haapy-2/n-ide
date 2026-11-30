@@ -142,6 +142,72 @@ final class ProjectModelTests: XCTestCase {
     XCTAssertFalse(model.autosaver.hasUnsavedChanges)
   }
 
+  /// Typing while the file is on its way to the trash (slow disk, iCloud) must not write a new body file at the old spot.
+  /// A save that finds the file missing writes it fresh, so the next open would adopt it as a "recovered episode".
+  func testTypingDuringSlowTrashMoveDoesNotRecreateFile() async throws {
+    let trash = trash!
+    let model = ProjectModel(
+      project: try store.loadProject(), store: store, queue: SaveQueue(retryDelays: [.milliseconds(5)]),
+      autosaveDelay: .milliseconds(20),
+      moveToTrash: { url in
+        let destination = trash.appending(path: url.lastPathComponent)
+        try FileManager.default.moveItem(at: url, to: destination)
+        Thread.sleep(forTimeInterval: 0.3)
+        return destination
+      })
+    let id = try await model.addEpisode()
+    let textView = ManuscriptTextView.make()
+    textView.replaceAllText(with: "지울 회차")
+    model.autosaver.attach(textView)
+    model.autosaver.begin(episode: id)
+    model.autosaver.textDidChange()
+
+    let trashing = Task { try await model.trashEpisode(id) }
+    try await Task.sleep(for: .milliseconds(100))
+    textView.insertText(" 옮기는 중에 친 글", replacementRange: NSRange(location: textView.string.utf16.count, length: 0))
+    model.autosaver.textDidChange()
+    try await Task.sleep(for: .milliseconds(100))  // The autosave delay (20ms) passes while the move is still running
+    try await trashing.value
+    try await Task.sleep(for: .milliseconds(100))
+
+    XCTAssertFalse(
+      FileManager.default.fileExists(atPath: store.layout.episodeFile(id).path(percentEncoded: false)),
+      "휴지통으로 옮기는 중에 저장이 옛 자리에 회차 파일을 다시 만들면 안 된다")
+    XCTAssertEqual(try String(contentsOf: trash.appending(path: "\(id.rawValue).md"), encoding: .utf8), "지울 회차")
+    XCTAssertEqual(try store.unlistedEpisodes(excluding: []), [], "다음에 열 때 '되찾은 회차'가 생기면 안 된다")
+  }
+
+  /// If that slow move then fails, the episode stays and what was typed during the attempt is saved.
+  func testTypingDuringFailedTrashMoveIsSaved() async throws {
+    let model = ProjectModel(
+      project: try store.loadProject(), store: store, queue: SaveQueue(retryDelays: [.milliseconds(5)]),
+      autosaveDelay: .milliseconds(20),
+      moveToTrash: { _ in
+        Thread.sleep(forTimeInterval: 0.3)
+        throw CocoaError(.fileWriteNoPermission)
+      })
+    let id = try await model.addEpisode()
+    let textView = ManuscriptTextView.make()
+    textView.replaceAllText(with: "남을 회차")
+    model.autosaver.attach(textView)
+    model.autosaver.begin(episode: id)
+    model.autosaver.textDidChange()
+
+    let trashing = Task { try await model.trashEpisode(id) }
+    try await Task.sleep(for: .milliseconds(100))
+    textView.insertText(" 옮기는 중에 친 글", replacementRange: NSRange(location: textView.string.utf16.count, length: 0))
+    model.autosaver.textDidChange()
+    do {
+      try await trashing.value
+      XCTFail("오류가 나야 한다")
+    } catch {}
+    try await Task.sleep(for: .milliseconds(100))
+
+    XCTAssertEqual(model.episodes.map(\.id), [id])
+    XCTAssertEqual(try store.readEpisode(id), "남을 회차 옮기는 중에 친 글")
+    XCTAssertFalse(model.autosaver.hasUnsavedChanges)
+  }
+
   /// An episode whose latest manuscript couldn't be saved isn't trashed. Otherwise only the old body would be in the trash and the latest manuscript lost.
   func testTrashRefusesEpisodeWhoseLastTextIsUnsaved() async throws {
     let model = try makeModel()
