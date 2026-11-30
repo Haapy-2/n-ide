@@ -230,4 +230,20 @@ struct ProjectStoreTests {
 
     #expect(try store.readNote(id) == "이름: 한서윤\n나이: 19")
   }
+
+  /// Renaming or moving the open project folder in Finder leaves the app holding the old path.
+  /// Writes there must fail instead of rebuilding an empty `작품.novel` skeleton that holds only the new snapshot or picture.
+  @Test func writesIntoAMovedProjectFolderDoNotRecreateIt() throws {
+    let folder = try TestFolder()
+    defer { folder.remove() }
+    let old = folder.url.appending(path: "작품.novel")
+    let store = try ProjectStore.create(at: old, title: "x")
+    let id = EpisodeID.make()
+    try store.writeEpisode("본문", id: id)
+    try FileManager.default.moveItem(at: old, to: folder.url.appending(path: "새 이름.novel"))
+
+    #expect(throws: ProjectError.self) { try store.writeSnapshot("본문", episode: id, kind: .manual) }
+    #expect(throws: ProjectError.self) { try store.addImage(Data([1, 2, 3]), fileExtension: "png") }
+    #expect(!FileManager.default.fileExists(atPath: old.path(percentEncoded: false)), "옛 경로에 작품 폴더가 다시 생기면 안 된다")
+  }
 }

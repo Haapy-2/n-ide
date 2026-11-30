@@ -42,7 +42,9 @@ extension ProjectStore {
   /// Write image bytes as `images/<new ID>.<ext>` and return the file name. Recreates `images/` if it was deleted (G16).
   public func addImage(_ data: Data, fileExtension: String) throws -> String {
     do {
-      try FileManager.default.createDirectory(at: layout.imagesFolder, withIntermediateDirectories: true)
+      try createFolderInsideProject(layout.imagesFolder)
+    } catch let error as ProjectError {
+      throw error
     } catch {
       throw ProjectError.writeFailed(layout.imagesFolder, reason: error.localizedDescription, problem: WriteProblem(error: error))
     }

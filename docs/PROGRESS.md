@@ -13,7 +13,7 @@
 
 ## 지금 하는 일
 
-14-1 ⑥ 끝(2026-11-30): 삽화(14-1)는 ① ~ ⑥ 모두 끝. 지금은 **버그 가능성 더 찾아 고치기**(사용자 "알아서 버그 가능성 찾아서 고쳐"): 그림 바꾸기 대소문자, 읽을 수 없는 `project.json`, 휴지통으로 옮기는 사이 자동 저장이 파일을 다시 만들던 것(`EpisodeAutosaver.seal`)은 고침. 저장·검색·외부 변경·그림 색인·스냅샷 정리는 읽었고 새로 찾은 것 없음. 다음 후보는 PLAN 18장 1번의 "열린 채 작품 폴더 이름 바꾸기"(옛 경로에 `snapshots`가 생김)와 "전체 바꾸기 중 그 회차 열기 + 외부 변경".
+14-1 ⑥ 끝(2026-11-30): 삽화(14-1)는 ① ~ ⑥ 모두 끝. 지금은 **버그 가능성 더 찾아 고치기**(사용자 "알아서 버그 가능성 찾아서 고쳐"): 그림 바꾸기 대소문자, 읽을 수 없는 `project.json`, 휴지통으로 옮기는 사이 자동 저장이 파일을 다시 만들던 것(`EpisodeAutosaver.seal`), 열린 작품 폴더 이름을 바꾸면 옛 경로에 빈 작품 폴더가 다시 생기던 것은 고침. 저장·검색·외부 변경·그림 색인·스냅샷 정리는 읽었고 새로 찾은 것 없음. 남은 추정은 PLAN 18장 1번. 버그 찾기는 여기서 멈추고 **15-1(자료·플롯 형식 3·사이드바 세 구역·자료 문서) 시작**(사용자 "플롯 만드는 작업도 해", 결정 58).
 
 그림 코드 자리: 칸 `App/Images/ImagePanel.swift`, 메뉴·확인 창·칸에서 자르기 `ImagePanelHost.swift`, 모든 회차 바꾸기 `ImageSwap.swift`, 자르기·돌리기 창 `ImageEditSheet.swift`, 그리기·저장 `ImageEditRendering.swift`(메인 밖), 새 사본·이름 `ImageEditing.swift`, 색인 `ImageUsageIndex.swift`, 구역 틀 `App/Workspace/SidebarSections.swift`(`GeometryReader` 쓰지 말 것, `.layoutPriority`는 맨 바깥), 본문 메뉴 `App/Editor/ImageInsertion.swift`(`editImageMenuItems`), NovelCore `ImageUsage.swift`·`ImageEdit.swift`. 실제 앱 시험: 검증 작품 `images/`에 그림·회차에 그림 줄을 넣고 그 회차를 연다(앱이 먼저 연 회차는 파일을 나중에 넣으면 회색 상자). 칸 키보드·끌기·오른쪽 클릭·창 모서리 끌기는 전체 화면 제어로. 열기 창은 사이드바 n-ide → build → verify → run.
 

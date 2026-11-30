@@ -71,6 +71,16 @@ public struct ProjectStore: Sendable {
     return project
   }
 
+  /// Create a folder inside the project, never the project folder itself. After the open project is renamed or moved in Finder
+  /// the store still holds the old path, and `withIntermediateDirectories` alone would rebuild an empty project there.
+  func createFolderInsideProject(_ folder: URL) throws {
+    guard FileManager.default.fileExists(atPath: layout.root.path(percentEncoded: false)) else {
+      let error = CocoaError(.fileNoSuchFile, userInfo: [NSFilePathErrorKey: layout.root.path(percentEncoded: false)])
+      throw ProjectError.writeFailed(folder, reason: error.localizedDescription, problem: .missingFolder)
+    }
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+  }
+
   // MARK: - Episode and note bodies
 
   public func readEpisode(_ id: EpisodeID) throws -> String {

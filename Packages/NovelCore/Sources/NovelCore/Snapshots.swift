@@ -140,7 +140,7 @@ extension ProjectStore {
       return nil
     }
     let folder = layout.snapshotFolder(id)
-    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try createFolderInsideProject(folder)
     let stamp = Snapshot.stamp(for: date)
     let base = "\(stamp)-\(kind.rawValue)"
     let data = Data(text.utf8)
