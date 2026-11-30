@@ -299,6 +299,10 @@ struct WorkspaceView: View {
         onClose: { closeSearch() })
     } else {
       SidebarSections {
+        documentShelf(.lore)
+      } plots: {
+        documentShelf(.plots)
+      } episodes: {
         episodeList
       } images: {
         if let model {
@@ -309,6 +313,14 @@ struct WorkspaceView: View {
         }
       }
     }
+  }
+
+  private func documentShelf(_ shelf: DocumentShelf) -> some View {
+    DocumentShelfHost(
+      shelf: shelf, model: model,
+      previewItems: shelf == .lore ? (previewProject?.lore ?? []) : (previewProject?.plots ?? []),
+      inset: listInset ?? TrafficLightOffsetReader.contentInset(for: nil), toasts: toasts, undoManager: undoManager,
+      onUndoCommand: { requestUndo(isRedo: $0) })
   }
 
   /// Go to a picture line from the picture panel. Same path as a search result, matching the line as written.

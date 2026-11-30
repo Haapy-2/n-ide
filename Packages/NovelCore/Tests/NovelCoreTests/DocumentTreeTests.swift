@@ -120,3 +120,75 @@ struct DocumentTreeTests {
     #expect(saved.contains("\"plots\" : ["))
   }
 }
+
+/// Tree edits used by the sidebar. Nothing inside a folder is ever lost by these.
+struct DocumentTreeEditTests {
+  private let a = TreeItem(id: .init(rawValue: "a"), title: "인물", kind: .folder, children: [
+    TreeItem(id: .init(rawValue: "a1"), title: "한서윤", kind: .character),
+    TreeItem(id: .init(rawValue: "a2"), title: "조연", kind: .folder, children: [
+      TreeItem(id: .init(rawValue: "a21"), title: "도윤", kind: .character),
+    ]),
+  ])
+  private let b = TreeItem(id: .init(rawValue: "b"), title: "도시", kind: .world)
+  private var tree: [TreeItem] { [a, b] }
+  private func id(_ raw: String) -> DocumentID { DocumentID(rawValue: raw) }
+  private func titles(_ items: [TreeItem]) -> [String] {
+    items.flatMap { [$0.title] + titles($0.children ?? []).map { "  " + $0 } }
+  }
+
+  @Test func insertIntoFolderOrTopLevel() {
+    let new = TreeItem(id: id("n"), title: "새", kind: .document)
+    #expect(titles(DocumentTree.inserting(new, at: .init(parent: id("a2"), index: 0), in: tree))
+      == ["인물", "  한서윤", "  조연", "    새", "    도윤", "도시"])
+    #expect(titles(DocumentTree.inserting(new, at: .init(parent: nil, index: 99), in: tree)).last == "새")
+    #expect(titles(DocumentTree.inserting(new, at: .init(parent: id("b"), index: 0), in: tree)).first == "새",
+      "폴더가 아닌 곳에는 넣지 않고 맨 위 단계로")
+  }
+
+  @Test func removeReturnsPlaceSoUndoCanPutItBack() throws {
+    let result = try #require(DocumentTree.removing(id("a2"), from: tree))
+    #expect(result.place == .init(parent: id("a"), index: 1))
+    #expect(result.removed.children?.map(\.title) == ["도윤"])
+    #expect(titles(result.items) == ["인물", "  한서윤", "도시"])
+    #expect(DocumentTree.inserting(result.removed, at: result.place, in: result.items) == tree)
+  }
+
+  @Test func moveRefusesItselfAndItsInside() {
+    #expect(DocumentTree.moving(id("a"), into: id("a2"), in: tree) == tree)
+    #expect(DocumentTree.moving(id("a"), into: id("a"), in: tree) == tree)
+    #expect(DocumentTree.moving(id("b"), into: id("a1"), in: tree) == tree, "문서 안으로는 옮기지 않는다")
+    #expect(titles(DocumentTree.moving(id("b"), into: id("a2"), in: tree))
+      == ["인물", "  한서윤", "  조연", "    도윤", "    도시"])
+    #expect(titles(DocumentTree.moving(id("a21"), into: nil, in: tree)) == ["인물", "  한서윤", "  조연", "도시", "도윤"])
+  }
+
+  @Test func ungroupKeepsContentsInPlace() {
+    #expect(titles(DocumentTree.ungrouping(id("a"), in: tree)) == ["한서윤", "조연", "  도윤", "도시"])
+    #expect(DocumentTree.ungrouping(id("b"), in: tree) == tree, "문서는 풀지 않는다")
+  }
+
+  @Test func renameAndFolderChoices() {
+    #expect(DocumentTree.item(id("a21"), in: DocumentTree.renaming(id("a21"), to: "도윤(형)", in: tree))?.title == "도윤(형)")
+    #expect(DocumentTree.folders(in: tree, excluding: id("a2")).map(\.item.title) == ["인물"])
+    #expect(DocumentTree.folders(in: tree).map(\.depth) == [0, 1])
+  }
+}
+
+struct UnlistedDocumentTests {
+  @Test func findsNonEmptyFilesMissingFromEachTree() throws {
+    let folder = try TestFolder()
+    defer { folder.remove() }
+    let store = try ProjectStore.create(at: folder.url.appending(path: "작품.novel"), title: "x")
+    let listed = DocumentID.make()
+    let lost = DocumentID.make()
+    let plot = DocumentID.make()
+    try store.writeLore("있음", id: listed)
+    try store.writeLore("목록 밖", id: lost)
+    try store.writeLore("", id: DocumentID.make())
+    try store.writePlotMemo("흐름", id: plot)
+
+    #expect(try store.unlistedDocuments(in: .lore, excluding: [listed]) == [lost])
+    #expect(try store.unlistedDocuments(in: .plots, excluding: []) == [plot])
+    #expect(store.existingFiles(of: lost, in: .lore) == [store.layout.loreFile(lost)])
+  }
+}

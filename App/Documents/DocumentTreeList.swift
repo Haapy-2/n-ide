@@ -1,0 +1,176 @@
+import NovelCore
+import SwiftUI
+
+/// Materials or plot tree in the sidebar (PLAN ch.20 #1). Folders show their contents indented and fold with the chevron or ←→.
+/// Click or ↑↓ only selects; double-click or ↩ opens.
+struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
+  let items: [TreeItem]
+  let inset: CGFloat
+  let emptyText: String
+  @Binding var selection: DocumentID?
+  @Binding var collapsed: Set<DocumentID>
+  let onOpen: (TreeItem) -> Void
+  @ViewBuilder let menu: (TreeItem) -> RowMenu
+  /// Right-click on the blank area below the rows
+  @ViewBuilder let blankMenu: () -> BlankMenu
+  let onUndoCommand: (_ isRedo: Bool) -> Void
+
+  @FocusState private var isFocused: Bool
+
+  struct Row: Identifiable {
+    let item: TreeItem
+    let depth: Int
+    var id: DocumentID { item.id }
+  }
+
+  /// Visible rows, depth first; contents of collapsed folders are skipped.
+  static func rows(_ items: [TreeItem], collapsed: Set<DocumentID>, depth: Int = 0) -> [Row] {
+    items.flatMap { item -> [Row] in
+      let row = Row(item: item, depth: depth)
+      guard item.isFolder, !collapsed.contains(item.id) else { return [row] }
+      return [row] + rows(item.children ?? [], collapsed: collapsed, depth: depth + 1)
+    }
+  }
+
+  var body: some View {
+    let rows = Self.rows(items, collapsed: collapsed)
+    Group {
+      if rows.isEmpty {
+        Text(emptyText)
+          .font(.system(size: 12))
+          .foregroundStyle(Color.inkMuted)
+          .padding(.horizontal, inset)
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+          .padding(.top, 6)
+          .contentShape(Rectangle())
+          .contextMenu { blankMenu() }
+      } else {
+        list(rows)
+      }
+    }
+  }
+
+  private func list(_ rows: [Row]) -> some View {
+    List(rows) { row in
+      DocumentRow(
+        item: row.item, depth: row.depth, isCollapsed: collapsed.contains(row.id), isSelected: selection == row.id,
+        inset: inset, onToggle: { toggle(row.item) })
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
+        // Single-click selection happens at once instead of waiting for double-click detection.
+        .onTapGesture(count: 2) { open(row.item) }
+        .simultaneousGesture(TapGesture().onEnded { choose(row.id) })
+        .accessibilityAction { open(row.item) }
+        .contextMenu { menu(row.item) }
+    }
+    .environment(\.defaultMinListRowHeight, 0)
+    .scrollContentBackground(.hidden)
+    .contextMenu { blankMenu() }
+    .focusable()
+    .focused($isFocused)
+    .focusEffectDisabled()
+    // Window undo goes through the workspace's confirmation, as in the episode list.
+    .onCommand(Selector(("undo:"))) { onUndoCommand(false) }
+    .onCommand(Selector(("redo:"))) { onUndoCommand(true) }
+    .onKeyPress(.upArrow) { move(by: -1, in: rows) }
+    .onKeyPress(.downArrow) { move(by: 1, in: rows) }
+    .onKeyPress(.leftArrow) { fold(true, in: rows) }
+    .onKeyPress(.rightArrow) { fold(false, in: rows) }
+    .onKeyPress(.return) {
+      guard let row = rows.first(where: { $0.id == selection }) else { return .ignored }
+      open(row.item)
+      return .handled
+    }
+  }
+
+  private func choose(_ id: DocumentID) {
+    selection = id
+    isFocused = true
+  }
+
+  private func open(_ item: TreeItem) {
+    choose(item.id)
+    if item.isFolder { toggle(item) } else { onOpen(item) }
+  }
+
+  private func toggle(_ item: TreeItem) {
+    if collapsed.contains(item.id) { collapsed.remove(item.id) } else { collapsed.insert(item.id) }
+  }
+
+  private func move(by offset: Int, in rows: [Row]) -> KeyPress.Result {
+    guard !rows.isEmpty else { return .ignored }
+    let current = rows.firstIndex { $0.id == selection }
+    let next = current.map { min(max($0 + offset, 0), rows.count - 1) } ?? (offset > 0 ? 0 : rows.count - 1)
+    choose(rows[next].id)
+    return .handled
+  }
+
+  /// ← folds an open folder, or goes to the enclosing folder; → opens a folded one.
+  private func fold(_ close: Bool, in rows: [Row]) -> KeyPress.Result {
+    guard let index = rows.firstIndex(where: { $0.id == selection }) else { return .ignored }
+    let row = rows[index]
+    if row.item.isFolder, close != collapsed.contains(row.id) {
+      toggle(row.item)
+      return .handled
+    }
+    if close, row.depth > 0, let parent = rows[..<index].last(where: { $0.depth == row.depth - 1 }) {
+      choose(parent.id)
+      return .handled
+    }
+    return .ignored
+  }
+}
+
+private struct DocumentRow: View {
+  let item: TreeItem
+  let depth: Int
+  let isCollapsed: Bool
+  let isSelected: Bool
+  let inset: CGFloat
+  let onToggle: () -> Void
+
+  var body: some View {
+    HStack(spacing: 6) {
+      if item.isFolder {
+        Button(action: onToggle) {
+          Image(systemName: "chevron.right")
+            .font(.system(size: 9, weight: .semibold))
+            .foregroundStyle(Color.inkMuted)
+            .rotationEffect(.degrees(isCollapsed ? 0 : 90))
+            .frame(width: 12)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isCollapsed ? "펼치기" : "접기")
+      } else {
+        Color.clear.frame(width: 12, height: 1)
+      }
+      Image(systemName: Self.symbol(for: item.kind, open: !isCollapsed))
+        .font(.system(size: 11))
+        .foregroundStyle(Color.inkMuted)
+        .frame(width: 16)
+      Text(item.title.isEmpty ? "제목 없음" : item.title)
+        .font(.system(size: 13))
+        .foregroundStyle(item.title.isEmpty ? Color.inkMuted : Color.primary)
+        .lineLimit(1)
+      Spacer(minLength: 4)
+    }
+    .padding(.leading, CGFloat(depth) * 14)
+    .padding(.horizontal, inset - 4)
+    .padding(.vertical, 5)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .rowHighlight(isSelected: isSelected)
+    .padding(.vertical, 1)
+    .contentShape(Rectangle())
+  }
+
+  /// Monochrome symbols (decision 31). A kind from a newer app shows as a plain document.
+  static func symbol(for kind: TreeItem.Kind, open: Bool) -> String {
+    switch kind {
+    case .folder: open ? "folder" : "folder.fill"
+    case .character: "person"
+    case .world: "globe.asia.australia"
+    case .plot: "point.3.connected.trianglepath.dotted"
+    default: "doc.text"
+    }
+  }
+}

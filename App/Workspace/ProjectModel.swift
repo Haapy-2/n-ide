@@ -34,6 +34,10 @@ final class ProjectModel {
   @ObservationIgnored private let moveToTrash: @Sendable (URL) throws -> URL
   /// Bodies of episodes this window sent to the Trash: ⌘Z can bring them back, so their pictures still count as used.
   @ObservationIgnored private var trashedEpisodeBodies: [EpisodeID: URL] = [:]
+  /// Materials and plot memo files in the Trash that ⌘Z can bring back. The picture scan counts them like trashed episodes.
+  @ObservationIgnored private var trashedDocumentFiles: [DocumentID: [URL]] = [:]
+  /// Documents whose file is back on disk but not yet in the tree (⌘Z from the Trash); adoption must skip them.
+  @ObservationIgnored private var arrivingDocuments: Set<DocumentID> = []
   /// Delay batching `project.json` saves when only counts changed (docs/PERFORMANCE.md ch.2).
   @ObservationIgnored private let countSaveDelay: Duration
   @ObservationIgnored private var countSave: Task<Void, Never>?
@@ -400,7 +404,7 @@ final class ProjectModel {
   func scanImageUse() async -> ImageCleanup.Scan {
     let store = store
     let texts = autosaver.searchTexts()
-    let trashed = Array(trashedEpisodeBodies.values)
+    let trashed = Array(trashedEpisodeBodies.values) + trashedDocumentFiles.values.flatMap { $0 }
     return await Task.detached(priority: .userInitiated) {
       store.scanImageUse(liveTexts: texts, extraBodies: trashed)
     }.value
@@ -582,6 +586,189 @@ final class ProjectModel {
     try FileManager.default.trashItem(at: url, resultingItemURL: &resulting)
     guard let resulting else { throw CocoaError(.fileWriteUnknown) }
     return resulting as URL
+  }
+
+  // MARK: - Materials and plots (PLAN ch.20)
+
+  func documents(_ shelf: DocumentShelf) -> [TreeItem] {
+    switch shelf {
+    case .lore: project.lore
+    case .plots: project.plots
+    }
+  }
+
+  private func setDocuments(_ items: [TreeItem], in shelf: DocumentShelf) {
+    switch shelf {
+    case .lore: project.lore = items
+    case .plots: project.plots = items
+    }
+  }
+
+  /// New document or folder at `place`. A document's empty file is written first, so the tree never lists one without a file.
+  /// ⌘Z sends a new document to the Trash (a new folder is simply removed: it has no file).
+  @discardableResult
+  func addDocument(
+    _ kind: TreeItem.Kind, title: String = "", in shelf: DocumentShelf, at place: DocumentTree.Place,
+    undoManager: UndoManager? = nil
+  ) async throws -> DocumentID {
+    let item = TreeItem(title: title, kind: kind)
+    if !item.isFolder {
+      let store = store
+      let id = item.id
+      try await Task.detached { try store.writeDocument("", id: id, in: shelf) }.value
+    }
+    setDocuments(DocumentTree.inserting(item, at: place, in: documents(shelf)), in: shelf)
+    let record = DocumentTrashRecord(item: item, shelf: shelf, place: place)
+    registerDocumentTrash(record, actionName: Self.addActionName(kind, shelf), undoManager: undoManager)
+    await saveProject()
+    return item.id
+  }
+
+  static func addActionName(_ kind: TreeItem.Kind, _ shelf: DocumentShelf) -> String {
+    if kind == .folder { return "새 폴더" }
+    return shelf == .plots ? "새 플롯" : "새 자료"
+  }
+
+  func renameDocument(_ id: DocumentID, to title: String, in shelf: DocumentShelf, undoManager: UndoManager?) {
+    let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard let item = DocumentTree.item(id, in: documents(shelf)), item.title != title else { return }
+    replaceDocuments(DocumentTree.renaming(id, to: title, in: documents(shelf)), in: shelf, actionName: "이름 변경",
+      undoManager: undoManager)
+  }
+
+  func moveDocument(_ id: DocumentID, into folder: DocumentID?, in shelf: DocumentShelf, undoManager: UndoManager?) {
+    let moved = DocumentTree.moving(id, into: folder, in: documents(shelf))
+    guard moved != documents(shelf) else { return }
+    replaceDocuments(moved, in: shelf, actionName: "폴더로 옮기기", undoManager: undoManager)
+  }
+
+  /// Folders are never trashed with what's inside; they're dissolved and their contents stay where the folder was.
+  func ungroupFolder(_ id: DocumentID, in shelf: DocumentShelf, undoManager: UndoManager?) {
+    replaceDocuments(DocumentTree.ungrouping(id, in: documents(shelf)), in: shelf, actionName: "폴더 풀기",
+      undoManager: undoManager)
+  }
+
+  /// Tree-only changes (no files move). ⌘Z puts the previous tree back if the same documents are still in it,
+  /// so a document added or trashed meanwhile isn't lost from the list.
+  private func replaceDocuments(_ items: [TreeItem], in shelf: DocumentShelf, actionName: String, undoManager: UndoManager?) {
+    let previous = documents(shelf)
+    undoManager?.registerUndo(withTarget: self) { model in
+      MainActor.assumeIsolated {
+        let now = model.documents(shelf)
+        guard Set(DocumentTree.documents(in: now).map(\.id)) == Set(DocumentTree.documents(in: previous).map(\.id)) else { return }
+        model.replaceDocuments(previous, in: shelf, actionName: actionName, undoManager: undoManager)
+      }
+    }
+    undoManager?.setActionName(actionName)
+    setDocuments(items, in: shelf)
+    _ = startProjectSave()
+  }
+
+  /// Move a document's files to the Trash (never a permanent delete). If one can't be moved, nothing changes and it throws.
+  func trashDocument(_ id: DocumentID, in shelf: DocumentShelf, undoManager: UndoManager? = nil) async throws {
+    let items = documents(shelf)
+    guard let item = DocumentTree.item(id, in: items), !item.isFolder, let place = DocumentTree.place(of: id, in: items)
+    else { return }
+    let record = DocumentTrashRecord(item: item, shelf: shelf, place: place)
+    try await moveDocumentToTrash(record)
+    registerDocumentRestore(record, actionName: shelf == .plots ? "플롯 휴지통으로 이동" : "자료 휴지통으로 이동",
+      undoManager: undoManager)
+  }
+
+  /// Files in `lore/` or `plot/` missing from their tree (a list restored from backup) join the end as "되찾은 자료/플롯".
+  func adoptUnlistedDocuments() async -> Int {
+    var adopted = 0
+    for shelf in DocumentShelf.allCases {
+      let store = store
+      let listed = DocumentTree.ids(in: project.lore).union(DocumentTree.ids(in: project.plots)).union(arrivingDocuments)
+      guard let found = try? await Task.detached(operation: { try store.unlistedDocuments(in: shelf, excluding: listed) }).value
+      else { continue }
+      let fresh = found.filter { id in
+        DocumentTree.item(id, in: project.lore) == nil && DocumentTree.item(id, in: project.plots) == nil
+          && !arrivingDocuments.contains(id)
+          && FileManager.default.fileExists(atPath: shelf.file(id, in: store.layout).path(percentEncoded: false))
+      }
+      guard !fresh.isEmpty else { continue }
+      let kind: TreeItem.Kind = shelf == .plots ? .plot : .document
+      let title = shelf == .plots ? "되찾은 플롯" : "되찾은 자료"
+      setDocuments(documents(shelf) + fresh.map { TreeItem(id: $0, title: title, kind: kind) }, in: shelf)
+      adopted += fresh.count
+    }
+    if adopted > 0 { await saveProject() }
+    return adopted
+  }
+
+  final class DocumentTrashRecord {
+    let item: TreeItem
+    let shelf: DocumentShelf
+    let place: DocumentTree.Place
+    /// (original, location in the Trash) for each moved file. Filled only while in the Trash.
+    var trashed: [(original: URL, trashed: URL)] = []
+
+    init(item: TreeItem, shelf: DocumentShelf, place: DocumentTree.Place) {
+      self.item = item
+      self.shelf = shelf
+      self.place = place
+    }
+  }
+
+  private func moveDocumentToTrash(_ record: DocumentTrashRecord) async throws {
+    let id = record.item.id
+    let shelf = record.shelf
+    let store = store
+    let moveToTrash = moveToTrash
+    let files = await Task.detached { store.existingFiles(of: id, in: shelf) }.value
+    var moved: [(original: URL, trashed: URL)] = []
+    do {
+      for file in files {
+        moved.append((file, try await Task.detached { try moveToTrash(file) }.value))
+      }
+    } catch {
+      // A migrated document can have two files; never leave one in the Trash and one in place.
+      for pair in moved {
+        try? await Task.detached { try FileManager.default.moveItem(at: pair.trashed, to: pair.original) }.value
+      }
+      throw error
+    }
+    record.trashed = moved
+    trashedDocumentFiles[id] = moved.map(\.trashed)
+    if let removed = DocumentTree.removing(id, from: documents(shelf)) { setDocuments(removed.items, in: shelf) }
+    await saveProject()
+  }
+
+  /// Back from the Trash to its old place (top level if the folder is gone). Never replaces a file of the same name.
+  private func restoreDocumentFromTrash(_ record: DocumentTrashRecord) async throws {
+    let id = record.item.id
+    guard DocumentTree.item(id, in: documents(record.shelf)) == nil else { return }
+    arrivingDocuments.insert(id)
+    defer { arrivingDocuments.remove(id) }
+    for pair in record.trashed {
+      try await Task.detached { try FileManager.default.moveItem(at: pair.trashed, to: pair.original) }.value
+    }
+    record.trashed = []
+    trashedDocumentFiles[id] = nil
+    setDocuments(DocumentTree.inserting(record.item, at: record.place, in: documents(record.shelf)), in: record.shelf)
+    await saveProject()
+  }
+
+  private func registerDocumentTrash(_ record: DocumentTrashRecord, actionName: String, undoManager: UndoManager?) {
+    undoManager?.registerUndo(withTarget: self) { model in
+      MainActor.assumeIsolated {
+        model.registerDocumentRestore(record, actionName: actionName, undoManager: undoManager)
+        model.enqueueFileUndo { try await model.moveDocumentToTrash(record) }
+      }
+    }
+    undoManager?.setActionName(actionName)
+  }
+
+  private func registerDocumentRestore(_ record: DocumentTrashRecord, actionName: String, undoManager: UndoManager?) {
+    undoManager?.registerUndo(withTarget: self) { model in
+      MainActor.assumeIsolated {
+        model.registerDocumentTrash(record, actionName: actionName, undoManager: undoManager)
+        model.enqueueFileUndo { try await model.restoreDocumentFromTrash(record) }
+      }
+    }
+    undoManager?.setActionName(actionName)
   }
 
   // MARK: - Character count

@@ -54,6 +54,11 @@ struct WorkspaceWindow: View {
         let found = "목록에 없던 회차 파일 \(adopted)개를 찾아 맨 끝에 \"되찾은 회차\"로 넣었어요. 본문은 그대로예요."
         recoveryNotice = [recoveryNotice, found].compactMap { $0 }.joined(separator: "\n\n")
       }
+      let documents = await model.adoptUnlistedDocuments()
+      if documents > 0 {
+        let found = "목록에 없던 자료·플롯 파일 \(documents)개를 찾아 맨 끝에 \"되찾은 자료\"·\"되찾은 플롯\"으로 넣었어요. 내용은 그대로예요."
+        recoveryNotice = [recoveryNotice, found].compactMap { $0 }.joined(separator: "\n\n")
+      }
     } catch let error as ProjectError {
       state = .failed(error.userMessage)
     } catch {

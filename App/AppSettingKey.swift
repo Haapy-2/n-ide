@@ -63,6 +63,12 @@ enum AppSettingKey {
   /// Sidebar picture panel open (default: closed) and its height in points. Remembered on this Mac only.
   static let imagePanelExpanded = "imagePanelExpanded"
   static let imagePanelHeight = "imagePanelHeight"
+  /// Sidebar materials and plot panels open (default: closed), their heights, and folders collapsed in them (DocumentIDs joined by commas).
+  static let lorePanelExpanded = "lorePanelExpanded"
+  static let lorePanelHeight = "lorePanelHeight"
+  static let plotPanelExpanded = "plotPanelExpanded"
+  static let plotPanelHeight = "plotPanelHeight"
+  static let collapsedDocumentFolders = "collapsedDocumentFolders"
   /// Last serial export format `SerialExporter.Format` (default: folder)
   static let serialExportFormat = "serialExportFormat"
   /// Per-episode last caret / top-of-screen character and open time (`EpisodeViewStates`). Remembered on this Mac only.

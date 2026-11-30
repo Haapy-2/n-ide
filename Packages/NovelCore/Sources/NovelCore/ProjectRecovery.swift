@@ -93,6 +93,14 @@ extension ProjectStore {
       .filter { !listed.contains($0) }
   }
 
+  /// Document files in `lore/` or `plot/` missing from that tree, by creation time. Empty files are left out like empty episodes.
+  public func unlistedDocuments(in shelf: DocumentShelf, excluding listed: Set<DocumentID>) throws -> [DocumentID] {
+    try markdownFiles(in: shelf.folder(in: layout))
+      .filter { $0.size > 0 }
+      .map { DocumentID(rawValue: $0.id) }
+      .filter { !listed.contains($0) }
+  }
+
   /// Names (= IDs) and sizes of `.md` files in the folder, by creation time. Empty list if the folder is missing.
   private func markdownFiles(in folder: URL) throws -> [(id: String, size: Int)] {
     let fileManager = FileManager.default
