@@ -116,12 +116,15 @@ final class ImageUsageIndex {
     let occurrence: ImageUsage.Occurrence
   }
 
-  /// Every line using `fileName`, in episode order then top to bottom.
+  /// Every line using `fileName`, in episode order then top to bottom. Lines land on files the way the disk matches them,
+  /// so a `Cat.PNG` line counts as a use of `cat.png` (the swap then changes it too).
   func uses(of fileName: String) -> [Use] {
+    let disk = ImageUsage.FileNames(files.map(\.fileName))
+    let target = disk.match(fileName) ?? fileName
     var found: [Use] = []
     for (index, id) in episodes.enumerated() {
       var ordinal = 0
-      for occurrence in uses[id] ?? [] where occurrence.fileName == fileName {
+      for occurrence in uses[id] ?? [] where (disk.match(occurrence.fileName) ?? occurrence.fileName) == target {
         ordinal += 1
         found.append(Use(episodeID: id, number: index + 1, ordinal: ordinal, occurrence: occurrence))
       }

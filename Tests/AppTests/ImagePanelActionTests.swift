@@ -233,6 +233,25 @@ final class ImagePanelActionTests: XCTestCase {
     XCTAssertEqual(try store.readEpisode(second), "![](../images/\(other))\n![](../images/\(old))")
   }
 
+  /// A line written by hand with other letter case (`.PNG`) shows the same file on disk and is counted as its use,
+  /// so swapping that picture must change it too instead of leaving the old picture in the episode.
+  func testSwapAlsoRewritesALineThatDiffersOnlyInCase() async throws {
+    let model = try makeModel()
+    let old = try store.addImage(Data([1]), fileExtension: "png")
+    let new = try store.addImage(Data([2]), fileExtension: "png")
+    let episode = try await model.addEpisode()
+    let shouted = old.dropLast(3) + "PNG"
+    try store.writeEpisode("![](../images/\(shouted))\n가", id: episode)
+
+    let report = await ImageSwap.run(from: old, to: new, in: [episode], memo: "바꾸기", model: model)
+
+    XCTAssertEqual(report.count, 1)
+    XCTAssertEqual(try store.readEpisode(episode), "![](../images/\(new))\n가")
+    let back = await ImageSwap.run(from: new, to: old, in: [], only: report.changed, memo: "되돌림", model: model)
+    XCTAssertEqual(back.count, 1)
+    XCTAssertEqual(try store.readEpisode(episode), "![](../images/\(old))\n가")
+  }
+
   /// A line pointing at the new picture that the swap didn't make (there before, or added since) stays when the swap is undone.
   func testUndoingASwapTurnsBackOnlyTheLinesItChanged() async throws {
     let model = try makeModel()
@@ -258,6 +277,20 @@ final class ImagePanelActionTests: XCTestCase {
   }
 
   // MARK: - Used-in labels
+
+  /// The swap's candidate episodes come from here, so an episode whose line differs only in case must be listed too.
+  func testUsesOfAPictureIncludeLinesThatDifferOnlyInCase() async throws {
+    let file = try store.addImage(Data([1]), fileExtension: "png")
+    let one = EpisodeID.make()
+    let two = EpisodeID.make()
+    let index = ImageUsageIndex(store: store)
+    index.activate(
+      episodes: [one, two], names: [],
+      texts: [one: "![](../images/\(file))", two: "가\n![](../images/\(file.dropLast(3))PNG)"])
+    await waitUntil { !index.rows.isEmpty }
+
+    XCTAssertEqual(index.uses(of: file).map(\.number), [1, 2])
+  }
 
   func testUseLabelsNameTheOrdinalOnlyWhenAnEpisodeUsesItTwice() {
     let one = EpisodeID.make()

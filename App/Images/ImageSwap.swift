@@ -29,13 +29,16 @@ enum ImageSwap {
     autosaver.beginBulkRewrite()
     defer { autosaver.endBulkRewrite() }
     let date = Date()
+    let store = model.store
+    let disk = await Task.detached(priority: .userInitiated) { ImageUsage.FileNames(store.imageFiles().map(\.fileName)) }.value
     let open = autosaver.episodeID
     var ids = (only.map { Array($0.keys) } ?? candidates).filter { $0 != open }
     if let open, only == nil || only?[open] != nil { ids.append(open) }
     var report = Report()
     for id in ids where model.episodes.contains(where: { $0.id == id }) {
       let picked = Picked()
-      switch await autosaver.rewrite(id, rewrite(from: old, to: new, only: only?[id], memo: memo, date: date, picked: picked)) {
+      let job = rewrite(from: old, to: new, only: only?[id], memo: memo, date: date, picked: picked, disk: disk)
+      switch await autosaver.rewrite(id, job) {
       case .done(let count, _, let characters, _):
         report.episodes.append(id)
         report.changed[id] = picked.positions.withLock { $0 }
@@ -57,15 +60,21 @@ enum ImageSwap {
     let positions = Mutex<[Int]>([])
   }
 
+  /// Lines are matched to files the way the disk does (`disk`), so a hand-written `Cat.PNG` line showing `cat.png` is swapped too.
   static func rewrite(
-    from old: String, to new: String, only: [Int]?, memo: String, date: Date, picked: Picked
+    from old: String, to new: String, only: [Int]?, memo: String, date: Date, picked: Picked,
+    disk: ImageUsage.FileNames
   ) -> EpisodeAutosaver.Rewrite {
     let line = ImageLine.markdown(fileName: new)
     let allowed = only.map(Set.init)
+    let from = disk.match(old) ?? old
+    let to = disk.match(new) ?? new
     return EpisodeAutosaver.Rewrite(
       changes: { text in
-        let pair = ImageUsage.occurrences(in: text).filter { $0.fileName == old || $0.fileName == new }
-        let positions = pair.indices.filter { pair[$0].fileName == old && allowed?.contains($0) != false }
+        let pair = ImageUsage.occurrences(in: text).filter { [from, to].contains(disk.match($0.fileName) ?? $0.fileName) }
+        let positions = pair.indices.filter {
+          (disk.match(pair[$0].fileName) ?? pair[$0].fileName) == from && allowed?.contains($0) != false
+        }
         picked.positions.withLock { $0 = positions }
         return (positions.map { TextChange(range: pair[$0].range, text: line) }, 0)
       },
