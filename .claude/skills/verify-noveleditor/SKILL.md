@@ -5,7 +5,7 @@ description: Launch NovelEditor (macOS Korean web-novel editor) for real, drive 
 
 # NovelEditor verification
 
-Launch the real app (Debug build) on a small verification project, drive it like a user with computer-use `app_*` tools, then prove the result with the screen and the `.md` files on disk. Helper: `verify.sh` in this folder. Report to the user in Korean.
+Launch the real app (Debug build) on a small verification project, drive it like a user with computer-use `app_*` tools, then prove the result with the screen and the `.md` files on disk. Helper: `verify.sh` in this folder; `launch` ends by printing the main tool traps, read them before driving. Report to the user in Korean.
 
 ## Launch
 
@@ -15,7 +15,7 @@ Launch the real app (Debug build) on a small verification project, drive it like
 
 - **Run outside the sandbox** (Bash with sandbox disabled) — launch, cleanup, and `keys` alike. An app launched inside the sandbox dies when the command ends, and `keys` can't reach it.
 - Refuses if NovelEditor is already running. It may be the user's: never kill it, ask the user.
-- What it does: backs up user defaults (`com.haapy2.NovelEditor`) to `build/verify/defaults-backup.plist` → `Scripts/build.sh` → creates `build/verify/run/검증 작품.novel` (3 episodes, ~300 chars each) → launches with `NOVEL_PERF_OPEN` so the picker is skipped. pid in `build/verify/run/app.pid`.
+- What it does: backs up user defaults (`com.haapy2.NovelEditor`) to `build/verify/defaults-backup.plist` and the clipboard (all items and types, via `clipboard.swift`) to `build/verify/clipboard-backup.plist` → `Scripts/build.sh` → creates `build/verify/run/검증 작품.novel` (3 episodes, ~300 chars each) → launches with `NOVEL_PERF_OPEN` so the picker is skipped. pid in `build/verify/run/app.pid`.
 - Ready when: `request_access` with `com.haapy2.NovelEditor`, then `app_screenshot` shows `1화 2화 3화` in the sidebar and the body (AXTextArea) on the right.
 
 ## Doctor
@@ -61,7 +61,7 @@ Proof rules:
 ```
 
 - Kills only the pid in `app.pid` (never by name). Press `파일 > 지금 저장` first so it quits without waiting on saves.
-- Restores user defaults from the backup, deletes the backup and `build/verify/run/`. Keeps `build/verify/evidence/`.
+- Restores user defaults and the clipboard from their backups, deletes the backups and `build/verify/run/`. So copy/paste during a check is fine; still say so in the report. Keeps `build/verify/evidence/`.
 - Finally `app_release`.
 - Always clean up, even after a failed attempt — otherwise the next launch refuses ("already running") and user defaults stay at verification values.
 

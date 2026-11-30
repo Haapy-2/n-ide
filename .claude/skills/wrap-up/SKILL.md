@@ -17,6 +17,7 @@ All files you write here (log, PROGRESS, commit message) are in **Korean**. Keep
 
 - code: `Scripts/test.sh` (runs the comment check, NovelCore + app tests, iOS build of NovelCore). On failure: fix, don't delete tests or lower targets. Same approach failing twice → change approach or ask.
 - bug fix: the new test must first fail on the pre-fix code (run it before the fix, or `git stash` the fix and run `Scripts/test.sh <Name>`). Put that failure in the log's **근거**. If it passes before the fix, it doesn't reproduce the bug: say so in **에러** and change the test before claiming the fix.
+- A test that fails once and passes on rerun is flaky, not passing. Add or update a line in PROGRESS "알려진 문제": `흔들린 테스트: <Class/test> (<날짜>, N번)`, and look for a fixed-time wait (`Task.sleep`, timeouts) as the cause. Remove the line in the commit that fixes it.
 - code touching the keystroke path, saving, search, snapshots, episode switching, sidebar, launch: also `Scripts/perf.sh`. Any miss → report cause and options and **stop** (CLAUDE.md).
 - docs/scripts only: `Scripts/check-comments.sh` if scripts changed; otherwise nothing. Say in the report that tests were skipped and why.
 - Never run two builds/tests at once (8GB machine).
@@ -64,4 +65,8 @@ When the user ends the session or the day, if `Scripts/fill-log-hashes.sh` would
 
 ## 8. Stop and report (Korean)
 
-Short: what changed, test/perf one-liners (or why skipped), commit hash, what's next. Explain any new Swift concept in one or two sentences. Then wait.
+Short: what changed, test/perf one-liners (or why skipped), commit hash, what's next. Explain any new Swift concept in one or two sentences.
+
+Hand checks: count what's open with `grep -cE '^(- \[ \]|[0-9]+\. )' docs/checklist-manual.md` and give the number. Then pick up to 3 that take under 5 minutes — first ones this step touched, then the oldest sections — and list each with its section name. When the user says one is done, delete it (and its section once empty) and note `손 확인 끝: <묶음>` in the log, as the file's header says.
+
+Then wait.

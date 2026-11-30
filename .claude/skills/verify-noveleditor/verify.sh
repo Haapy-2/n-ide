@@ -1,9 +1,9 @@
 #!/bin/bash
 # 검증 도우미: 실제 앱을 사용자처럼 조작하기 전후의 준비와 정리.
-#   verify.sh launch            빌드 → 사용자 설정 백업 → 새 검증 작품 생성 → 그 작품을 바로 연 앱 실행
+#   verify.sh launch            빌드 → 사용자 설정·클립보드 백업 → 새 검증 작품 생성 → 그 작품을 바로 연 앱 실행
 #   verify.sh doctor            이 인스턴스를 조작해도 되는지 읽기만 하며 점검
 #   verify.sh evidence <이름>   검증 작품의 디스크 상태(본문 .md, project.json)를 증거 폴더로 복사
-#   verify.sh cleanup           우리가 띄운 앱만 끄고, 사용자 설정을 되돌리고, 검증 작품을 지운다(증거는 남김)
+#   verify.sh cleanup           우리가 띄운 앱만 끄고, 사용자 설정·클립보드를 되돌리고, 검증 작품을 지운다(증거는 남김)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
 VERIFY="$ROOT/build/verify"
@@ -16,6 +16,17 @@ DOMAIN="com.haapy2.NovelEditor"
 BACKUP="$VERIFY/defaults-backup.plist"  # 사용자의 실제 설정. 정리 때 되돌린 뒤 지운다
 NO_DOMAIN="$VERIFY/defaults-was-empty"
 PIDFILE="$RUN/app.pid"
+CLIP_BACKUP="$VERIFY/clipboard-backup.plist"  # 확인 중 복사·붙여넣기가 사용자 클립보드를 덮으므로 백업해 둔다
+CLIP_TOOL="$VERIFY/clipboard"
+CLIP_SRC="$(dirname "$0")/clipboard.swift"
+
+clipboard_tool() {
+  if [ ! -x "$CLIP_TOOL" ] || [ "$CLIP_SRC" -nt "$CLIP_TOOL" ]; then
+    mkdir -p "$VERIFY"
+    xcrun swiftc -O "$CLIP_SRC" -o "$CLIP_TOOL" >"$VERIFY/clipboard-build.log" 2>&1 \
+      || { echo "✗ 클립보드 도구 빌드 실패 · $VERIFY/clipboard-build.log"; exit 1; }
+  fi
+}
 
 ours_alive() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
 
@@ -30,6 +41,9 @@ launch() {
     mkdir -p "$VERIFY"
     if defaults export "$DOMAIN" "$BACKUP" 2>/dev/null; then :; else rm -f "$BACKUP"; touch "$NO_DOMAIN"; fi
   fi
+  # 설정 백업과 같은 규칙: 지난 실행이 남긴 백업이 진짜 원본이다
+  clipboard_tool
+  [ -f "$CLIP_BACKUP" ] || "$CLIP_TOOL" save "$CLIP_BACKUP"
   "$ROOT/Scripts/build.sh"
   rm -rf "$RUN"; mkdir -p "$RUN" "$EVIDENCE"
   # 3회차, 긴 회차 0개, 300자: 빠르게 열리고 내용을 대화로 읽을 필요가 없을 만큼 작다
@@ -46,6 +60,12 @@ launch() {
   done
   echo "✓ 실행됨 pid $(cat "$PIDFILE") · 작품 $PROJECT"
   echo "  준비 확인: app_screenshot으로 작업 공간 창(사이드바에 회차 3개, 본문)이 보이는지 본다"
+  echo "  함정(자세히는 SKILL.md, features/README.md):"
+  echo "  · 사이드바 회차 줄 app_click은 회차를 바꾸지 않는다 → 회차 메뉴(이전·다음 회차)"
+  echo "  · 한글 자판에서 컴퓨터 유스 cmd+글자는 키 코드 0으로 엉뚱한 단축키 → app_menu, 아니면 keys"
+  echo "  · app_type·app_key는 입력기와 keyDown을 거치지 않는다 → 한글 조합·⌫ 확인은 keys"
+  echo "  · 백그라운드 app_drag, 직접 그린 목록 줄(설정 창 왼쪽, 스냅샷 판)의 AXPress는 안 먹는다 → 전체 화면 제어로 천천히, 또는 좌표 클릭"
+  echo "  · 열기 창은 다른 프로세스라 글자를 못 친다 → 사이드바에서 폴더를 눌러 간다"
 }
 
 doctor() {
@@ -62,6 +82,7 @@ doctor() {
   [ -z "$newer" ] && echo "✓ 빌드가 App/ 소스보다 최신" || { echo "✗ 빌드 뒤에 바뀐 소스 있음($newer) → cleanup 후 launch"; ok=0; }
   [ -d "$PROJECT" ] && echo "✓ 검증 작품 있음" || { echo "✗ 검증 작품 없음"; ok=0; }
   [ -f "$BACKUP" ] || [ -f "$NO_DOMAIN" ] && echo "✓ 사용자 설정 백업 있음" || { echo "✗ 사용자 설정 백업 없음"; ok=0; }
+  [ -f "$CLIP_BACKUP" ] && echo "✓ 클립보드 백업 있음" || { echo "✗ 클립보드 백업 없음 → cleanup 후 launch"; ok=0; }
   [ $ok = 1 ] && echo "→ 조작해도 됨" || { echo "→ 조작하지 말 것"; exit 1; }
 }
 
@@ -82,6 +103,7 @@ cleanup() {
   fi
   if [ -f "$BACKUP" ]; then defaults delete "$DOMAIN" 2>/dev/null || true; defaults import "$DOMAIN" "$BACKUP" && rm -f "$BACKUP"
   elif [ -f "$NO_DOMAIN" ]; then defaults delete "$DOMAIN" 2>/dev/null || true; rm -f "$NO_DOMAIN"; fi
+  if [ -f "$CLIP_BACKUP" ]; then clipboard_tool; "$CLIP_TOOL" restore "$CLIP_BACKUP" && rm -f "$CLIP_BACKUP"; fi
   rm -rf "$RUN"
   echo "✓ 정리 끝 · 증거는 $EVIDENCE 에 남아 있음"
 }
