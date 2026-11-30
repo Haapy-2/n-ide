@@ -5,5 +5,18 @@
     "mcp-server-dev@claude-plugins-official": false,
     "mcp-tunnels@claude-plugins-official": false,
     "playground@claude-plugins-official": false
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Write|Edit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/guard.sh"
+          }
+        ]
+      }
+    ]
   }
 }

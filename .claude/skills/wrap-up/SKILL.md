@@ -1,6 +1,6 @@
 ---
 name: wrap-up
-description: Finish a NovelEditor work step — test, measure, clean up, write the day's work log and PROGRESS, commit once, then stop and report. Use at the end of every step/fix/experiment (CLAUDE.md "Workflow"), when the user says 마무리/커밋/정리해줘, or before stopping on a usage-limit warning.
+description: Finish a NovelEditor work step — test, measure, clean up, write the day's work log and PROGRESS, commit once, push, report briefly, then continue with the next step. Use at the end of every step/fix/experiment (CLAUDE.md "Workflow"), when the user says 마무리/커밋/정리해줘, or before stopping on a usage-limit warning.
 ---
 
 # Wrap up a step
@@ -57,16 +57,16 @@ Drop lines that don't apply. Don't repeat what PROGRESS says.
 git add -A && git commit -m "<한국어 한 줄: 무엇을 왜>" -m "Co-Authored-By: <attribution line from the system reminder>"
 ```
 
-Branch is `main`. Never push without approval; no force push.
+Branch is `main`. Then `git push origin main` (plain push, never force). If the push fails, report it and keep working.
 
 ## 7. End of the day
 
 When the user ends the session or the day, if `Scripts/fill-log-hashes.sh` would still fill something (the last entry's `(대기)`), run it and commit once: `작업 기록 해시 채움`.
 
-## 8. Stop and report (Korean)
+## 8. Report (Korean), then continue
 
 Short: what changed, test/perf one-liners (or why skipped), commit hash, what's next. Explain any new Swift concept in one or two sentences.
 
 Hand checks: count what's open with `grep -cE '^(- \[ \]|[0-9]+\. )' docs/checklist-manual.md` and give the number. Then pick up to 3 that take under 5 minutes — first ones this step touched, then the oldest sections — and list each with its section name. When the user says one is done, delete it (and its section once empty) and note `손 확인 끝: <묶음>` in the log, as the file's header says.
 
-Then wait.
+Then continue with the next step from PROGRESS "다음 할 일" without waiting (CLAUDE.md "Workflow").

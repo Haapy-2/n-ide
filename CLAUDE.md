@@ -25,7 +25,7 @@ App/                   app source (Picker/ project picker, Workspace/ workspace,
 Packages/NovelCore/    Foundation-only shared logic + unit tests + perf tests + make-dummy-novel (dummy project generator)
 Tests/AppTests/        app tests, design snapshots, app perf (EditorPerformanceTests·MemoryGrowthTests, run by perf.sh)
 Scripts/               build.sh, run.sh, test.sh, snapshots.sh, perf.sh, check-comments.sh (history-comment check), doc.sh (print one doc chapter), fill-log-hashes.sh (fill work-log commit hashes), lib.sh (shared)
-.claude/               settings.json (project plugin switches), skills/: verify-noveleditor/ (launch the real app and prove behavior; verify.sh, keys.swift real Hangul keys, clipboard.swift clipboard backup, features/ map), wrap-up/ (end-of-step routine)
+.claude/               settings.json (plugin switches, hook wiring), hooks/guard.sh (PreToolUse: blocks the git and outside-folder "Never" rules), skills/: verify-noveleditor/ (launch the real app and prove behavior; verify.sh, keys.swift real Hangul keys, clipboard.swift clipboard backup, features/ map), wrap-up/ (end-of-step routine)
 docs/                  SPEC, PLAN, DESIGN, PERFORMANCE, PROGRESS (now only), HISTORY (past summary·finished stages), perf-history, checklists (hangul, real-app, manual), design-snapshots/, ui/ (real app screenshots by area, list in README.md), log/ (daily work log)
 build/                 build output·temp·dummy projects·logs (git-ignored, safe to delete)
 ```
@@ -82,11 +82,13 @@ When structure changes, update `README.md` and this folder map in the same commi
 - Pass by deleting tests or lowering targets
 - Leave empty folders, backup copies, leftover experiment code
 - Repeat the same approach more than twice (after two failures change approach or ask)
-- Create or modify files without the user's permission. Report what and why first and get approval (investigation and measurement are fine)
 
 ## Workflow
 
-- Each step ends with `/wrap-up` (`.claude/skills/wrap-up/`): build → test → perf → clean up → work log → PROGRESS → one commit → stop and report. Push only after approval
+- Work autonomously. State the plan in a line or two, then do it; no approval needed to create or modify files. Invoke skills yourself when they fit (`/wrap-up` at every step end, `verify-noveleditor` for real-app checks), never wait to be asked
+- Ask for permissions up front: at task start, request in one batch everything the task will need (computer-use apps, full-screen control, anything outward-facing), so work never stalls mid-task while the user is away
+- Each step ends with `/wrap-up` (`.claude/skills/wrap-up/`): build → test → perf → clean up → work log → PROGRESS → one commit → `git push origin main` (plain push) → short report → continue with the next step
+- When a rule says stop (perf miss, undecided matter, same approach failed twice), stop that step only: record it in PROGRESS and the log, then move on to work that doesn't depend on it
 - Small, frequent commits; message is one Korean line (what and why)
 - On a usage-limit warning, start nothing new: wrap up, commit, update PROGRESS, stop
 - Undecided matters: don't decide alone; add to PLAN "미결정 사항" and ask

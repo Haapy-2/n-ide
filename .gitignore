@@ -11,3 +11,6 @@ CLAUDE.local.md
 
 # Xcode가 Swift 패키지 옆에 만드는 개인 상태 폴더
 .swiftpm/
+
+# 실제 원고는 커밋하지 않음 (CLAUDE.md Never)
+*.novel/
