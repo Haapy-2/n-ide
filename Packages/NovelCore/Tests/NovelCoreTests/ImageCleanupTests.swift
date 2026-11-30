@@ -125,15 +125,19 @@ struct ImageCleanupTests {
     #expect(scan.unused([a]).isEmpty)
   }
 
-  @Test func notesCount() throws {
+  /// Materials documents, plot memos and format 2 notes can hold image lines too (decision 57).
+  @Test func materialsPlotMemosAndOldNotesCount() throws {
     let folder = try TestFolder()
     defer { folder.remove() }
     let store = try makeStore(folder)
-    try store.writeNote("인물 메모\n\(line(b))", id: NoteID.make())
+    try store.writeLore("인물 메모\n\(line(a))", id: DocumentID.make())
+    try store.writePlotMemo("장면\n\(line(b))", id: DocumentID.make())
+    try FileManager.default.createDirectory(at: store.layout.notesFolder, withIntermediateDirectories: true)
+    try Data("옛 메모\n\(line(c))".utf8).write(to: store.layout.legacyNoteFile(DocumentID.make()))
 
     let scan = store.scanImageUse(liveTexts: [:])
 
-    #expect(scan.unused([b]).isEmpty)
+    #expect(scan.unused([a, b, c]).isEmpty)
   }
 
   @Test func trashedEpisodeBodiesHaveTheirOwnPlace() throws {

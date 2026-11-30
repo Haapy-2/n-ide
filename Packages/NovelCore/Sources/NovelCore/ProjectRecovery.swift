@@ -65,16 +65,21 @@ extension ProjectStore {
     try fileManager.moveItem(at: broken, to: aside)
   }
 
-  /// Rebuild the list from `.md` files in `episodes/` and `notes/`. File contents aren't read.
+  /// Rebuild the lists from `.md` files in `episodes/`, `lore/` (plus format 2 `notes/`) and `plot/`. File contents aren't read,
+  /// so materials come back as untitled documents, and folders are lost (they live only in `project.json`).
   private func rebuildFromFiles() throws -> ProjectFile {
     let title = layout.root.deletingPathExtension().lastPathComponent
     var project = ProjectFile(title: title)
     project.episodes = try markdownFiles(in: layout.episodesFolder).map {
       EpisodeMeta(id: EpisodeID(rawValue: $0.id), title: "", goal: project.settings.defaultEpisodeGoal)
     }
-    project.notes = try markdownFiles(in: layout.notesFolder).map {
-      NoteMeta(id: NoteID(rawValue: $0.id), title: "")
+    let lore = try (markdownFiles(in: layout.loreFolder) + markdownFiles(in: layout.notesFolder)).map {
+      TreeItem(id: DocumentID(rawValue: $0.id), kind: .document)
     }
+    project.lore = DocumentTree.uniqued(lore)
+    project.plots = DocumentTree.uniqued(
+      try markdownFiles(in: layout.plotFolder).map { TreeItem(id: DocumentID(rawValue: $0.id), kind: .plot) },
+      excluding: DocumentTree.ids(in: project.lore))
     return project
   }
 

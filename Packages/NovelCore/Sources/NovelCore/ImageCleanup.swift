@@ -51,7 +51,7 @@ public enum ImageCleanup {
 }
 
 extension ProjectStore {
-  /// Reads every body file in `episodes/` (listed or not yet adopted), every note, `extraBodies` (episodes in the Trash that
+  /// Reads every body file in `episodes/` (listed or not yet adopted), every materials document and plot memo (and format 2 note), `extraBodies` (episodes in the Trash that
   /// ⌘Z can bring back) and every snapshot of every episode folder. `liveTexts` wins over a body file: unsaved edits.
   /// Run off the main thread.
   public func scanImageUse(liveTexts: [EpisodeID: String], extraBodies: [URL] = []) -> ImageCleanup.Scan {
@@ -61,7 +61,8 @@ extension ProjectStore {
     }
     let live = Set(liveTexts.keys.map { layout.episodeFile($0).lastPathComponent })
     let bodies = markdownFiles(in: layout.episodesFolder, &scan).filter { !live.contains($0.lastPathComponent) }
-    for url in bodies + markdownFiles(in: layout.notesFolder, &scan) {
+    let documents = [layout.loreFolder, layout.notesFolder, layout.plotFolder].flatMap { markdownFiles(in: $0, &scan) }
+    for url in bodies + documents {
       guard let names = Self.imageNames(at: url) else {
         scan.unreadable.append(url)
         continue

@@ -19,7 +19,7 @@ public struct ProjectStore: Sendable {
       throw ProjectError.alreadyExists(root)
     }
     let store = ProjectStore(root: root)
-    for folder in [store.layout.episodesFolder, store.layout.notesFolder, store.layout.snapshotsFolder] {
+    for folder in [store.layout.episodesFolder, store.layout.loreFolder, store.layout.plotFolder, store.layout.snapshotsFolder] {
       try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
     }
     try store.saveProject(ProjectFile(title: title))
@@ -81,7 +81,7 @@ public struct ProjectStore: Sendable {
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
   }
 
-  // MARK: - Episode and note bodies
+  // MARK: - Episode, materials and plot memo bodies
 
   public func readEpisode(_ id: EpisodeID) throws -> String {
     try readText(at: layout.episodeFile(id))
@@ -91,12 +91,31 @@ public struct ProjectStore: Sendable {
     try AtomicFile.write(Data(text.utf8), to: layout.episodeFile(id))
   }
 
-  public func readNote(_ id: NoteID) throws -> String {
-    try readText(at: layout.noteFile(id))
+  /// A document migrated from format 2 keeps its body in `notes/` until first saved; that copy is never deleted.
+  public func readLore(_ id: DocumentID) throws -> String {
+    let file = layout.loreFile(id)
+    let legacy = layout.legacyNoteFile(id)
+    if !FileManager.default.fileExists(atPath: file.path(percentEncoded: false)),
+      FileManager.default.fileExists(atPath: legacy.path(percentEncoded: false))
+    {
+      return try readText(at: legacy)
+    }
+    return try readText(at: file)
   }
 
-  public func writeNote(_ text: String, id: NoteID) throws {
-    try AtomicFile.write(Data(text.utf8), to: layout.noteFile(id))
+  /// `lore/` is created on demand: projects made before format 3 don't have it.
+  public func writeLore(_ text: String, id: DocumentID) throws {
+    try createFolderInsideProject(layout.loreFolder)
+    try AtomicFile.write(Data(text.utf8), to: layout.loreFile(id))
+  }
+
+  public func readPlotMemo(_ id: DocumentID) throws -> String {
+    try readText(at: layout.plotMemoFile(id))
+  }
+
+  public func writePlotMemo(_ text: String, id: DocumentID) throws {
+    try createFolderInsideProject(layout.plotFolder)
+    try AtomicFile.write(Data(text.utf8), to: layout.plotMemoFile(id))
   }
 
   /// Bodies are read as UTF-8 as is. Only a BOM added by other editors is stripped; newlines and everything else are untouched.

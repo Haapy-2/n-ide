@@ -6,8 +6,8 @@ struct ProjectFormatTests {
     #expect(ProjectFormat.packageExtension == "novel")
   }
 
-  /// 2: episode groups. When bumping, also check the tests reading old formats (EpisodeGroupingTests).
-  @Test func schemaVersionIsTwo() {
-    #expect(ProjectFormat.currentSchemaVersion == 2)
+  /// 3: materials and plot trees. When bumping, also check the tests reading old formats (EpisodeGroupingTests, DocumentTreeTests).
+  @Test func schemaVersionIsThree() {
+    #expect(ProjectFormat.currentSchemaVersion == 3)
   }
 }

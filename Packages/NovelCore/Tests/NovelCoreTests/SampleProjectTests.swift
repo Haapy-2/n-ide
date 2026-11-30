@@ -19,14 +19,15 @@ struct SampleProjectTests {
       EpisodeMeta(title: "", goal: 5_000),
     ]
     project.episodes = episodes
-    let note = NoteMeta(title: "주인공")
-    project.notes = [note]
+    let note = TreeItem(title: "한서윤", kind: .character)
+    project.lore = [TreeItem(title: "인물", kind: .folder, children: [note])]
+    project.plots = [TreeItem(title: "1부 흐름", kind: .plot)]
     try store.saveProject(project)
 
     try store.writeEpisode("비가 그친 골목에서 그녀를 처음 만났다.\n\n\"여기서 뭐 해요?\"", id: episodes[0].id)
     try store.writeEpisode("그날도 비가 왔다.", id: episodes[1].id)
     try store.writeEpisode("", id: episodes[2].id)
-    try store.writeNote("이름: 한서윤\n특징: 우산을 들고 다니지 않는다.", id: note.id)
+    try store.writeLore("이름: 한서윤\n특징: 우산을 들고 다니지 않는다.", id: note.id)
 
     #expect(try store.loadProject().episodes.count == 3)
   }

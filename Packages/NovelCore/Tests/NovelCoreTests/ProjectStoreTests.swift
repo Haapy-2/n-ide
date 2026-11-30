@@ -12,7 +12,7 @@ struct ProjectStoreTests {
 
     try ProjectStore.create(at: root, title: "달빛 아래 검")
 
-    #expect(try folder.fileNames(in: root) == ["episodes", "notes", "project.json", "snapshots"])
+    #expect(try folder.fileNames(in: root) == ["episodes", "lore", "plot", "project.json", "snapshots"])
   }
 
   /// Even if the backup (project.json.bak) can't be written, the real save proceeds. The backup is a bonus and must not block the real save.
@@ -52,7 +52,7 @@ struct ProjectStoreTests {
       EpisodeMeta(title: "1화 귀환", goal: 5_000),
       EpisodeMeta(title: "", goal: 4_500),
     ]
-    project.notes = [NoteMeta(title: "주인공 설정")]
+    project.lore = [TreeItem(title: "주인공 설정", kind: .character)]
     project.settings.defaultEpisodeGoal = 4_500
 
     try store.saveProject(project)
@@ -93,7 +93,7 @@ struct ProjectStoreTests {
 
     // Must be readable in other editors: Hangul as is without \u escapes, newline-indented.
     #expect(json.contains("\"title\" : \"한글 제목\""))
-    #expect(json.contains("\"schemaVersion\" : 2"))
+    #expect(json.contains("\"schemaVersion\" : \(ProjectFormat.currentSchemaVersion)"))
     #expect(json.contains("\n"))
   }
 
@@ -220,15 +220,18 @@ struct ProjectStoreTests {
     }
   }
 
-  @Test func noteRoundTrip() throws {
+  @Test func loreAndPlotMemoRoundTrip() throws {
     let folder = try TestFolder()
     defer { folder.remove() }
     let store = try ProjectStore.create(at: folder.url.appending(path: "작품.novel"), title: "x")
-    let id = NoteID.make()
+    let lore = DocumentID.make()
+    let plot = DocumentID.make()
 
-    try store.writeNote("이름: 한서윤\n나이: 19", id: id)
+    try store.writeLore("이름: 한서윤\n나이: 19", id: lore)
+    try store.writePlotMemo("1부 끝에서 정체가 드러난다", id: plot)
 
-    #expect(try store.readNote(id) == "이름: 한서윤\n나이: 19")
+    #expect(try store.readLore(lore) == "이름: 한서윤\n나이: 19")
+    #expect(try store.readPlotMemo(plot) == "1부 끝에서 정체가 드러난다")
   }
 
   /// Renaming or moving the open project folder in Finder leaves the app holding the old path.

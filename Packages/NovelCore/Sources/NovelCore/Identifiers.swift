@@ -17,11 +17,12 @@ public struct EpisodeID: Hashable, Codable, Sendable, CustomStringConvertible {
   }
 }
 
-/// Unique ID of a setting note. Used as the file name (`notes/<ID>.md`).
-public struct NoteID: Hashable, Codable, Sendable, CustomStringConvertible {
+/// Unique ID of a materials document, plot, or tree folder. Documents use it as the file name (`lore/<ID>.md`, `plot/<ID>.md`);
+/// folders have no file (decision 10 B: files never move, folders live only in `project.json`).
+public struct DocumentID: Hashable, Codable, Sendable, CustomStringConvertible {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static func make() -> NoteID { NoteID(rawValue: UUID().uuidString.lowercased()) }
+  public static func make() -> DocumentID { DocumentID(rawValue: UUID().uuidString.lowercased()) }
   public var description: String { rawValue }
 
   public init(from decoder: Decoder) throws {

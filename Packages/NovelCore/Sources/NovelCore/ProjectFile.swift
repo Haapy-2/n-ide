@@ -6,7 +6,10 @@ public struct ProjectFile: Codable, Equatable, Sendable {
   public var title: String
   /// Array order is episode order. Episode numbers (1화, 2화…) aren't stored; they come from this order.
   public var episodes: [EpisodeMeta]
-  public var notes: [NoteMeta]
+  /// Materials tree (format 3): characters, world, free documents and their folders. Bodies are `lore/<ID>.md`.
+  public var lore: [TreeItem]
+  /// Plot tree (format 3). Each plot's memo is `plot/<ID>.md`, its canvas `plot/<ID>.canvas.json`.
+  public var plots: [TreeItem]
   public var settings: ProjectSettings
   /// Episode group names (format 2). Which episode belongs to which group is in the episode's `group`.
   /// Groups are always contiguous episodes, and groups without members aren't kept (`EpisodeGrouping.normalized`).
@@ -18,7 +21,8 @@ public struct ProjectFile: Codable, Equatable, Sendable {
   public init(
     title: String,
     episodes: [EpisodeMeta] = [],
-    notes: [NoteMeta] = [],
+    lore: [TreeItem] = [],
+    plots: [TreeItem] = [],
     settings: ProjectSettings = ProjectSettings(),
     groups: [EpisodeGroup] = [],
     images: [ImageMeta] = []
@@ -26,15 +30,18 @@ public struct ProjectFile: Codable, Equatable, Sendable {
     self.schemaVersion = ProjectFormat.currentSchemaVersion
     self.title = title
     self.episodes = episodes
-    self.notes = notes
+    self.lore = lore
+    self.plots = plots
     self.settings = settings
     self.groups = groups
     self.images = images
   }
 
-  private enum CodingKeys: String, CodingKey { case schemaVersion, title, episodes, notes, settings, groups, images }
+  private enum CodingKeys: String, CodingKey { case schemaVersion, title, episodes, lore, plots, notes, settings, groups, images }
 
   /// Format 1 has no `groups`. Absent means no groups (that's the whole 1 → 2 migration).
+  /// Formats 1·2 have `notes` instead of `lore`/`plots`: each note becomes a materials document with the same ID,
+  /// whose body is still read from `notes/` until first saved into `lore/` (2 → 3).
   public init(from decoder: Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
     // Once read, an old format is the current format. The next save writes the current version (newer versions are rejected before reading).
@@ -44,7 +51,13 @@ public struct ProjectFile: Codable, Equatable, Sendable {
     // If the same ID appears twice (hand edits or sync glitches), keep only the first (lookups by ID assume uniqueness).
     // Body files of dropped entries are untouched. The cleaned list is written on the next save.
     episodes = Self.firstOfEach(try container.decode([EpisodeMeta].self, forKey: .episodes))
-    notes = try container.decode([NoteMeta].self, forKey: .notes)
+    let notes = try container.decodeIfPresent([LegacyNote].self, forKey: .notes) ?? []
+    let lore = try container.decodeIfPresent([TreeItem].self, forKey: .lore)
+      ?? notes.map { TreeItem(id: $0.id, title: $0.title, kind: .document) }
+    self.lore = DocumentTree.uniqued(lore)
+    // One ID space for both trees: a document listed in both would have two meanings.
+    plots = DocumentTree.uniqued(
+      try container.decodeIfPresent([TreeItem].self, forKey: .plots) ?? [], excluding: DocumentTree.ids(in: self.lore))
     settings = try container.decode(ProjectSettings.self, forKey: .settings)
     groups = Self.firstOfEach(try container.decodeIfPresent([EpisodeGroup].self, forKey: .groups) ?? [])
     images = Self.firstOfEach(try container.decodeIfPresent([ImageMeta].self, forKey: .images) ?? [])
@@ -55,7 +68,8 @@ public struct ProjectFile: Codable, Equatable, Sendable {
     try container.encode(schemaVersion, forKey: .schemaVersion)
     try container.encode(title, forKey: .title)
     try container.encode(episodes, forKey: .episodes)
-    try container.encode(notes, forKey: .notes)
+    try container.encode(lore, forKey: .lore)
+    try container.encode(plots, forKey: .plots)
     try container.encode(settings, forKey: .settings)
     try container.encode(groups, forKey: .groups)
     if !images.isEmpty { try container.encode(images, forKey: .images) }
@@ -119,15 +133,10 @@ public struct EpisodeMeta: Codable, Equatable, Sendable, Identifiable {
   }
 }
 
-/// One setting note's info (excluding the body).
-public struct NoteMeta: Codable, Equatable, Sendable, Identifiable {
-  public let id: NoteID
-  public var title: String
-
-  public init(id: NoteID = .make(), title: String = "") {
-    self.id = id
-    self.title = title
-  }
+/// A format 1·2 note entry. Read only for the 2 → 3 migration.
+private struct LegacyNote: Decodable {
+  let id: DocumentID
+  let title: String
 }
 
 /// Per-project settings. App-wide settings like fonts don't live here (PLAN.md decision 6).

@@ -228,7 +228,7 @@ struct EpisodeGroupingTests {
 
   // MARK: - Storage format
 
-  @Test func versionOneFileReadsWithoutGroupsAndSavesAsVersionTwo() throws {
+  @Test func versionOneFileReadsWithoutGroupsAndSavesAsCurrentVersion() throws {
     let folder = try TestFolder()
     defer { folder.remove() }
     let store = try ProjectStore.create(at: folder.url.appending(path: "작품.novel"), title: "x")
@@ -244,7 +244,7 @@ struct EpisodeGroupingTests {
     try store.saveProject(project)
 
     let json = try String(contentsOf: store.layout.projectFile, encoding: .utf8)
-    #expect(json.contains("\"schemaVersion\" : 2"))
+    #expect(json.contains("\"schemaVersion\" : \(ProjectFormat.currentSchemaVersion)"))
     #expect(try store.loadProject() == project)
   }
 

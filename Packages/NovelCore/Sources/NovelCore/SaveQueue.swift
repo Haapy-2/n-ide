@@ -4,7 +4,8 @@ import Foundation
 public enum SaveTarget: Hashable, Sendable {
   case project
   case episode(EpisodeID)
-  case note(NoteID)
+  case lore(DocumentID)
+  case plotMemo(DocumentID)
 }
 
 public enum SaveOutcome: Equatable, Sendable {

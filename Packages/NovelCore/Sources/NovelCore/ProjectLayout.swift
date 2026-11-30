@@ -19,7 +19,10 @@ public struct ProjectLayout: Sendable {
   /// Last good copy. Recover from here when `project.json` is broken.
   public var projectBackupFile: URL { root.appending(path: "project.json.bak", directoryHint: .notDirectory) }
   public var episodesFolder: URL { root.appending(path: "episodes", directoryHint: .isDirectory) }
+  /// Format 1·2 note bodies. Only read, as the fallback for a materials document not yet saved into `lore/`.
   public var notesFolder: URL { root.appending(path: "notes", directoryHint: .isDirectory) }
+  public var loreFolder: URL { root.appending(path: "lore", directoryHint: .isDirectory) }
+  public var plotFolder: URL { root.appending(path: "plot", directoryHint: .isDirectory) }
   public var snapshotsFolder: URL { root.appending(path: "snapshots", directoryHint: .isDirectory) }
   public var imagesFolder: URL { root.appending(path: "images", directoryHint: .isDirectory) }
 
@@ -36,7 +39,15 @@ public struct ProjectLayout: Sendable {
     snapshotsFolder.appending(path: id.rawValue, directoryHint: .isDirectory)
   }
 
-  public func noteFile(_ id: NoteID) -> URL {
+  public func legacyNoteFile(_ id: DocumentID) -> URL {
     notesFolder.appending(path: "\(id.rawValue).md", directoryHint: .notDirectory)
+  }
+
+  public func loreFile(_ id: DocumentID) -> URL {
+    loreFolder.appending(path: "\(id.rawValue).md", directoryHint: .notDirectory)
+  }
+
+  public func plotMemoFile(_ id: DocumentID) -> URL {
+    plotFolder.appending(path: "\(id.rawValue).md", directoryHint: .notDirectory)
   }
 }
