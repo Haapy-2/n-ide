@@ -2,6 +2,7 @@
 # 성능 측정: 더미 작품(500회차 × 5,000자)을 만들고 릴리스 빌드로 재서 표로 보여준다. 결과는 build/logs/perf.log
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
+take_build_lock
 DUMMY="$ROOT/build/perf/더미 500화.novel"
 SPM=(--package-path "$ROOT/Packages/NovelCore" --scratch-path "$ROOT/build/spm")
 

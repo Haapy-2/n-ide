@@ -43,6 +43,7 @@
 | 빌드 | `Scripts/build.sh` |
 | 빌드하고 앱 실행 | `Scripts/run.sh` |
 | 테스트 전체 | `Scripts/test.sh` |
+| 테스트 하나만 | `Scripts/test.sh ProjectModelTests` (뒤에 `/함수 이름`을 붙이면 그 하나) |
 | 디자인 스냅샷 만들기 | `Scripts/snapshots.sh` |
 | 성능 측정 표 | `Scripts/perf.sh` |
 

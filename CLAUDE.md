@@ -36,6 +36,8 @@ When structure changes, update `README.md` and this folder map in the same commi
 
 - `Scripts/build.sh` build / `Scripts/run.sh` build+run / `Scripts/test.sh` tests / `Scripts/snapshots.sh` design snapshots / `Scripts/perf.sh` perf table
 - NovelCore tests: `swift test --scratch-path build/spm`; app tests: `xcodebuild` (scheme NovelEditor). test.sh runs both
+- One test: `Scripts/test.sh ProjectModelTests` or `Scripts/test.sh ProjectModelTests/testUndoAndRedoReorder` (finds app vs NovelCore itself; the app test target is `AppTests`)
+- build/test/run/snapshots/perf scripts hold `build/.lock`: a second one refuses while one runs. Direct `xcodebuild`/`swift test` bypass it, so prefer the scripts. Taking the lock also deletes `build/logs/*.xcresult` older than two days
 - Scripts print one line on success, only the error part on failure. Full logs in `build/logs/`.
 - Direct `xcodebuild` always with `-derivedDataPath build/DerivedData` and `-resultBundlePath build/logs/…`.
 - The Xcode project uses folder-synced groups: files in `App/`, `Tests/AppTests/` are included automatically. Only build settings ever need project edits

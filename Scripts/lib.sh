@@ -18,3 +18,25 @@ xb() {
     return 1
   fi
 }
+
+# take_build_lock: 빌드·테스트는 한 번에 하나만 돌린다(8GB 기계, 둘이 build/DerivedData를 같이 쓰면 깨진다).
+# 빌드·테스트 스크립트가 맨 앞에서 부른다. 안에서 부른 스크립트(run.sh → build.sh)는 환경 변수로 잠금을 물려받는다.
+# 잠근 프로세스가 죽어 남은 잠금은 넘겨받는다. 잠그면서 이틀 넘은 결과 묶음(.xcresult)도 지운다(실험 때 쌓여 수 GB가 된다).
+take_build_lock() {
+  [ "${NOVEL_BUILD_LOCK:-}" = "$ROOT" ] && return 0
+  local lock="$ROOT/build/.lock" pid
+  if ! mkdir "$lock" 2>/dev/null; then
+    pid=$(cat "$lock/pid" 2>/dev/null || true)
+    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+      echo "✗ 다른 빌드·테스트가 돌고 있습니다($(cat "$lock/what" 2>/dev/null), pid $pid). 끝난 뒤 다시 돌리세요"
+      exit 1
+    fi
+    rm -rf "$lock"
+    mkdir "$lock"
+  fi
+  echo $$ >"$lock/pid"
+  basename "$0" >"$lock/what"
+  export NOVEL_BUILD_LOCK="$ROOT"
+  trap "rm -rf '$lock'" EXIT
+  find "$LOGS" -maxdepth 1 -name '*.xcresult' -mtime +1 -exec rm -rf {} +
+}
