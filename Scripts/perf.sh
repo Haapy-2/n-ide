@@ -6,11 +6,17 @@ set -euo pipefail
 source "$(dirname "$0")/lib.sh"
 take_build_lock
 DUMMY="$ROOT/build/perf/더미 500화.novel"
+# 같은 500화에 1화만 그림 20장(PLAN 19장 6번): 그림 없는 더미와 메모리·CPU를 비교한다.
+IMAGE_DUMMY="$ROOT/build/perf/더미 500화 그림.novel"
 SPM=(--package-path "$ROOT/Packages/NovelCore" --scratch-path "$ROOT/build/spm")
 
 if [ ! -d "$DUMMY" ]; then
   swift run -c release "${SPM[@]}" make-dummy-novel "$DUMMY" >"$LOGS/perf-dummy.log" 2>&1 \
     || { echo "✗ 더미 작품 생성 실패 · build/logs/perf-dummy.log"; exit 1; }
+fi
+if [ ! -d "$IMAGE_DUMMY" ]; then
+  swift run -c release "${SPM[@]}" make-dummy-novel "$IMAGE_DUMMY" 500 10 300 --images 20 >"$LOGS/perf-dummy.log" 2>&1 \
+    || { echo "✗ 그림 더미 작품 생성 실패 · build/logs/perf-dummy.log"; exit 1; }
 fi
 
 # launch_once <앱 실행 파일>: 한 번 띄워 "NOVEL_PERF launch_ms …" 한 줄을 낸다.
@@ -94,17 +100,38 @@ rm -f "$LOGS/perf-launch-run.log"
 # 대기 메모리: 5,000자 회차를 연 채로 30초 둔 뒤 실제 사용량(phys_footprint).
 # 창 크기는 앱이 1100×760으로 고정한다(LaunchProbe.windowContentSize). 그래픽 버퍼가 창 넓이에 비례하기 때문.
 # macOS 창 복원을 끈다: 지난번에 열려 있던 창이 함께 뜨면 값이 77 ↔ 89MB로 흔들렸다.
-NOVEL_PERF_OPEN="$DUMMY" NOVEL_PERF_MEASURE=1 "$APP" -ApplePersistenceIgnoreState YES >/dev/null 2>&1 &
-pid=$!
-sleep 30
-footprint -p "$pid" >"$LOGS/perf-memory.log" 2>&1 || true
-kill "$pid" 2>/dev/null || true
-wait "$pid" 2>/dev/null || true
+# 가만히 있을 때 CPU(PLAN 19장 6번 "열고 30초"): 30초와 70초에 누적 CPU 시간을 읽어 그 40초 동안의 사용률.
+# ps의 CPU 시간은 10ms 눈금이라 40초면 한 눈금이 0.025%다(20초면 가끔 끼는 한 눈금만으로 0.05%가 된다).
+# 10~30초 사이에는 macOS 창 복원이 창 그림을 한 번 압축해 저장한다(NSPersistentUI, 0.2초 안팎). 30초 뒤로는 0이다(sample로 확인).
+# 같은 앱도 실행마다 80~104MB로 흔들려, 그림 회차가 늘린 몫은 두 작품을 번갈아 3바퀴 재고 바퀴별 차이의 중앙값으로 본다.
+# CPU는 첫 바퀴에서만 잰다(바퀴마다 40초가 더 들어서).
+idle_probe() {
+  local project="$1" name="$2" with_cpu="$3"
+  NOVEL_PERF_OPEN="$project" NOVEL_PERF_MEASURE=1 "$APP" -ApplePersistenceIgnoreState YES >/dev/null 2>&1 &
+  local pid=$!
+  sleep 30
+  local before; before=$(ps -o time= -p "$pid" 2>/dev/null | tr -d " " || true)
+  footprint -p "$pid" >"$LOGS/perf-$name.log" 2>&1 || true
+  if [ -n "$with_cpu" ]; then
+    sleep 40
+    local after; after=$(ps -o time= -p "$pid" 2>/dev/null | tr -d " " || true)
+    echo "NOVEL_PERF cpu_time ${before:-none} ${after:-none}" >>"$LOGS/perf-$name.log"
+  fi
+  kill "$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+}
+for round in 1 2 3; do
+  cpu=""; [ "$round" = 1 ] && cpu=1
+  idle_probe "$DUMMY" "memory-$round" "$cpu"
+  idle_probe "$IMAGE_DUMMY" "memory-images-$round" "$cpu"
+done
 
 # 측정값에서 중앙값·최솟값·최댓값(키 입력은 p95)을 뽑아 표로 만든다.
-python3 - "$log" "$LOGS/perf-app.log" "$LOGS/perf-launch.log" "$LOGS/perf-memory.log" <<'PY'
+python3 - "$log" "$LOGS/perf-app.log" "$LOGS/perf-launch.log" "$LOGS"/perf-memory-{1,2,3}.log "$LOGS"/perf-memory-images-{1,2,3}.log <<'PY'
 import re, statistics, sys
-core, app, launch, memory = [open(p, encoding="utf-8", errors="replace").read() for p in sys.argv[1:5]]
+core, app, launch = [open(p, encoding="utf-8", errors="replace").read() for p in sys.argv[1:4]]
+plain_runs = [open(p, encoding="utf-8", errors="replace").read() for p in sys.argv[4:7]]
+image_runs = [open(p, encoding="utf-8", errors="replace").read() for p in sys.argv[7:10]]
 rows = []
 def row(label, values, goal, unit="ms", stat="중앙값"):
     if not values:
@@ -175,12 +202,42 @@ row("연재용 내보내기 10화 + 그림 30장 (zip)", perf("serial_export_zip
 runs = [float(v) for v in re.findall(r"launch_ms ([0-9.]+)", launch)]
 hung = launch.count("launch_hung")
 row("앱 실행 → 입력 가능 (첫 실행 제외 5회)", runs[1:], 500)
-m = re.search(r"phys_footprint:\s*([0-9.]+)\s*(KB|MB|GB)", memory) or re.search(r"Footprint:\s*([0-9.]+)\s*(KB|MB|GB)", memory)
-if m:
-    mb = float(m.group(1)) * {"KB": 1 / 1024, "MB": 1, "GB": 1024}[m.group(2)]
-    rows.append(f"| 대기 메모리 (5,000자 회차, 30초 뒤) | {mb:.1f}MB | | | 100MB 이내 | {'통과' if mb <= 100 else '미달'} |")
+def footprint_mb(text):
+    m = re.search(r"phys_footprint:\s*([0-9.]+)\s*(KB|MB|GB)", text) or re.search(r"Footprint:\s*([0-9.]+)\s*(KB|MB|GB)", text)
+    return float(m.group(1)) * {"KB": 1 / 1024, "MB": 1, "GB": 1024}[m.group(2)] if m else None
+
+def cpu_percent(text):
+    # ps time is [[dd-]hh:]mm:ss.cc; the probe reads it 40 seconds apart.
+    m = re.search(r"NOVEL_PERF cpu_time (\S+) (\S+)", text)
+    if not m or "none" in m.groups(): return None
+    def seconds(value):
+        total = 0.0
+        for part in value.replace("-", ":").split(":"): total = total * 60 + float(part)
+        return total
+    return (seconds(m.group(2)) - seconds(m.group(1))) / 40 * 100
+
+plain_mbs = [footprint_mb(text) for text in plain_runs]
+pairs = [(p, i) for p, i in zip(plain_mbs, [footprint_mb(text) for text in image_runs]) if p is not None and i is not None]
+measured = [mb for mb in plain_mbs if mb is not None]
+if measured:
+    plain_mb = statistics.median(measured)
+    rows.append(f"| 대기 메모리 (5,000자 회차, 30초 뒤, 3번 중앙값) | {plain_mb:.1f}MB | {min(measured):.1f}MB | {max(measured):.1f}MB | 100MB 이내 | {'통과' if plain_mb <= 100 else '미달'} |")
 else:
     rows.append("| 대기 메모리 | 측정 실패 | | | 100MB 이내 | 확인 필요 |")
+if pairs:
+    grew = [i - p for p, i in pairs]
+    mid = statistics.median(grew)
+    rows.append(f"| 그림 회차 메모리 (그림 20장, 30초 뒤, 그림 없는 같은 500화와 번갈아 {len(pairs)}바퀴, 차이 중앙값) | +{mid:.1f}MB | +{min(grew):.1f}MB | +{max(grew):.1f}MB | +20MB 이하 | {'통과' if mid <= 20 else '미달'} |")
+else:
+    rows.append("| 그림 회차 메모리 | 측정 실패 | | | +20MB 이하 | 확인 필요 |")
+memory, memory_images = plain_runs[0], image_runs[0]
+# 0%는 활동 상태 보기처럼 소수 첫째 자리로 0.0%, 곧 0.05% 미만이다.
+for label, text in [("가만히 있을 때 CPU (5,000자 회차, 30~70초)", memory), ("가만히 있을 때 CPU (그림 회차, 30~70초)", memory_images)]:
+    cpu = cpu_percent(text)
+    if cpu is None:
+        rows.append(f"| {label} | 측정 실패 | | | 0% | 확인 필요 |")
+    else:
+        rows.append(f"| {label} | {cpu:.2f}% | | | 0% | {'통과' if cpu < 0.05 else '미달'} |")
 
 print("| 항목 | 기준값 | 최솟값 | 최댓값 | 목표 | 결과 |")
 print("|---|---|---|---|---|---|")
