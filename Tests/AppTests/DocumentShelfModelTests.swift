@@ -177,4 +177,73 @@ final class DocumentShelfModelTests: XCTestCase {
 
     XCTAssertTrue(scan.unused([name]).isEmpty)
   }
+
+  // MARK: - Editing a document with the episode autosaver (decision 58)
+
+  private func open(_ id: DocumentID, in model: ProjectModel, text: String) -> ManuscriptTextView {
+    let textView = ManuscriptTextView.make()
+    textView.replaceAllText(with: text)
+    model.autosaver.attach(textView)
+    model.autosaver.begin(episode: id.bodyID, version: try? model.store.readEpisodeVersion(id.bodyID))
+    return textView
+  }
+
+  private func type(_ text: String, into textView: ManuscriptTextView, _ model: ProjectModel) {
+    textView.insertText(text, replacementRange: NSRange(location: textView.string.utf16.count, length: 0))
+    model.autosaver.textDidChange()
+  }
+
+  /// Typing in an open materials document saves to `lore/`, never to `episodes/`, and a manual snapshot keeps it.
+  func testEditingADocumentSavesToItsOwnFileAndSnapshots() async throws {
+    let model = try makeModel()
+    let id = try await model.addDocument(.character, title: "한서윤", in: .lore, at: .init(parent: nil, index: 0))
+    let textView = open(id, in: model, text: "")
+    type("이름: 한서윤 VERIFY", into: textView, model)
+
+    await model.autosaver.flush()
+    let snapshot = try await model.autosaver.takeManualSnapshot()
+
+    XCTAssertEqual(try store.readLore(id), "이름: 한서윤 VERIFY")
+    XCTAssertFalse(exists(store.layout.episodeFile(id.bodyID)))
+    XCTAssertEqual(try store.snapshots(of: id.bodyID).map(\.id), snapshot.map { [$0.id] })
+    XCTAssertEqual(try snapshot.map { try store.readSnapshot($0) }, "이름: 한서윤 VERIFY")
+    XCTAssertEqual(model.bodyTitle(id.bodyID), "한서윤")
+  }
+
+  /// Trashing the open document saves the last words first (they're in the Trash copy) and no later save recreates the file.
+  func testTrashingTheOpenDocumentSavesFirstAndDoesNotResurrect() async throws {
+    let model = try makeModel()
+    let id = try await model.addDocument(.plot, title: "1부", in: .plots, at: .init(parent: nil, index: 0))
+    let textView = open(id, in: model, text: "")
+    type("마지막 장면", into: textView, model)
+
+    try await model.trashDocument(id, in: .plots)
+    type(" 지운 뒤 입력", into: textView, model)
+    try await Task.sleep(for: .milliseconds(200))
+    await model.autosaver.flush()
+
+    XCTAssertFalse(exists(store.layout.plotMemoFile(id)), "휴지통으로 보낸 플롯 메모가 다시 생기면 안 된다")
+    let trashed = try FileManager.default.contentsOfDirectory(at: trash, includingPropertiesForKeys: nil)
+    XCTAssertEqual(try trashed.map { try String(contentsOf: $0, encoding: .utf8) }, ["마지막 장면"])
+    XCTAssertFalse(model.autosaver.hasUnsavedChanges)
+  }
+
+  /// A format 2 note opens from `notes/`, its first save lands in `lore/`, and the old file stays.
+  func testEditingAMigratedNoteSavesIntoLore() async throws {
+    let id = DocumentID.make()
+    var project = try store.loadProject()
+    project.lore = [TreeItem(id: id, title: "옛 메모", kind: .document)]
+    try store.saveProject(project)
+    try FileManager.default.removeItem(at: store.layout.loreFolder)
+    try FileManager.default.createDirectory(at: store.layout.notesFolder, withIntermediateDirectories: true)
+    try Data("옛 본문".utf8).write(to: store.layout.legacyNoteFile(id))
+    let model = try makeModel()
+
+    let textView = open(id, in: model, text: try store.readEpisode(id.bodyID))
+    type(" 더함", into: textView, model)
+    await model.autosaver.flush()
+
+    XCTAssertEqual(try store.readLore(id), "옛 본문 더함")
+    XCTAssertEqual(try String(contentsOf: store.layout.legacyNoteFile(id), encoding: .utf8), "옛 본문")
+  }
 }

@@ -68,6 +68,7 @@ final class ProjectModel {
     countBoxes = Dictionary(
       project.episodes.map { ($0.id, EpisodeCountBox($0.characterCount)) }, uniquingKeysWith: { first, _ in first })
     autosaver = EpisodeAutosaver(store: store, queue: queue, delay: autosaveDelay)
+    store.bodies.update(from: project)
     counter = CharacterCounter(interval: countDelay)
     imageUsage = ImageUsageIndex(store: store)
     counter.onCount = { [weak self] id, count in self?.recordCount(count, for: id) }
@@ -78,7 +79,7 @@ final class ProjectModel {
       } ?? false
     }
     autosaver.finishProjectWork = { [weak self] in await self?.finishProjectSaves() }
-    autosaver.episodeTitle = { [weak self] id in self?.project.episodes.first { $0.id == id }?.title ?? "" }
+    autosaver.episodeTitle = { [weak self] id in self?.bodyTitle(id) ?? "" }
     autosaver.projectTitle = { [weak self] in self?.project.title ?? "" }
     // Inside init, plain `project` refers to the parameter (the list at open). The current list is `self.project`.
     autosaver.isListed = { [weak self] id in
@@ -602,6 +603,21 @@ final class ProjectModel {
     case .lore: project.lore = items
     case .plots: project.plots = items
     }
+    store.bodies.update(from: project)
+  }
+
+  /// Title of an editor body: an episode, or a materials document or plot memo (snapshot titles, rescue export names).
+  func bodyTitle(_ id: EpisodeID) -> String {
+    if let episode = project.episodes.first(where: { $0.id == id }) { return episode.title }
+    let document = DocumentID(rawValue: id.rawValue)
+    return (DocumentTree.item(document, in: project.lore) ?? DocumentTree.item(document, in: project.plots))?.title ?? ""
+  }
+
+  /// Which tree a document is in, if any.
+  func shelf(of id: DocumentID) -> DocumentShelf? {
+    if DocumentTree.item(id, in: project.lore) != nil { return .lore }
+    if DocumentTree.item(id, in: project.plots) != nil { return .plots }
+    return nil
   }
 
   /// New document or folder at `place`. A document's empty file is written first, so the tree never lists one without a file.
@@ -716,6 +732,11 @@ final class ProjectModel {
     let id = record.item.id
     let shelf = record.shelf
     let store = store
+    // Same order as an episode: save first so the Trash gets the latest text, refuse if it couldn't be saved,
+    // and seal it so no save recreates the file at the old spot while it moves.
+    await autosaver.flush()
+    guard autosaver.pendingText(for: id.bodyID) == nil else { throw UnsavedEpisodeError() }
+    autosaver.seal(episode: id.bodyID)
     let moveToTrash = moveToTrash
     let files = await Task.detached { store.existingFiles(of: id, in: shelf) }.value
     var moved: [(original: URL, trashed: URL)] = []
@@ -728,8 +749,10 @@ final class ProjectModel {
       for pair in moved {
         try? await Task.detached { try FileManager.default.moveItem(at: pair.trashed, to: pair.original) }.value
       }
+      autosaver.unseal(episode: id.bodyID)
       throw error
     }
+    autosaver.forget(episode: id.bodyID)
     record.trashed = moved
     trashedDocumentFiles[id] = moved.map(\.trashed)
     if let removed = DocumentTree.removing(id, from: documents(shelf)) { setDocuments(removed.items, in: shelf) }
@@ -845,9 +868,9 @@ final class ProjectModel {
   }
 }
 
-/// The latest manuscript of the episode being trashed couldn't be saved yet (disk full, no permission etc.).
+/// The latest text of the episode or document being trashed couldn't be saved yet (disk full, no permission etc.).
 struct UnsavedEpisodeError: LocalizedError {
-  var errorDescription: String? { "이 회차의 마지막 원고를 아직 저장하지 못했어요. 저장된 뒤에 다시 시도해 주세요." }
+  var errorDescription: String? { "마지막으로 쓴 글을 아직 저장하지 못했어요. 저장된 뒤에 다시 시도해 주세요." }
 }
 
 /// Box holding one episode's count. When it changes, only views reading this box (that sidebar row) redraw.

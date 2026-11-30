@@ -4,6 +4,9 @@ import Foundation
 /// All methods are synchronous, so the app calls them off the main thread.
 public struct ProjectStore: Sendable {
   public let layout: ProjectLayout
+  /// Materials documents and plot memos opened in the editor. Empty until `bodies.update(from:)`; then episode-keyed
+  /// reads and writes (`readEpisode`, `writeEpisode`, external-change checks) go to their files.
+  public let bodies = BodyLocations()
 
   public init(root: URL) {
     layout = ProjectLayout(root: root)
@@ -84,11 +87,11 @@ public struct ProjectStore: Sendable {
   // MARK: - Episode, materials and plot memo bodies
 
   public func readEpisode(_ id: EpisodeID) throws -> String {
-    try readText(at: layout.episodeFile(id))
+    try readText(at: bodyFile(id))
   }
 
   public func writeEpisode(_ text: String, id: EpisodeID) throws {
-    try AtomicFile.write(Data(text.utf8), to: layout.episodeFile(id))
+    try AtomicFile.write(Data(text.utf8), to: try writableBodyFile(id))
   }
 
   /// A document migrated from format 2 keeps its body in `notes/` until first saved; that copy is never deleted.

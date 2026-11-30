@@ -192,3 +192,57 @@ struct UnlistedDocumentTests {
     #expect(store.existingFiles(of: lost, in: .lore) == [store.layout.loreFile(lost)])
   }
 }
+
+/// Materials documents and plot memos go through the episode-keyed body functions once registered (decision 58).
+struct BodyLocationTests {
+  @Test func registeredDocumentsReadAndWriteTheirOwnFiles() throws {
+    let folder = try TestFolder()
+    defer { folder.remove() }
+    let store = try ProjectStore.create(at: folder.url.appending(path: "작품.novel"), title: "x")
+    let lore = TreeItem(title: "인물", kind: .character)
+    let plot = TreeItem(title: "1부", kind: .plot)
+    var project = try store.loadProject()
+    project.lore = [TreeItem(title: "폴더", kind: .folder, children: [lore])]
+    project.plots = [plot]
+    store.bodies.update(from: project)
+
+    let written = try store.writeEpisode("설정 VERIFY", id: lore.id.bodyID, ifUnchangedSince: nil)
+    try store.writeEpisode("흐름", id: plot.id.bodyID)
+
+    #expect(try store.readLore(lore.id) == "설정 VERIFY")
+    #expect(try store.readPlotMemo(plot.id) == "흐름")
+    #expect(try store.readEpisodeVersion(lore.id.bodyID).text == "설정 VERIFY")
+    if case .written(let version) = written {
+      #expect(try store.checkEpisode(lore.id.bodyID, against: version) == .unchanged(version))
+    }
+    #expect(!FileManager.default.fileExists(atPath: store.layout.episodeFile(lore.id.bodyID).path(percentEncoded: false)),
+      "회차 폴더에 쓰면 안 된다")
+    #expect(try FileManager.default.contentsOfDirectory(atPath: store.layout.episodesFolder.path(percentEncoded: false)).isEmpty)
+  }
+
+  /// A format 2 note is read from `notes/` and its first save goes to `lore/`; the old file stays.
+  @Test func migratedNoteIsReadFromNotesAndSavedToLore() throws {
+    let folder = try TestFolder()
+    defer { folder.remove() }
+    let store = try ProjectStore.create(at: folder.url.appending(path: "작품.novel"), title: "x")
+    try FileManager.default.removeItem(at: store.layout.loreFolder)
+    let note = TreeItem(title: "옛 메모", kind: .document)
+    var project = try store.loadProject()
+    project.lore = [note]
+    store.bodies.update(from: project)
+    try FileManager.default.createDirectory(at: store.layout.notesFolder, withIntermediateDirectories: true)
+    try Data("옛 본문".utf8).write(to: store.layout.legacyNoteFile(note.id))
+
+    let read = try store.readEpisodeVersion(note.id.bodyID)
+    #expect(read.text == "옛 본문")
+    let result = try store.writeEpisode("고친 본문", id: note.id.bodyID, ifUnchangedSince: read)
+
+    guard case .written = result else {
+      Issue.record("써져야 한다")
+      return
+    }
+    #expect(try store.readLore(note.id) == "고친 본문")
+    #expect(try String(contentsOf: store.layout.legacyNoteFile(note.id), encoding: .utf8) == "옛 본문")
+    #expect(try store.readEpisode(note.id.bodyID) == "고친 본문")
+  }
+}

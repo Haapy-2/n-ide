@@ -10,6 +10,9 @@ struct DocumentShelfHost: View {
   let inset: CGFloat
   let toasts: ToastCenter
   let undoManager: UndoManager?
+  /// The document shown in the editor, if it's in this tree. Its row stays highlighted.
+  var openDocument: DocumentID?
+  var onOpen: (DocumentID) -> Void = { _ in }
   let onUndoCommand: (_ isRedo: Bool) -> Void
 
   @AppStorage(AppSettingKey.collapsedDocumentFolders) private var collapsedText = ""
@@ -64,7 +67,7 @@ struct DocumentShelfHost: View {
         emptyText: shelf == .lore
           ? "인물·세계관 같은 설정을 모아 두는 곳이에요. +를 눌러 만들어요." : "이야기 흐름을 짜는 곳이에요. +를 눌러 만들어요.",
         selection: $selection, collapsed: collapsed,
-        onOpen: { _ in },
+        onOpen: { onOpen($0.id) },
         menu: { rowMenu($0) },
         blankMenu: { if model != nil { newItems } },
         onUndoCommand: onUndoCommand)
@@ -73,6 +76,14 @@ struct DocumentShelfHost: View {
       TextField("제목", text: $nameText)
       Button(isRenaming ? "변경" : "만들기") { commitName() }
       Button("취소", role: .cancel) { naming = nil }
+    }
+    // The highlight follows what the editor shows: opening an episode or a document of the other tree clears it here.
+    .onChange(of: openDocument, initial: true) {
+      if let openDocument, DocumentTree.item(openDocument, in: items) != nil {
+        selection = openDocument
+      } else if let selection, DocumentTree.item(selection, in: items)?.isFolder != true {
+        self.selection = nil
+      }
     }
     .onChange(of: items) {
       if let selection, DocumentTree.item(selection, in: items) == nil { self.selection = nil }

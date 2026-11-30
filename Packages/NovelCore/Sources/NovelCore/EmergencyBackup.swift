@@ -74,7 +74,7 @@ public struct EmergencyBackup: Sendable {
   @discardableResult
   /// Throws if the file exists but can't be read (not UTF-8 etc.). Overwriting without a snapshot would lose that content entirely.
   public func restore(_ entry: Entry, into store: ProjectStore, memo: String) throws -> Bool {
-    let file = store.layout.episodeFile(entry.episodeID).path(percentEncoded: false)
+    let file = store.bodyFile(entry.episodeID).path(percentEncoded: false)
     let current = FileManager.default.fileExists(atPath: file) ? try store.readEpisode(entry.episodeID) : nil
     guard current != entry.text else {
       try remove(entry.episodeID)

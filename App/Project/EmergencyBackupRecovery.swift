@@ -14,7 +14,10 @@ enum EmergencyBackupRecovery {
     export: @MainActor ([(title: String, text: String)]) -> Bool = SystemDialogs.exportUnsaved
   ) async -> ProjectFile {
     let ids = Set(project.episodes.map(\.id))
+      .union((DocumentTree.documents(in: project.lore) + DocumentTree.documents(in: project.plots)).map(\.id.bodyID))
     let store = ProjectStore(root: root)
+    // Materials documents and plot memos are protected by the same backup; this sends theirs to `lore/`/`plot/`.
+    store.bodies.update(from: project)
     // If the file already has the same text (saved, but the backup wasn't deleted), delete it without asking.
     let entries = await Task.detached(priority: .userInitiated) {
       backup.entries(for: ids).filter { entry in

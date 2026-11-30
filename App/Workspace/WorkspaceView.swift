@@ -10,6 +10,9 @@ struct WorkspaceView: View {
   @AppStorage(AppSettingKey.characterCountGoalBasis) private var goalBasis: CharacterCountBasis = .withSpaces
   @AppStorage(AppSettingKey.collapsedEpisodeGroups) private var collapsedText = ""
   @State private var selection: EpisodeID?
+  /// Materials document or plot memo shown in the editor instead of an episode (decision 58). Opening one clears `selection`,
+  /// and picking an episode closes it.
+  @State private var openDocument: DocumentID?
   /// Multiple selected episodes (⌘-click, ⇧-click). Used for grouping.
   @State private var marked: Set<EpisodeID> = []
   /// Shared by the View menu (⌥⌘S) and the toolbar sidebar button.
@@ -81,6 +84,9 @@ struct WorkspaceView: View {
   }
 
   private var project: ProjectFile { model?.project ?? previewProject! }
+
+  /// What the editor shows: the open document's body, or the selected episode. Snapshots follow this.
+  private var openBody: EpisodeID? { openDocument?.bodyID ?? selection }
 
   var body: some View {
     NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -229,12 +235,22 @@ struct WorkspaceView: View {
         action: last.entries.count > 1 ? .init(title: "모든 회차 되돌리기") { beginRevert() } : nil,
         duration: .seconds(5))
     }
-    // Close the panel when leaving the episode it was showing (moving via menu/shortcut or trashing it).
     .onChange(of: selection) {
-      if snapshotBrowser?.episodeID != selection { closeSnapshots() }
-      if snapshotRequest?.episodeID != selection { snapshotRequest = nil }
+      if selection != nil { openDocument = nil }
       // Moving episodes via menu/shortcut/search shrinks a multi-selection to that one episode.
       if let selection, !marked.contains(selection) { marked = [selection] }
+    }
+    // Close the panel when leaving the body it was showing (moving via menu/shortcut or trashing it).
+    .onChange(of: openBody) {
+      if snapshotBrowser?.episodeID != openBody { closeSnapshots() }
+      if snapshotRequest?.episodeID != openBody { snapshotRequest = nil }
+    }
+    // A trashed (or ⌘Z-removed) document closes; the last episode comes back so the editor isn't left empty.
+    .onChange(of: model.map { [$0.project.lore, $0.project.plots] }) {
+      guard let openDocument, model?.shelf(of: openDocument) == nil else { return }
+      self.openDocument = nil
+      let ids = project.episodes.map(\.id)
+      selection = EpisodeViewStates.shared.lastOpened(among: ids) ?? ids.first
     }
     .onChange(of: project.episodes.map(\.id)) { old, new in
       (selection, marked) = Self.afterListChange(selection: selection, marked: marked, old: old, new: new) {
@@ -244,14 +260,14 @@ struct WorkspaceView: View {
     // Finish pending saves on window close (a Task retains the saver, so saving completes even after the window is gone).
     // Text changed outside the app was loaded without asking; say so, with the way back to the text it replaced.
     .onChange(of: model?.autosaver.lastReload) { _, reload in
-      guard let reload, reload.episodeID == selection, snapshotBrowser == nil else { return }
+      guard let reload, reload.episodeID == openBody, snapshotBrowser == nil else { return }
       guard let snapshot = reload.snapshot else {
         toasts.show("바깥에서 고친 글을 불러왔어요. 그 전 글은 스냅샷으로 남기지 못했어요", systemImage: "exclamationmark.circle")
         return
       }
       toasts.show(
         "바깥에서 고친 글을 불러왔어요", systemImage: "arrow.down.doc",
-        action: .init(title: "그 전과 비교") { if selection == reload.episodeID { showSnapshots(preferring: snapshot.id) } },
+        action: .init(title: "그 전과 비교") { if openBody == reload.episodeID { showSnapshots(preferring: snapshot.id) } },
         duration: .seconds(6))
     }
     .onChange(of: appearsActive, initial: true) {
@@ -320,6 +336,13 @@ struct WorkspaceView: View {
       shelf: shelf, model: model,
       previewItems: shelf == .lore ? (previewProject?.lore ?? []) : (previewProject?.plots ?? []),
       inset: listInset ?? TrafficLightOffsetReader.contentInset(for: nil), toasts: toasts, undoManager: undoManager,
+      openDocument: openDocument,
+      onOpen: { id in
+        guard openDocument != id else { return }
+        openDocument = id
+        selection = nil
+        focusEditorWhenShown = id.bodyID
+      },
       onUndoCommand: { requestUndo(isRedo: $0) })
   }
 
@@ -434,16 +457,16 @@ struct WorkspaceView: View {
     searchReturnsFocus = false
   }
 
+  /// One editor for episodes and documents alike: the same view switching bodies keeps the leave-save path that
+  /// copies the old body from the still-attached editor. Separate branches would build a new editor and drop the old one first.
   @ViewBuilder
   private var detail: some View {
-    if project.episodes.isEmpty {
-      EmptyStateView(message: "첫 회차를 추가해 주세요.", buttonTitle: "새 회차", action: model == nil ? nil : { addEpisode(after: nil) })
-    } else if let model, let selection {
+    if let model, let id = openBody {
       EpisodeEditorPane(
-        autosaver: model.autosaver, counter: model.counter, episodeID: selection,
-        goal: project.episodes.first { $0.id == selection }?.goal ?? 0,
+        autosaver: model.autosaver, counter: model.counter, episodeID: id,
+        goal: project.episodes.first { $0.id == id }?.goal ?? 0,
         // Counts aren't read in body (reading them would recompute the whole workspace on every count change).
-        knownCount: { model.countBox(for: selection).value },
+        knownCount: { openDocument == nil ? model.countBox(for: id).value : nil },
         reveal: reveal,
         onShown: { episodeShown($0) },
         onNotice: { toasts.show($0, systemImage: "exclamationmark.circle") },
@@ -452,7 +475,13 @@ struct WorkspaceView: View {
           model.imageUsage.refreshFiles()
         },
         onEditImage: { bodyImageEdit = BodyImageEdit(fileName: $0, place: $1) },
-        onImageLinesChanged: { model.imageUsage.update($0, occurrences: $1) })
+        onImageLinesChanged: { id, occurrences in
+          // The picture panel counts episodes only; a document's picture lines are found by the file scan.
+          guard model.project.episodes.contains(where: { $0.id == id }) else { return }
+          model.imageUsage.update(id, occurrences: occurrences)
+        })
+    } else if project.episodes.isEmpty {
+      EmptyStateView(message: "첫 회차를 추가해 주세요.", buttonTitle: "새 회차", action: model == nil ? nil : { addEpisode(after: nil) })
     } else {
       Color.clear
     }
@@ -473,8 +502,8 @@ struct WorkspaceView: View {
       selectNext: neighbor(step: 1),
       saveNow: model.map { model in { saveNow(model) } },
       saveWithSnapshot: model.map { model in { saveWithSnapshot(model) } },
-      takeSnapshot: selection == nil || snapshotBrowser != nil ? nil : { takeSnapshot() },
-      showSnapshots: selection == nil || snapshotBrowser != nil ? nil : { showSnapshots() },
+      takeSnapshot: openBody == nil || snapshotBrowser != nil ? nil : { takeSnapshot() },
+      showSnapshots: openBody == nil || snapshotBrowser != nil ? nil : { showSnapshots() },
       showSearch: panelOpen ? nil : { openSearch() },
       revertReplace: !panelOpen && replace?.history.isEmpty == false ? { beginRevert() } : nil,
       groupMarked: selection == nil ? nil : { beginGrouping(marked.isEmpty ? Set([selection].compactMap { $0 }) : marked) },
@@ -617,10 +646,10 @@ struct WorkspaceView: View {
 
   /// Before opening the panel, end editor composition and release focus. The current body is copied once here.
   private func showSnapshots(preferring preferredID: String? = nil) {
-    guard let model, let id = selection, snapshotBrowser == nil, let editor = model.autosaver.beginPanel() else { return }
+    guard let model, let id = openBody, snapshotBrowser == nil, let editor = model.autosaver.beginPanel() else { return }
     editorHadFocus = editor.hadFocus
     let browser = SnapshotBrowser(
-      store: model.store, episodeID: id, currentText: editor.text, currentTitle: model.episode(id)?.title ?? "",
+      store: model.store, episodeID: id, currentText: editor.text, currentTitle: model.bodyTitle(id),
       preferredID: preferredID)
     snapshotBrowser = browser
     // A toast would sit half under the panel; the panel itself offers what it offered (a memo per snapshot).
@@ -709,11 +738,11 @@ struct WorkspaceView: View {
   }
 
   private func episodeShown(_ id: EpisodeID) {
-    if focusEditorWhenShown == id, selection == id {
+    if focusEditorWhenShown == id, openBody == id {
       focusEditorWhenShown = nil
       model?.autosaver.regainFocus()
     }
-    guard let request = snapshotRequest, request.episodeID == id, selection == id else { return }
+    guard let request = snapshotRequest, request.episodeID == id, openBody == id else { return }
     snapshotRequest = nil
     showSnapshots(preferring: request.preferredID)
   }
@@ -744,12 +773,14 @@ struct WorkspaceView: View {
   }
 
   private var selectedEpisodeLabel: String {
+    if let openDocument, let model { return model.bodyTitle(openDocument.bodyID).isEmpty ? "제목 없음" : model.bodyTitle(openDocument.bodyID) }
     guard let selection, let index = project.episodes.firstIndex(where: { $0.id == selection }) else { return "" }
     return EpisodeLabel.text(number: index + 1, title: project.episodes[index].title)
   }
 
   private var snapshotPanelTitle: String {
     guard let id = snapshotBrowser?.episodeID, let index = project.episodes.firstIndex(where: { $0.id == id }) else {
+      if let id = snapshotBrowser?.episodeID, let model, !model.bodyTitle(id).isEmpty { return "스냅샷 · \(model.bodyTitle(id))" }
       return "스냅샷"
     }
     let title = project.episodes[index].title

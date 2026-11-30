@@ -2,7 +2,7 @@ import NovelCore
 import SwiftUI
 
 /// Materials or plot tree in the sidebar (PLAN ch.20 #1). Folders show their contents indented and fold with the chevron or ←→.
-/// Click or ↑↓ only selects; double-click or ↩ opens.
+/// Click opens a document in the editor (like an episode) or folds a folder; ↑↓ only selects, ↩ opens.
 struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
   let items: [TreeItem]
   let inset: CGFloat
@@ -57,9 +57,7 @@ struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
         inset: inset, onToggle: { toggle(row.item) })
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
-        // Single-click selection happens at once instead of waiting for double-click detection.
-        .onTapGesture(count: 2) { open(row.item) }
-        .simultaneousGesture(TapGesture().onEnded { choose(row.id) })
+        .onTapGesture { open(row.item) }
         .accessibilityAction { open(row.item) }
         .contextMenu { menu(row.item) }
     }

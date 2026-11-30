@@ -51,7 +51,7 @@ public enum EpisodeWriteResult: Equatable, Sendable {
 extension ProjectStore {
   /// Read an episode body together with the file state at that moment.
   public func readEpisodeVersion(_ id: EpisodeID) throws -> DiskVersion {
-    let url = layout.episodeFile(id)
+    let url = bodyFile(id)
     // Time is read first, content after. If someone edits in between we get "old time + new content",
     // so the next check sees a different time and compares contents again, never missing the change (the reverse order could miss it).
     let stamp = FileStamp(of: url)
@@ -61,7 +61,7 @@ extension ProjectStore {
   /// Check whether the episode file changed outside the app since `known`.
   /// If time and size match, the file isn't read. Otherwise contents are compared; identical contents (another app merely re-saved) count as unchanged.
   public func checkEpisode(_ id: EpisodeID, against known: DiskVersion) throws -> DiskCheck {
-    let url = layout.episodeFile(id)
+    let url = bodyFile(id)
     guard let stamp = FileStamp(of: url) else { return .missing }
     if let knownStamp = known.stamp, knownStamp == stamp { return .unchanged(known) }
     let current = DiskVersion(stamp: stamp, text: try readText(at: url))
@@ -77,7 +77,7 @@ extension ProjectStore {
       return .conflict(disk)
     }
     let data = Data(text.utf8)
-    let url = layout.episodeFile(id)
+    let url = try writableBodyFile(id)
     try AtomicFile.write(data, to: url)
     var stamp = FileStamp(of: url)
     // If another app wrote again right before reading the time after our write, the size may differ. Then don't trust the time; compare contents next time.
