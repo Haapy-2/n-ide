@@ -30,7 +30,9 @@ struct ProjectPickerView: View {
           .foregroundStyle(.mutedInk)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
+        // Row text lines up with the wordmark; the gray rect hangs out into the margin (List inset 16 + row padding 10).
         recentList
+          .padding(.horizontal, -26)
       }
 
       HStack(spacing: 12) {
@@ -38,11 +40,14 @@ struct ProjectPickerView: View {
           .keyboardShortcut(recent.isEmpty ? .defaultAction : nil)
         Button("다른 위치에서 열기…") { launcher.openExisting() }
         if !recent.isEmpty {
-          Spacer()
-          // The default button, so ↩ opens the chosen project wherever focus is (the list can't be given focus on open).
-          Button("열기") { openSelected() }
+          // Invisible default button: ↩ opens the chosen project wherever focus is (the list can't be given focus on open).
+          // Visible, it would turn blue and read as a third action next to 새 작품.
+          Button("선택한 작품 열기") { openSelected() }
             .keyboardShortcut(.defaultAction)
             .disabled(selection == nil)
+            .frame(width: 0, height: 0)
+            .clipped()
+            .accessibilityHidden(true)
         }
       }
     }
