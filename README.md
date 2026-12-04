@@ -93,6 +93,7 @@ build/               빌드 산출물과 임시 파일 (git 제외, 지워도 �
 - [docs/alpha-test-guide.md](docs/alpha-test-guide.md): 알파 테스트하는 분께 드리는 설치·사용 안내서
 - [docs/HISTORY.md](docs/HISTORY.md): 지난 작업 한 줄 요약과 끝난 단계
 - [docs/perf-history.md](docs/perf-history.md): 성능 측정 기록
+- [docs/speed-plan.md](docs/speed-plan.md): 10배 빠르게 계획(확인 기다림)
 - [docs/checklist-manual.md](docs/checklist-manual.md): 사용자 손 확인 목록
 - docs/design-snapshots/: 단계별 화면 스냅샷
 - [docs/ui/](docs/ui/README.md): 실제 앱 화면 스크린샷(영역별 폴더, 목록과 찍으며 본 UI·UX 문제)
