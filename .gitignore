@@ -14,3 +14,6 @@ CLAUDE.local.md
 
 # 실제 원고는 커밋하지 않음 (CLAUDE.md Never)
 *.novel/
+
+# Personal Claude Code settings (permissions on this Mac only)
+.claude/settings.local.json
