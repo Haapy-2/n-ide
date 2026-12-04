@@ -92,10 +92,11 @@ body {
 .frame > .caption b { color: #2A2925; font-weight: 600; }
 
 .desk {
+  overflow-x: auto;
   border-radius: 14px;
   padding: 40px 24px;
   display: flex;
-  justify-content: center;
+  justify-content: safe center;
   background: #C9C4BA;
 }
 .desk.dark-desk { background: #3A3834; }
@@ -111,6 +112,7 @@ body {
   background: var(--paper);
   box-shadow: 0 0 0 0.5px var(--window-edge), 0 24px 60px rgba(0, 0, 0, 0.22);
   display: flex;
+  flex-shrink: 0;
   color: var(--ink);
 }
 
@@ -310,6 +312,7 @@ body {
   padding: 16px 32px 28px;
   display: flex;
   flex-direction: column;
+  flex-shrink: 0;
 }
 .picker.solid { background: var(--sidebar); }
 .wordmark {
@@ -347,7 +350,7 @@ body {
 
 /* ---------- details ---------- */
 
-.pair { display: flex; gap: 16px; justify-content: center; flex-wrap: wrap; }
+.pair { display: flex; gap: 16px; }
 
 .spec {
   max-width: 1220px;
