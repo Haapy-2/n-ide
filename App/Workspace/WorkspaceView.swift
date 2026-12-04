@@ -53,7 +53,7 @@ struct WorkspaceView: View {
   /// Episode chosen in the replaced-episodes list. The snapshot panel opens after its body is loaded into the editor.
   @State private var snapshotRequest: SnapshotRequest?
   @State private var showingSearch = false
-  /// Episode picked by a plain sidebar click: the editor takes focus once it shows it, so typing can start right away.
+  /// Document picked by a sidebar click: the editor takes focus once it shows it, so typing can start right away.
   @State private var focusEditorWhenShown: EpisodeID?
   /// Measured left padding for both sidebar panels. Kept here so it survives panel switches (EpisodeList.measuredInset).
   @State private var listInset: CGFloat?
@@ -383,8 +383,7 @@ struct WorkspaceView: View {
         Task { await model?.addEpisodes(ids, to: group, undoManager: undoManager) }
       },
       onUndoCommand: model == nil ? nil : { requestUndo(isRedo: $0) },
-      countBox: model.map { model in { model.countBox(for: $0) } },
-      onOpenToWrite: model == nil ? nil : { focusEditorWhenShown = $0 })
+      countBox: model.map { model in { model.countBox(for: $0) } })
   }
 
   /// Selection after the episode list changes (trash, ⌘Z, outside edits). If the viewed episode vanished, the one at the same position (or above);
