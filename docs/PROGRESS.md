@@ -1,6 +1,6 @@
 # 진행 상황
 
-마지막 갱신: 2026-12-04 · 세션마다 읽는 문서라 "지금"만 둔다. 지난 일 [HISTORY.md](HISTORY.md), 이유·근거·에러 [log/](log/), 성능 기록 [perf-history.md](perf-history.md), 사용자 손 확인 [checklist-manual.md](checklist-manual.md), 단계 계획 [PLAN.md](PLAN.md).
+마지막 갱신: 2026-12-05 · 세션마다 읽는 문서라 "지금"만 둔다. 지난 일 [HISTORY.md](HISTORY.md), 이유·근거·에러 [log/](log/), 성능 기록 [perf-history.md](perf-history.md), 사용자 손 확인 [checklist-manual.md](checklist-manual.md), 단계 계획 [PLAN.md](PLAN.md).
 
 ## 지금 상태
 
@@ -47,8 +47,8 @@
 
 | 날짜 | 한 일 |
 |---|---|
+| 2026-12-05 | "지음" 디자인 시안 `docs/mockups/jieum.html`(순수 HTML: 작업 공간 라이트·다크, 작품 선택 창, 빈 회차·저장 실패·집중 모드, 색·글꼴·아이콘 요약). [log26-12-05](log/log26-12-05.md) |
 | 2026-12-04 | 앱 아이콘(원고 줄 세 개 + 커서, 흰 배경 지움, `App/Resources/Icons.xcassets`), 디자인 이름 "지음"을 DESIGN.md에 기록. 앱 이름은 아직 NovelEditor. [log26-12-04](log/log26-12-04.md) |
 | 2026-11-30 | 훅 보강(ECC 조사에서): 폴더 밖 쓰기 막는 훅이 셸 명령(`>`·`tee`·`cp`·`mv`·`mkdir`·`touch`)도 봄, 대화 압축 뒤 PROGRESS 지금 하는 일·다음 할 일을 다시 보여 주는 훅. [log26-11-30](log/log26-11-30.md) |
 | 2026-11-30 | 15-1c: 자료 문서·플롯 메모를 편집 영역에서 원고 편집기로(저장·충돌·비상 백업·스냅샷·휴지통 전 저장 모두 회차와 같은 길), 실제 앱 확인. [log26-11-30](log/log26-11-30.md) |
 | 2026-11-30 | 15-1b: 사이드바 자료·플롯 칸(만들기·이름·폴더·폴더 풀기·휴지통·⌘Z, 되찾은 자료), 실제 앱 확인. [log26-11-30](log/log26-11-30.md) |
-| 2026-11-30 | 15-1a: `project.json` 형식 3(자료·플롯 트리), 옛 `notes`는 같은 ID의 자료 문서로. 버그 고침: 휴지통으로 옮기는 사이 회차 파일이 되살아나던 것, 폴더 이름을 바꾸면 옛 경로에 빈 작품 폴더가 생기던 것. [log26-11-30](log/log26-11-30.md) |

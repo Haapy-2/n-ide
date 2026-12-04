@@ -95,5 +95,6 @@ build/               빌드 산출물과 임시 파일 (git 제외, 지워도 �
 - [docs/perf-history.md](docs/perf-history.md): 성능 측정 기록
 - [docs/checklist-manual.md](docs/checklist-manual.md): 사용자 손 확인 목록
 - docs/design-snapshots/: 단계별 화면 스냅샷
+- docs/mockups/: 디자인 시안(순수 HTML, 브라우저로 연다). `jieum.html` = "지음" 시안
 - [docs/ui/](docs/ui/README.md): 실제 앱 화면 스크린샷(영역별 폴더, 목록과 찍으며 본 UI·UX 문제)
 - [docs/log/](docs/log/): 날짜별 작업 기록
