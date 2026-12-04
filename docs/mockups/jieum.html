@@ -270,12 +270,13 @@ body {
   width: 680px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 16px;
   font-size: 11px;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
 .statusbar .grow { flex: 1; }
+.statusbar .goal { display: flex; align-items: center; gap: 6px; }
 .ring { width: 14px; height: 14px; }
 .statusbar .pct { color: var(--ink-muted); }
 .statusbar .save-error { color: var(--error); }
@@ -598,10 +599,8 @@ body {
           <div class="inner">
             <span>3,412자 · 공백 제외 2,618자</span>
             <span class="grow"></span>
-            <span class="pct">68%</span>
-            <svg class="ring" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="none" stroke="var(--track)" stroke-width="2"/><circle cx="7" cy="7" r="6" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="25.6 37.7" transform="rotate(-90 7 7)"/></svg>
-            <span class="grow"></span>
-            <span>저장 중…</span>
+            <span class="goal"><span class="pct">68%</span>
+            <svg class="ring" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="none" stroke="var(--track)" stroke-width="2"/><circle cx="7" cy="7" r="6" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="25.6 37.7" transform="rotate(-90 7 7)"/></svg></span><span>저장 중…</span>
           </div>
         </div>
       </div>
@@ -657,10 +656,8 @@ body {
           <div class="inner">
             <span>3,412자 · 공백 제외 2,618자</span>
             <span class="grow"></span>
-            <span class="pct">68%</span>
-            <svg width="80" height="4" viewBox="0 0 80 4"><rect width="80" height="4" rx="2" fill="var(--track)"/><rect width="54.4" height="4" rx="2" fill="var(--accent)"/></svg>
-            <span class="grow"></span>
-            <span></span>
+            <span class="goal"><span class="pct">68%</span>
+            <svg width="80" height="4" viewBox="0 0 80 4"><rect width="80" height="4" rx="2" fill="var(--track)"/><rect width="54.4" height="4" rx="2" fill="var(--accent)"/></svg></span>
           </div>
         </div>
       </div>
@@ -699,7 +696,7 @@ body {
                 <p>"열쇠는 아직 그 자리에 있어."<span class="caret"></span></p>
               </div>
             </div>
-            <div class="statusbar"><div class="inner" style="width:643px"><span>3,618자 · 공백 제외 2,774자</span><span class="grow"></span><span class="pct">72%</span><svg class="ring" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="none" stroke="var(--track)" stroke-width="2"/><circle cx="7" cy="7" r="6" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="27.1 37.7" transform="rotate(-90 7 7)"/></svg><span class="grow"></span><span></span></div></div>
+            <div class="statusbar"><div class="inner" style="width:643px"><span>3,618자 · 공백 제외 2,774자</span><span class="grow"></span><span class="goal"><span class="pct">72%</span><svg class="ring" viewBox="0 0 14 14"><circle cx="7" cy="7" r="6" fill="none" stroke="var(--track)" stroke-width="2"/><circle cx="7" cy="7" r="6" fill="none" stroke="var(--accent)" stroke-width="2" stroke-dasharray="27.1 37.7" transform="rotate(-90 7 7)"/></svg></span></div></div>
           </div>
         </div>
 
