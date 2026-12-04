@@ -7,7 +7,7 @@ struct WorkspaceView: View {
   private let model: ProjectModel?
   private let previewProject: ProjectFile?
   @AppStorage(AppSettingKey.sidebarSeesThroughWindow) private var sidebarSeesThroughWindow = true
-  @AppStorage(AppSettingKey.sidebarStyle) private var sidebarStyle: SidebarStyle = .edge
+  @AppStorage(AppSettingKey.sidebarStyle) private var sidebarStyle: SidebarStyle = .card
   @AppStorage(AppSettingKey.characterCountGoalBasis) private var goalBasis: CharacterCountBasis = .withSpaces
   @AppStorage(AppSettingKey.collapsedEpisodeGroups) private var collapsedText = ""
   @State private var selection: EpisodeID?

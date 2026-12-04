@@ -4,7 +4,7 @@ import Foundation
 enum AppSettingKey {
   /// Blur other apps/desktop behind the sidebar (default: on)
   static let sidebarSeesThroughWindow = "sidebarSeesThroughWindow"
-  /// Sidebar look `SidebarStyle` (default: edge)
+  /// Sidebar look `SidebarStyle` (default: card)
   static let sidebarStyle = "sidebarStyle"
   /// Status bar character-count display `CharacterCountDisplay` (default: both)
   static let characterCountDisplay = "characterCountDisplay"

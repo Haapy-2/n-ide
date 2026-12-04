@@ -2,26 +2,27 @@ import SwiftUI
 
 /// Sidebar look (Settings › General › 사이드바). Order is the order in Settings.
 enum SidebarStyle: String, CaseIterable {
+  /// Rounded glass panel floating inside the window (docs/mockups/jieum.html)
+  case card
   /// System split-view sidebar, full window height with a divider
   case edge
-  /// Rounded glass panel floating inside the window
-  case card
 
   var title: String {
     switch self {
-    case .edge: "엣지"
     case .card: "카드"
+    case .edge: "엣지"
     }
   }
 }
 
-/// Card style: covers the system sidebar background with paper and draws a rounded glass panel on it.
-/// The card starts below the toolbar: the system sidebar toggle is pinned to the column's right edge and the title-bar area
-/// takes all clicks, so the traffic lights and the toggle stay on the paper above the card instead of overlapping its border.
+/// Card style: covers the system sidebar background with paper and draws a rounded glass panel on it, from the window top so
+/// the traffic lights and the sidebar toggle sit inside the card as in the mockup.
+/// No inset on the trailing side: the system pins the toggle near the column's right edge, and an inset there put the card
+/// border through the button. The card's right edge meets the paper of the editor instead.
 struct SidebarCardBackground: ViewModifier {
   let style: SidebarStyle
 
-  private static let inset: CGFloat = 8
+  private static let insets = EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 0)
   private static let cornerRadius: CGFloat = 12
 
   private var card: RoundedRectangle {
@@ -37,8 +38,8 @@ struct SidebarCardBackground: ViewModifier {
         // Section dividers run edge to edge; clipping stops them at the card border.
         .mask {
           card
-            .padding([.horizontal, .bottom], Self.inset)
-            .ignoresSafeArea(edges: .bottom)
+            .padding(Self.insets)
+            .ignoresSafeArea()
         }
         .background {
           // The system sidebar material can't be removed on macOS, so the margin is covered with paper: the card then floats on
@@ -48,8 +49,8 @@ struct SidebarCardBackground: ViewModifier {
             card
               .fill(.regularMaterial)
               .overlay { card.strokeBorder(Color.rule, lineWidth: 0.5) }
-              .padding([.horizontal, .bottom], Self.inset)
-              .ignoresSafeArea(edges: .bottom)
+              .padding(Self.insets)
+              .ignoresSafeArea()
           }
         }
     }

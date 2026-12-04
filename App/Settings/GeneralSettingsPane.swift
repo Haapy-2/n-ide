@@ -11,7 +11,7 @@ struct GeneralSettingsPane: View {
   @AppStorage(AppSettingKey.toastDuration) private var toastDuration = EditorSetting.toastDuration.defaultValue
   @AppStorage(AppSettingKey.sidebarShowsCharacterCount) private var showsCount = true
   @AppStorage(AppSettingKey.sidebarSeesThroughWindow) private var seesThroughWindow = true
-  @AppStorage(AppSettingKey.sidebarStyle) private var sidebarStyle: SidebarStyle = .edge
+  @AppStorage(AppSettingKey.sidebarStyle) private var sidebarStyle: SidebarStyle = .card
 
   var body: some View {
     Form {
