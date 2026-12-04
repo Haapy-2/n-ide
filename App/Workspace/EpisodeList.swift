@@ -44,6 +44,9 @@ struct EpisodeList: View {
   private var contentInset: CGFloat { measuredInset ?? TrafficLightOffsetReader.contentInset(for: nil) }
   /// Row horizontal insets 0: the gray selection rect fills to the row end, so aligning text to the button line doesn't clip the rect.
   private static let rowInsets = EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0)
+  /// The sidebar list keeps rows 8pt from the leading edge and 16pt from the trailing one, and `listRowInsets` and
+  /// `contentMargins` don't move that. The mockup's gray rect sits 6pt inside the card on both sides, so rows reach past it.
+  private static let rowOutset = EdgeInsets(top: 0, leading: -2, bottom: 0, trailing: -10)
   var body: some View {
     ScrollViewReader { proxy in
       list
@@ -62,27 +65,31 @@ struct EpisodeList: View {
         .padding(.bottom, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
         // Measured from the row's left edge. The edge stays put when padding changes, so the value doesn't wobble.
+        // Inside the outset, so the edge measured is the one the episode rows' insets start from.
         .background(TrafficLightOffsetReader { measuredInset = TrafficLightOffsetReader.contentInset(for: $0) })
+        .padding(Self.rowOutset)
         .listRowInsets(Self.rowInsets)
         .listRowBackground(Color.clear)
         .accessibilityAddTraits(.isHeader)
-      Section {
-        ForEach(rows) { row in
-          switch row {
-          case .group(let group, let count, let collapsed):
-            // With moveDisabled, the macOS list makes no drop slot right above this row, so the first episode of a group
-            // couldn't be dragged out of it. Dragging the header row itself is ignored by EpisodeGrouping.drop since it isn't an episode.
-            groupHeader(group, count: count, collapsed: collapsed)
-          case .episode(let episode, let number, _, let inGroup):
-            episodeRow(episode, number: number, inGroup: inGroup)
-          }
+      // No Section around the rows: an untitled section still puts a gap under the header row that the mockup doesn't have.
+      ForEach(rows) { row in
+        switch row {
+        case .group(let group, let count, let collapsed):
+          // With moveDisabled, the macOS list makes no drop slot right above this row, so the first episode of a group
+          // couldn't be dragged out of it. Dragging the header row itself is ignored by EpisodeGrouping.drop since it isn't an episode.
+          groupHeader(group, count: count, collapsed: collapsed)
+        case .episode(let episode, let number, _, let inGroup):
+          episodeRow(episode, number: number, inGroup: inGroup)
         }
-        // Reorder by drag (visible row indices passed as is). Numbers follow order, so they change too (file names don't).
-        .onMove(perform: onMove)
       }
+      // Reorder by drag (visible row indices passed as is). Numbers follow order, so they change too (file names don't).
+      .onMove(perform: onMove)
     }
     // Remove the system default minimum row height so no unclickable gaps appear between rows.
     .environment(\.defaultMinListRowHeight, 0)
+    // The sidebar list also keeps rows at least as tall as the system sidebar size (32pt at the default medium); small lets
+    // the 28pt rows of the mockup through.
+    .environment(\.sidebarRowSize, .small)
     .focusable()
     .focused($isFocused)
     // No focus ring (blue outline). The selected episode's gray rect is enough.
@@ -127,6 +134,7 @@ struct EpisodeList: View {
         .frame(width: 12)
       Text(group.title)
         .font(.system(size: 12, weight: .semibold))
+        .foregroundStyle(Color.ink)
         .lineLimit(1)
       Spacer(minLength: 4)
       Text("\(count)")
@@ -147,6 +155,7 @@ struct EpisodeList: View {
         Button("묶음 풀기") { onUngroup(group.id) }
       }
     }
+    .padding(Self.rowOutset)
     .listRowInsets(Self.rowInsets)
     .listRowBackground(Color.clear)
     .accessibilityElement(children: .combine)
@@ -174,6 +183,7 @@ struct EpisodeList: View {
             isFocused = true
           }))
       .contextMenu { episodeMenu(episode) }
+      .padding(Self.rowOutset)
       .listRowInsets(Self.rowInsets)
       .listRowBackground(Color.clear)
       .accessibilityAddTraits(episode.id == selection ? [.isButton, .isSelected] : .isButton)
@@ -261,6 +271,8 @@ private struct EpisodeRowCell: View {
   let inset: CGFloat
   /// Episodes in a group are slightly indented (before the number column).
   var indent: CGFloat = 0
+  /// The mockup's `.row` right padding, independent of the leading inset that follows the traffic lights.
+  private static let trailingPadding: CGFloat = 8
 
   private var count: Int? {
     guard let basis else { return nil }
@@ -271,14 +283,12 @@ private struct EpisodeRowCell: View {
     // Hit area = the whole gray selection rect. Row insets are 0 and padding goes inside the rect,
     // so clicking the rect's blank area selects, not just the text.
     EpisodeRow(number: number, title: title, count: count)
-      .padding(.leading, indent)
-      .padding(.horizontal, inset)
+      .padding(.leading, indent + inset)
+      .padding(.trailing, Self.trailingPadding)
       .padding(.vertical, 6)
       .frame(maxWidth: .infinity, alignment: .leading)
       .rowHighlight(isSelected: isSelected)
-      // The 1 pt gap between gray rects is included in the hit area too. As row insets (listRowInsets) the gap
-      // wouldn't respond to clicks, making the list feel laggy.
-      .padding(.vertical, 1)
+      // The rect is the whole row: the mockup's 28pt rows touch, and no strip between rows ignores clicks.
       .contentShape(Rectangle())
   }
 }
@@ -298,7 +308,8 @@ private struct EpisodeRow: View {
         .frame(minWidth: 26, alignment: .leading)
       Text(title.isEmpty ? "제목 없음" : title)
         .font(.system(size: 13))
-        .foregroundStyle(title.isEmpty ? AnyShapeStyle(.mutedInk) : AnyShapeStyle(.primary))
+        // ink, not .primary: on the sidebar material .primary turns stark white, the mockup's titles are the manuscript's warm ink.
+        .foregroundStyle(title.isEmpty ? AnyShapeStyle(.mutedInk) : AnyShapeStyle(Color.ink))
         .lineLimit(1)
       Spacer(minLength: 4)
       if let count {

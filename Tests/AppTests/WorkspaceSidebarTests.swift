@@ -73,12 +73,12 @@ final class WorkspaceSidebarTests: XCTestCase {
     return window.contentView.flatMap(find)
   }
 
-  /// Episode list row indices: 0 "회차" header, 1 section header, visible rows from 2 (`EpisodeGrouping.rows`).
+  /// Episode list row indices: 0 "회차" header, visible rows from 1 (`EpisodeGrouping.rows`).
   private func isVisible(row: Int, in window: NSWindow) throws -> Bool {
     let table = try XCTUnwrap(first(NSTableView.self, in: window))
     let visible = table.rows(in: table.visibleRect)
     lastVisible = visible
-    return NSLocationInRange(row + 2, visible)
+    return NSLocationInRange(row + 1, visible)
   }
 
   // MARK: - Episode list

@@ -3,6 +3,8 @@ import SwiftUI
 
 /// Workspace for one project: glass sidebar (episode list) + opaque paper editor area.
 struct WorkspaceView: View {
+  static let sidebarMinWidth: CGFloat = 200
+
   /// nil is for previews/snapshots: bodies aren't read and the list can't change.
   private let model: ProjectModel?
   private let previewProject: ProjectFile?
@@ -84,6 +86,9 @@ struct WorkspaceView: View {
     _selection = State(initialValue: previewProject.episodes.first?.id)
   }
 
+  /// The card is inset 8pt from the column's leading edge; 248 makes the card itself 240 as in the mockup.
+  private var sidebarIdealWidth: CGFloat { sidebarStyle == .card ? 248 : 240 }
+
   private var project: ProjectFile { model?.project ?? previewProject! }
 
   /// What the editor shows: the open document's body, or the selected episode. Snapshots follow this.
@@ -93,7 +98,8 @@ struct WorkspaceView: View {
     NavigationSplitView(columnVisibility: $columnVisibility) {
       sidebar
         .modifier(SidebarCardBackground(style: sidebarStyle))
-        .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 340)
+        .navigationSplitViewColumnWidth(min: Self.sidebarMinWidth, ideal: sidebarIdealWidth, max: 340)
+        .background(SidebarColumnWidth(minimum: Self.sidebarMinWidth, ideal: sidebarIdealWidth))
         .toolbar(removing: sidebarStyle == .card ? .sidebarToggle : nil)
         .toolbar {
           if sidebarStyle == .card {

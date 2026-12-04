@@ -54,6 +54,7 @@ struct SettingsView: View {
         layout = RowLayout(buttonOffset: TrafficLightOffsetReader.contentInset(for: offset))
       })
       .navigationSplitViewColumnWidth(Self.sidebarWidth)
+      .background(SidebarColumnWidth(minimum: Self.sidebarWidth, ideal: Self.sidebarWidth))
       // The window has a fixed size, so the list never needs collapsing.
       .toolbar(removing: .sidebarToggle)
     } detail: {
