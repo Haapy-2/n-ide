@@ -17,12 +17,15 @@ struct ProjectPickerView: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
+      // Wordmark in the manuscript typeface: the picker is the app's front door (DESIGN.md ch.4).
       Text(AppInfo.name)
-        .font(.title2.weight(.semibold))
+        .font(.custom("Pretendard-Regular", size: 26))
+        .tracking(-0.78)
+        .foregroundStyle(Color.ink)
 
       Text("최근 작품")
-        .font(.headline)
-        .foregroundStyle(.secondary)
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(.mutedInk)
 
       if recent.isEmpty {
         Text("아직 작품이 없어요. 새 작품을 만들어 주세요.")

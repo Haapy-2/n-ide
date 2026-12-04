@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Korean web-novel writing editor for macOS (working app name `NovelEditor`). The user is a university student new to Swift. **Always reply to the user in Korean, no exceptions — even when reading English files or skills.** Docs, logs, and commit messages are Korean too. (This file, `.claude/skills/`, and code comments are in English to save tokens; the user doesn't read comments. UI strings and test manuscript text stay Korean.)
+Korean web-novel writing editor for macOS (shown as `지음`; files, bundle ID, module are `NovelEditor`). The user is a university student new to Swift. **Always reply to the user in Korean, no exceptions — even when reading English files or skills.** Docs, logs, and commit messages are Korean too. (This file, `.claude/skills/`, and code comments are in English to save tokens; the user doesn't read comments. UI strings and test manuscript text stay Korean.)
 Don't copy specs here; read `docs/`.
 
 ## Session start
@@ -58,7 +58,7 @@ When structure changes, update `README.md` and this folder map in the same commi
   - Never: dates, "user request/decision", history like "previously did X" / "전에는 ~했다" (→ `docs/log/` and commit messages), restating code, records of deleted code, tutorial explanations (★ Insight stays in chat)
   - `Scripts/check-comments.sh` blocks history comments (run by test.sh)
 - Color values only in `App/Resources/Colors.xcassets`; code uses names from `App/Theme/ColorTokens.swift` (`Color.paper` etc.)
-- App name lives only in build setting `PRODUCT_NAME`; code reads `AppInfo.name`
+- Displayed app name lives only in build setting `APP_DISPLAY_NAME` (PRODUCT_NAME follows it; EXECUTABLE/WRAPPER/MODULE names stay `NovelEditor`); code reads `AppInfo.name`. Never derive stored paths from it
 - App target default isolation is MainActor (Swift 6). NovelCore has none
 - Tests: NovelCore uses Swift Testing (`@Test`), app uses XCTest
 - When reporting, explain any newly introduced Swift concept in one or two sentences
