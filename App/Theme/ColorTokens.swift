@@ -8,6 +8,8 @@ nonisolated extension Color {
   static let inkMuted = Color("inkMuted")
   /// Secondary text on the gray selection rect or diff backgrounds; plain inkMuted falls below AA there
   static let inkMutedOnTint = Color("inkMutedOnTint")
+  /// Icons drawn on chrome without a system control style
+  static let chromeText = Color("chromeText")
   static let sidebarFallback = Color("sidebar")
   static let rule = Color("rule")
   static let error = Color("error")

@@ -16,7 +16,7 @@ struct WorkspaceView: View {
   @State private var openDocument: DocumentID?
   /// Multiple selected episodes (⌘-click, ⇧-click). Used for grouping.
   @State private var marked: Set<EpisodeID> = []
-  /// Shared by the View menu (⌥⌘S) and the toolbar sidebar button.
+  /// Shared by the View menu (⌥⌘S) and the sidebar button (system one, or SidebarToggleItem in card style).
   @State private var columnVisibility: NavigationSplitViewVisibility = .all
   /// Episodes to group (name prompt is up)
   @State private var grouping: Set<EpisodeID>?
@@ -94,6 +94,14 @@ struct WorkspaceView: View {
       sidebar
         .modifier(SidebarCardBackground(style: sidebarStyle))
         .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 340)
+        .toolbar(removing: sidebarStyle == .card ? .sidebarToggle : nil)
+        .toolbar {
+          if sidebarStyle == .card {
+            // Without it the item sits next to the traffic lights; the mockup has it at the card's right edge.
+            ToolbarSpacer(.flexible)
+            SidebarToggleItem(isSidebarVisible: columnVisibility != .detailOnly, toggle: toggleSidebar)
+          }
+        }
     } detail: {
       detail
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -287,6 +295,10 @@ struct WorkspaceView: View {
         Task { await Self.finishClosing(model) }
       }
     }
+  }
+
+  private func toggleSidebar() {
+    withAnimation { columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly }
   }
 
   /// Sidebar slot: the episode list, or the search panel (⇧⌘F).
@@ -513,7 +525,7 @@ struct WorkspaceView: View {
       },
       cleanUpImages: model == nil ? nil : { cleaningImages = true },
       serialExport: model == nil || project.episodes.isEmpty ? nil : { exportingRange = initialExportRange() },
-      toggleSidebar: { columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly },
+      toggleSidebar: toggleSidebar,
       isSidebarVisible: columnVisibility != .detailOnly)
   }
 

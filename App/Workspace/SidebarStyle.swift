@@ -17,8 +17,8 @@ enum SidebarStyle: String, CaseIterable {
 
 /// Card style: covers the system sidebar background with paper and draws a rounded glass panel on it, from the window top so
 /// the traffic lights and the sidebar toggle sit inside the card as in the mockup.
-/// No inset on the trailing side: the system pins the toggle near the column's right edge, and an inset there put the card
-/// border through the button. The card's right edge meets the paper of the editor instead.
+/// No inset on the trailing side, as in the mockup: the toolbar pins the toggle near the column's right edge, and an inset
+/// there would put the card border through it. The card's right edge meets the paper of the editor instead.
 struct SidebarCardBackground: ViewModifier {
   let style: SidebarStyle
 
