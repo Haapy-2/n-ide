@@ -24,17 +24,33 @@ struct SidebarCardBackground: ViewModifier {
 
   private static let insets = EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 0)
   private static let cornerRadius: CGFloat = 12
+  // Spacing measured from the mockup's `.sidebar`.
+  /// How far the traffic lights and the sidebar toggle sit below the toolbar centre
+  static let topRowDrop: CGFloat = 7
+  /// Between the toolbar and the first section
+  private static let contentTop: CGFloat = 10
+  /// Under the last section: card inset 8 + inner padding 10
+  private static let contentBottom: CGFloat = 18
 
   private var card: RoundedRectangle {
     RoundedRectangle(cornerRadius: Self.cornerRadius, style: .continuous)
   }
 
   func body(content: Content) -> some View {
+    styled(content)
+      // Outside the switch so one probe lives through style changes and can bring the line back.
+      .background(SplitDividerVisibility(isHidden: style == .card))
+  }
+
+  @ViewBuilder
+  private func styled(_ content: Content) -> some View {
     switch style {
     case .edge:
       content
     case .card:
       content
+        .padding(.top, Self.contentTop)
+        .padding(.bottom, Self.contentBottom)
         // Section dividers run edge to edge; clipping stops them at the card border.
         .mask {
           card

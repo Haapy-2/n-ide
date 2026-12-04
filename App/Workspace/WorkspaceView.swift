@@ -130,6 +130,9 @@ struct WorkspaceView: View {
       }
     }
     .frame(minWidth: 720, minHeight: 480)
+    .background(
+      TrafficLightDrop(
+        drop: sidebarStyle == .card && columnVisibility != .detailOnly ? SidebarCardBackground.topRowDrop : 0))
     // Making the window background a translucent material lets other apps and the desktop show through the floating glass sidebar.
     // The paper (editor area) is opaque paper color, so nothing shows through on the body side.
     .modifier(SeeThroughWindowBackground(isEnabled: sidebarSeesThroughWindow))
