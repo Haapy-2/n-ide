@@ -7,6 +7,7 @@ struct WorkspaceView: View {
   private let model: ProjectModel?
   private let previewProject: ProjectFile?
   @AppStorage(AppSettingKey.sidebarSeesThroughWindow) private var sidebarSeesThroughWindow = true
+  @AppStorage(AppSettingKey.sidebarStyle) private var sidebarStyle: SidebarStyle = .edge
   @AppStorage(AppSettingKey.characterCountGoalBasis) private var goalBasis: CharacterCountBasis = .withSpaces
   @AppStorage(AppSettingKey.collapsedEpisodeGroups) private var collapsedText = ""
   @State private var selection: EpisodeID?
@@ -91,6 +92,7 @@ struct WorkspaceView: View {
   var body: some View {
     NavigationSplitView(columnVisibility: $columnVisibility) {
       sidebar
+        .modifier(SidebarCardBackground(style: sidebarStyle))
         .navigationSplitViewColumnWidth(min: 200, ideal: 240, max: 340)
     } detail: {
       detail
