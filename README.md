@@ -70,7 +70,7 @@ App/                 앱 소스: 화면(SwiftUI)과 편집기(AppKit)
   Search/            작품 전체 검색 패널(⇧⌘F), 전체 바꾸기, 되돌리기 창
   Shortcuts/         단축키 표(기본값), 사용자가 바꾼 단축키
   Theme/             색 토큰 이름, 줄 선택·마우스 올림 칸
-  Resources/         글꼴(Fonts/), 색 값(Colors.xcassets)
+  Resources/         글꼴(Fonts/), 색 값(Colors.xcassets), 앱 아이콘(Icons.xcassets)
 Packages/NovelCore/  공통 로직 패키지(모델, 저장, 검색, 글자 수, 스냅샷), 테스트, 더미 작품 생성기
 Tests/AppTests/      앱 쪽 테스트, 디자인 스냅샷
 Scripts/             build.sh, run.sh, test.sh, snapshots.sh, perf.sh, check-comments.sh(이력형 주석 검사),
