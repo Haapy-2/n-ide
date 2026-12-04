@@ -26,7 +26,7 @@ Packages/NovelCore/    Foundation-only shared logic + unit tests + perf tests + 
 Tests/AppTests/        app tests, design snapshots, app perf (EditorPerformanceTests·MemoryGrowthTests, run by perf.sh)
 Scripts/               build.sh, run.sh, test.sh, snapshots.sh, perf.sh, check-comments.sh (history-comment check), doc.sh (print one doc chapter), fill-log-hashes.sh (fill work-log commit hashes), lib.sh (shared)
 .claude/               settings.json (plugin switches, hook wiring), hooks/guard.sh (PreToolUse: blocks the git and outside-folder "Never" rules, Write/Edit and shell writes), hooks/after-compact.sh (SessionStart after compaction: re-shows PROGRESS now/next), skills/: verify-noveleditor/ (launch the real app and prove behavior; verify.sh, keys.swift real Hangul keys, ime.swift input source switch, clipboard.swift clipboard backup, features/ map), wrap-up/ (end-of-step routine)
-docs/                  SPEC, PLAN, DESIGN, PERFORMANCE, PROGRESS (now only), HISTORY (past summary·finished stages), perf-history, speed-plan (10x speed plan, awaiting approval), checklists (hangul, real-app, manual), alpha-test-guide (for outside testers), design-snapshots/, ui/ (real app screenshots by area, list in README.md), log/ (daily work log)
+docs/                  SPEC, PLAN, DESIGN, PERFORMANCE, PROGRESS (now only), HISTORY (past summary·finished stages), perf-history, checklists (hangul, real-app, manual), alpha-test-guide (for outside testers), design-snapshots/, ui/ (real app screenshots by area, list in README.md), log/ (daily work log)
 build/                 build output·temp·dummy projects·logs (git-ignored, safe to delete)
 ```
 
