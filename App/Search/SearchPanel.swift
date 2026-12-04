@@ -36,13 +36,13 @@ struct SearchPanel: View {
       HStack {
         Text("검색")
           .font(.system(size: 11, weight: .semibold))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
           .accessibilityAddTraits(.isHeader)
         Spacer()
         Button(action: onClose) {
           Image(systemName: "xmark")
             .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
         }
         .buttonStyle(.plain)
         .help("회차 목록으로 (Esc)")
@@ -88,7 +88,7 @@ struct SearchPanel: View {
       if let status {
         Text(status)
           .font(.system(size: 11))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
           .padding(.leading, contentInset)
           .padding(.trailing, 12)
           .padding(.bottom, 6)
@@ -116,7 +116,7 @@ struct SearchPanel: View {
             } header: {
               Text("바꾼 회차")
                 .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(Color.inkMuted)
+                .foregroundStyle(.mutedInk)
                 .padding(.leading, contentInset)
             }
           } else if let result = search.result {
@@ -254,7 +254,7 @@ struct SearchPanel: View {
     return HStack(spacing: 6) {
       Text(index.map { "\($0 + 1)화" } ?? "")
         .font(.system(size: 11).monospacedDigit())
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
       if !title.isEmpty {
         Text(title)
           .font(.system(size: 12, weight: .semibold))
@@ -264,7 +264,7 @@ struct SearchPanel: View {
       Spacer(minLength: 4)
       Text("\(found.matches.count)")
         .font(.system(size: 11).monospacedDigit())
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
     }
     .padding(.leading, contentInset)
     .padding(.trailing, 12)
@@ -307,7 +307,7 @@ private struct ReplacedEpisodeRow: View {
     HStack(spacing: 6) {
       Text(number)
         .font(.system(size: 11).monospacedDigit())
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
       if !title.isEmpty {
         Text(title)
           .font(.system(size: 12, weight: .semibold))
@@ -317,7 +317,7 @@ private struct ReplacedEpisodeRow: View {
       Spacer(minLength: 4)
       Text("\(count.formatted())곳")
         .font(.system(size: 11).monospacedDigit())
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
     }
     .padding(.horizontal, inset)
     .padding(.vertical, 6)
@@ -345,7 +345,7 @@ private struct SearchMatchRow: View {
     HStack(alignment: .firstTextBaseline, spacing: 8) {
       Text("\(match.line)")
         .font(.system(size: 11).monospacedDigit())
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
         .frame(minWidth: 26, alignment: .leading)
       Text(highlighted)
         .font(.system(size: 12))

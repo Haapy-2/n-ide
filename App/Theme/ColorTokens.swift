@@ -2,10 +2,12 @@ import SwiftUI
 
 /// Color tokens (docs/DESIGN.md ch.1). Light/dark values live only in Resources/Colors.xcassets.
 /// Code must not use color values directly, only these names.
-extension Color {
+nonisolated extension Color {
   static let paper = Color("paper")
   static let ink = Color("ink")
   static let inkMuted = Color("inkMuted")
+  /// Secondary text on the gray selection rect or diff backgrounds; plain inkMuted falls below AA there
+  static let inkMutedOnTint = Color("inkMutedOnTint")
   static let sidebarFallback = Color("sidebar")
   static let rule = Color("rule")
   static let error = Color("error")

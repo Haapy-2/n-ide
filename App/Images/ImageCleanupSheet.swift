@@ -56,7 +56,7 @@ struct ImageCleanupSheet: View {
           .foregroundStyle(Color.ink)
         Text(summary)
           .font(.system(size: 12))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
       }
       Spacer()
       if case .ready(let candidates, _) = phase, candidates.count > 1 {
@@ -97,7 +97,7 @@ struct ImageCleanupSheet: View {
         .frame(height: CGFloat(min(candidates.count, Self.visibleRows)) * Self.rowHeight + 8)
         Text(footnote(kept: kept))
           .font(.system(size: 11))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
           .fixedSize(horizontal: false, vertical: true)
           .padding(.horizontal, 16)
           .padding(.bottom, 10)
@@ -131,7 +131,7 @@ struct ImageCleanupSheet: View {
       Spacer(minLength: 8)
       Text(Self.size(candidate.bytes))
         .font(.system(size: 11).monospacedDigit())
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
     }
     .padding(.horizontal, 8)
     .frame(height: Self.rowHeight)
@@ -178,7 +178,7 @@ struct ImageCleanupSheet: View {
   private func message(_ text: String) -> some View {
     Text(text)
       .font(.system(size: 13))
-      .foregroundStyle(Color.inkMuted)
+      .foregroundStyle(.mutedInk)
       .multilineTextAlignment(.center)
       .padding(24)
   }

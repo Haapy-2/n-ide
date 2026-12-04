@@ -15,7 +15,7 @@ struct SnapshotListView: View {
         ForEach(groups, id: \.title) { group in
           Text(group.title)
             .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
             .padding(.horizontal, 10)
             .padding(.top, 10)
             .padding(.bottom, 2)
@@ -28,7 +28,7 @@ struct SnapshotListView: View {
       if browser.items?.isEmpty == true {
         Text(emptyMessage)
           .font(.system(size: 12))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
           .multilineTextAlignment(.center)
       }
     }
@@ -51,12 +51,12 @@ struct SnapshotListView: View {
         if item.snapshot.kind == .rename, item.isKept {
           Image(systemName: "pin.fill")
             .font(.system(size: 9))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
             .accessibilityLabel("지킴")
         }
         Text(Self.kindName(item.snapshot.kind))
           .font(.system(size: 11))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
       }
       if editingID == item.id {
         TextField("메모", text: $draft)
@@ -70,7 +70,7 @@ struct SnapshotListView: View {
       } else if let memo = item.memo {
         Text(memo)
           .font(.system(size: 12))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
           .lineLimit(2)
       }
     }

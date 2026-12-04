@@ -33,7 +33,7 @@ struct StatusBar: View {
       saveStatus
     }
     .font(.system(size: 11).monospacedDigit())
-    .foregroundStyle(Color.inkMuted)
+    .foregroundStyle(.mutedInk)
     .frame(maxWidth: textWidth)
     .frame(height: 28)
     .padding(.horizontal, EditorStyle.minimumSideInset)
@@ -278,7 +278,7 @@ final class StatusBarFade {
     }
   }
   .font(.system(size: 11).monospacedDigit())
-  .foregroundStyle(Color.inkMuted)
+  .foregroundStyle(.mutedInk)
   .padding(24)
   .background(Color.paper)
 }

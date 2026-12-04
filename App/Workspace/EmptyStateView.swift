@@ -10,7 +10,7 @@ struct EmptyStateView: View {
     VStack(spacing: 14) {
       Text(message)
         .font(.system(size: 13))
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
       Button(buttonTitle) { action?() }
         .disabled(action == nil)
     }

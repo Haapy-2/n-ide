@@ -135,7 +135,7 @@ struct ToastView: View {
       }
     }
     .font(.system(size: 11))
-    .foregroundStyle(Color.inkMuted)
+    .foregroundStyle(.mutedInk)
     .lineLimit(1)
     .padding(.horizontal, 12)
     .padding(.vertical, 7)

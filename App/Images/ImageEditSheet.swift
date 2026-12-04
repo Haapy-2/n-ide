@@ -34,7 +34,7 @@ struct ImageEditSheet: View {
         } else if failed {
           Text("그림을 읽지 못했어요.")
             .font(.system(size: 13))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
         } else {
           ProgressView().controlSize(.small)
         }

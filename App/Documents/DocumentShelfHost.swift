@@ -54,7 +54,7 @@ struct DocumentShelfHost: View {
         } label: {
           Image(systemName: "plus")
             .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)

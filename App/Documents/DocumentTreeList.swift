@@ -38,7 +38,7 @@ struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
       if rows.isEmpty {
         Text(emptyText)
           .font(.system(size: 12))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
           .padding(.horizontal, inset)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .padding(.top, 6)
@@ -133,7 +133,7 @@ private struct DocumentRow: View {
         Button(action: onToggle) {
           Image(systemName: "chevron.right")
             .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
             .rotationEffect(.degrees(isCollapsed ? 0 : 90))
             .frame(width: 12)
         }
@@ -144,11 +144,11 @@ private struct DocumentRow: View {
       }
       Image(systemName: Self.symbol(for: item.kind, open: !isCollapsed))
         .font(.system(size: 11))
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
         .frame(width: 16)
       Text(item.title.isEmpty ? "제목 없음" : item.title)
         .font(.system(size: 13))
-        .foregroundStyle(item.title.isEmpty ? Color.inkMuted : Color.primary)
+        .foregroundStyle(item.title.isEmpty ? AnyShapeStyle(.mutedInk) : AnyShapeStyle(.primary))
         .lineLimit(1)
       Spacer(minLength: 4)
     }

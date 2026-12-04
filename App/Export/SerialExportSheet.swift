@@ -41,7 +41,7 @@ struct SerialExportSheet: View {
         .fixedSize()
         Text("회차마다 폴더 하나에 본문.txt와 그림 1, 그림 2…가 들어가요. 그림 줄은 [그림 1]처럼 바뀌어요.")
           .font(.system(size: 12))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
           .fixedSize(horizontal: false, vertical: true)
       }
       .padding(16)
@@ -49,7 +49,7 @@ struct SerialExportSheet: View {
       HStack(spacing: 8) {
         Text("\((last - first + 1).formatted())개 회차")
           .font(.system(size: 12))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
         Spacer()
         Button("취소", role: .cancel, action: onCancel)
           .keyboardShortcut(.cancelAction)

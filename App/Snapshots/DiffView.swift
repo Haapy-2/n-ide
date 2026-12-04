@@ -33,7 +33,7 @@ struct DiffView: View {
       if !diff.hasChanges || diff.isLineOnly {
         Text(diff.hasChanges ? "글이 길어 줄 단위로만 비교했어요." : "지금과 같아요.")
           .font(.system(size: 12))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(.horizontal, 12)
           .padding(.bottom, 6)
@@ -51,7 +51,7 @@ struct DiffView: View {
               } label: {
                 Text("같은 줄 \(range.count)개")
                   .font(.system(size: 12))
-                  .foregroundStyle(Color.inkMuted)
+                  .foregroundStyle(.mutedInk)
                   .frame(maxWidth: .infinity)
                   .padding(.vertical, 6)
                   .contentShape(Rectangle())
@@ -120,7 +120,7 @@ private struct DiffRow: View {
         Text(line.map { String($0 + 1) } ?? "")
       }
       .font(.system(size: 11).monospacedDigit())
-      .foregroundStyle(Color.inkMuted)
+      .foregroundStyle(.mutedInk)
       if let line {
         text(line: line, side: side)
           .font(font)
@@ -135,6 +135,7 @@ private struct DiffRow: View {
     .padding(.trailing, 12)
     .padding(.vertical, 2)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    .environment(\.isOnTint, isChanged(side, hasLine: hasLine))
     .background(background(side: side, hasLine: hasLine))
     .overlay(alignment: .leading) {
       if isChanged(side, hasLine: hasLine) {
@@ -170,7 +171,7 @@ private struct DiffRow: View {
     // Empty paragraphs still take one line's height (so two-column alignment and line numbers show).
     if string.isEmpty { return Text(" ") }
     // An image line shows what it is, not its path characters (G14). The comparison itself still runs on the real text.
-    if let label = DiffView.imageLabel(string, names: imageNames) { return Text(label).foregroundColor(.inkMuted) }
+    if let label = DiffView.imageLabel(string, names: imageNames) { return Text(label).foregroundStyle(.mutedInk) }
     guard case .changed(_, _, .ranges(let old, let new)) = row else { return Text(string) }
     let ranges = side == .old ? old : new
     guard !ranges.isEmpty else { return Text(string) }

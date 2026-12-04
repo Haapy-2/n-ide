@@ -27,7 +27,7 @@ struct ProjectPickerView: View {
       if recent.isEmpty {
         Text("아직 작품이 없어요. 새 작품을 만들어 주세요.")
           .font(.system(size: 13))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
         recentList
@@ -126,11 +126,11 @@ private struct RecentProjectRow: View {
         Spacer()
         Text("\(project.episodeCount)화 · \(project.lastOpened.formatted(.relative(presentation: .named)))")
           .font(.system(size: 11).monospacedDigit())
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
       }
       Text(abbreviatedPath)
         .font(.system(size: 11))
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
         .lineLimit(1)
         .truncationMode(.middle)
     }

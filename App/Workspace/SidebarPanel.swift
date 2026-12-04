@@ -62,15 +62,15 @@ struct SidebarPanel<Content: View, Accessory: View>: View {
         HStack(spacing: 6) {
           Image(systemName: systemImage)
             .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
             .frame(width: 14)
           Text(title)
             .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
           Spacer(minLength: 4)
           Image(systemName: "chevron.right")
             .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
             .rotationEffect(.degrees(expanded ? 90 : 0))
         }
         .contentShape(Rectangle())

@@ -20,16 +20,16 @@ struct RevertSheet: View {
           .foregroundStyle(Color.ink)
         Text(subtitle(record))
           .font(.system(size: 12))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
         if session.undoable.excluded > 0 {
           Text("\(session.undoable.excluded)개 회차는 이미 되돌려서 목록에 없어요.")
             .font(.system(size: 12))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
         }
         if session.undoable.unreadable > 0 {
           Text("\(session.undoable.unreadable)개 회차는 바꾸기 전 스냅샷을 읽지 못해 되돌릴 수 없어요.")
             .font(.system(size: 12))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
         }
       }
       .padding(16)
@@ -44,7 +44,7 @@ struct RevertSheet: View {
           } else {
             Text(session.isLoadingPreview ? "비교하는 중…" : "회차를 누르면 지금 글과 되돌린 뒤를 비교해요.")
               .font(.system(size: 12))
-              .foregroundStyle(Color.inkMuted)
+              .foregroundStyle(.mutedInk)
               .frame(maxWidth: .infinity, maxHeight: .infinity)
           }
         }
@@ -140,7 +140,7 @@ struct RevertSheet: View {
         .accessibilityLabel("\(index.map { "\($0 + 1)화" } ?? "") 되돌리기")
       Text(index.map { "\($0 + 1)화" } ?? "")
         .font(.system(size: 11).monospacedDigit())
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
       if let index, EpisodeLabel.text(number: index + 1, title: title) != "\(index + 1)화" {
         Text(title)
           .font(.system(size: 12))
@@ -151,11 +151,11 @@ struct RevertSheet: View {
       VStack(alignment: .trailing, spacing: 1) {
         Text("\(candidate.count.formatted())곳")
           .font(.system(size: 11).monospacedDigit())
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
         if candidate.kept > 0 {
           Text("그 뒤에 고침 (\(candidate.kept)곳은 그대로)")
             .font(.system(size: 10))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
         }
       }
     }

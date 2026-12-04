@@ -59,7 +59,7 @@ struct EpisodeList: View {
       // The system section header starts at a different left edge than rows and can't align with numbers, so a header row with the same padding is used.
       Text("회차")
         .font(.system(size: 11, weight: .semibold))
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
         .padding(.leading, contentInset)
         .padding(.top, 4)
         .padding(.bottom, 2)
@@ -125,7 +125,7 @@ struct EpisodeList: View {
     HStack(spacing: 6) {
       Image(systemName: "chevron.right")
         .font(.system(size: 9, weight: .semibold))
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
         .rotationEffect(.degrees(collapsed ? 0 : 90))
         .frame(width: 12)
       Text(group.title)
@@ -134,7 +134,7 @@ struct EpisodeList: View {
       Spacer(minLength: 4)
       Text("\(count)")
         .font(.system(size: 11).monospacedDigit())
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
     }
     .padding(.leading, contentInset - 2)
     .padding(.trailing, contentInset)
@@ -301,18 +301,18 @@ private struct EpisodeRow: View {
     HStack(spacing: 8) {
       Text("\(number)")
         .font(.system(size: 11).monospacedDigit())
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
         // Left-aligned: whether 1 or 100, it starts on the same line under the "회차" header, and titles all start on one line too.
         .frame(minWidth: 26, alignment: .leading)
       Text(title.isEmpty ? "제목 없음" : title)
         .font(.system(size: 13))
-        .foregroundStyle(title.isEmpty ? Color.inkMuted : Color.primary)
+        .foregroundStyle(title.isEmpty ? AnyShapeStyle(.mutedInk) : AnyShapeStyle(.primary))
         .lineLimit(1)
       Spacer(minLength: 4)
       if let count {
         Text(count.formatted())
           .font(.system(size: 11).monospacedDigit())
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
       }
     }
   }

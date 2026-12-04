@@ -59,7 +59,7 @@ struct SnapshotPanel: View {
         Button(action: onClose) {
           Image(systemName: "xmark")
             .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
             .frame(width: 24, height: 24)
             .contentShape(Rectangle())
         }
@@ -92,7 +92,7 @@ struct SnapshotPanel: View {
         if let title = browser.restoredTitle {
           Text("제목도 되돌려요: \(title.isEmpty ? "제목 없음" : title)")
             .font(.system(size: 12))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
             .lineLimit(1)
         }
         Button("이 버전으로 되돌리기", action: onRestore)

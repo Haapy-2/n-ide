@@ -24,7 +24,7 @@ struct ImageThumbnail: View {
         if failed || isMissing {
           Image(systemName: "photo")
             .font(.system(size: 11))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
         }
       }
     }

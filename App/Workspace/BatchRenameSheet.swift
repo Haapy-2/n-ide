@@ -68,7 +68,7 @@ struct BatchRenameSheet: View {
       HStack(spacing: 8) {
         Text(changed == 0 ? "바뀌는 회차가 없어요" : "\(changed.formatted())개 회차가 바뀌어요")
           .font(.system(size: 12))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
         Spacer()
         Button("취소", role: .cancel, action: onCancel)
           .keyboardShortcut(.cancelAction)
@@ -135,16 +135,16 @@ struct BatchRenameSheet: View {
     HStack(spacing: 8) {
       Text("\(number)화")
         .font(.system(size: 11).monospacedDigit())
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
         .frame(minWidth: 40, alignment: .leading)
       Text(Self.display(old))
         .font(.system(size: 12))
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
         .lineLimit(1)
       if old != new {
         Image(systemName: "arrow.right")
           .font(.system(size: 10))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
         Text(Self.display(new))
           .font(.system(size: 12, weight: .medium))
           .foregroundStyle(Color.ink)
@@ -152,7 +152,7 @@ struct BatchRenameSheet: View {
       } else {
         Text("그대로")
           .font(.system(size: 11))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
       }
     }
     .accessibilityElement(children: .combine)

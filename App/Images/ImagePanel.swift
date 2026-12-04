@@ -33,7 +33,7 @@ struct ImagePanel<RowMenu: View>: View {
       if index.rows.isEmpty {
         Text(index.isScanning ? "" : "본문에 그림을 넣거나 Finder에서 그림을 끌어 오면 여기에 모여요.")
           .font(.system(size: 12))
-          .foregroundStyle(Color.inkMuted)
+          .foregroundStyle(.mutedInk)
           .padding(.horizontal, inset)
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .padding(.top, 6)
@@ -146,13 +146,13 @@ private struct ImagePanelRow: View {
         if row.isMissing {
           Text("찾을 수 없음")
             .font(.system(size: 11))
-            .foregroundStyle(Color.inkMuted)
+            .foregroundStyle(.mutedInk)
         }
       }
       Spacer(minLength: 4)
       Text(row.usageLabel)
         .font(.system(size: 11).monospacedDigit())
-        .foregroundStyle(Color.inkMuted)
+        .foregroundStyle(.mutedInk)
     }
     .padding(.horizontal, inset)
     .padding(.vertical, 4)
