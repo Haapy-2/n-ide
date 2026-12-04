@@ -275,6 +275,7 @@ body {
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
 }
+.statusbar .inner > span { white-space: nowrap; }
 .statusbar .grow { flex: 1; }
 .statusbar .goal { display: flex; align-items: center; gap: 6px; }
 .ring { width: 14px; height: 14px; }
@@ -392,7 +393,7 @@ body {
   overflow: hidden;
 }
 .state .tag { position: absolute; left: 16px; top: 12px; font-size: 11px; color: #8A857C; font-family: var(--ui-font); }
-.state .statusbar .inner { width: auto; padding: 0 20px; }
+.state .statusbar .inner { width: 100%; padding: 0 20px; }
 .state .toast { top: 36px; }
 .empty-ep {
   position: absolute;
@@ -482,7 +483,7 @@ body {
   background-size: 24px 24px;
 }
 .canvas svg.links { position: absolute; left: 0; top: 0; width: 507px; height: 864px; }
-.card {
+.pcard {
   position: absolute;
   width: 178px;
   padding: 10px 12px 9px;
@@ -492,11 +493,11 @@ body {
   color: #1F1E1C;
   box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.10);
 }
-.card h4 { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
-.card p { color: #4A4741; }
-.card .link { margin-top: 7px; font-size: 11px; color: #6F6A62; display: flex; gap: 5px; align-items: center; }
-.card .link u { text-decoration: none; color: #1F1E1C; border-bottom: 1px solid rgba(31,30,28,0.25); }
-.card.on { box-shadow: 0 0 0 2px var(--accent); }
+.pcard h4 { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+.pcard p { color: #4A4741; }
+.pcard .link { margin-top: 7px; font-size: 11px; color: #6F6A62; display: flex; gap: 5px; align-items: center; }
+.pcard .link u { text-decoration: none; color: #1F1E1C; border-bottom: 1px solid rgba(31,30,28,0.25); }
+.pcard.on { box-shadow: 0 0 0 2px var(--accent); }
 .c-gray { background: #ECE9E3; }
 .c-sand { background: #EFE6D4; }
 .c-sage { background: #E1E7DC; }
@@ -779,27 +780,27 @@ body {
 
               <div class="tbox" style="left:24px; top:26px">1부 · 귀환<small>1화 – 10화 · 돌아온 사람이 문을 다시 여는 이야기</small></div>
 
-              <div class="card c-gray" style="left:24px; top:86px">
+              <div class="pcard c-gray" style="left:24px; top:86px">
                 <h4>돌아온 사람</h4>
                 <p>삼 년 만에 동네로 돌아온 윤재. 아무도 마중 나오지 않는다.</p>
                 <div class="link">↳ <u>1화</u></div>
               </div>
-              <div class="card c-sand" style="left:212px; top:238px">
+              <div class="pcard c-sand" style="left:212px; top:238px">
                 <h4>빈 집의 불빛</h4>
                 <p>떠나기 전 살던 집에 불이 켜져 있다. 누가 살고 있나.</p>
                 <div class="link">↳ <u>2화</u></div>
               </div>
-              <div class="card c-blue on" style="left:42px; top:398px">
+              <div class="pcard c-blue on" style="left:42px; top:398px">
                 <h4>비 오는 골목</h4>
                 <p>이현과 다시 만난다. 이현은 아무 일도 없었던 것처럼 군다.</p>
                 <div class="link">↳ <u>3화</u> · <u>서이현</u></div>
               </div>
-              <div class="card c-sage" style="left:232px; top:574px">
+              <div class="pcard c-sage" style="left:232px; top:574px">
                 <h4>이현이 숨긴 편지</h4>
                 <p>윤재가 떠난 날 밤, 이현이 부치지 못한 편지.</p>
                 <div class="link">↳ <u>4화</u> 예정</div>
               </div>
-              <div class="card c-rose" style="left:24px; top:700px; width:160px">
+              <div class="pcard c-rose" style="left:24px; top:700px; width:160px">
                 <h4>복선 · 철문 열쇠</h4>
                 <p>"열쇠는 아직 그 자리에 있어." 7화에서 거둔다.</p>
               </div>
@@ -894,9 +895,9 @@ body {
       <span class="tag">빈 회차</span>
       <div class="empty-ep"><span class="caret" style="margin-right:2px"></span><span class="placeholder">첫 문장을 써 주세요.</span></div>
     </div>
-    <div class="state">
+    <div class="state" style="flex:1.7">
       <span class="tag">저장 실패 (숨지 않음)</span>
-      <div class="statusbar"><div class="inner"><span>3,412자</span><span class="grow"></span><span class="save-error">저장 실패 · 쓸 권한이 없어요</span><span>·</span><span class="act">다시 시도</span><span>·</span><span class="act">다른 곳에 저장…</span></div></div>
+      <div class="statusbar"><div class="inner"><span>3,412자</span><span class="grow"></span><span><span class="save-error">저장 실패 · 쓸 권한이 없어요</span> · <span class="act">다시 시도</span> · <span class="act">다른 곳에 저장…</span></span></div></div>
     </div>
     <div class="state dark">
       <span class="tag">집중 모드 · 다크</span>
