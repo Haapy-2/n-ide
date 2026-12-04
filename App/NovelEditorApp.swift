@@ -18,16 +18,25 @@ struct NovelEditorApp: App {
       SearchCommands()
       ViewCommands()
       ImageCommands()
+      WindowCommands()
     }
 
     // One workspace window per project. The window's value is the project folder URL.
-    WindowGroup(for: URL.self) { $url in
+    WindowGroup(id: AppScene.workspace, for: URL.self) { $url in
       if let url {
         WorkspaceWindow(url: url)
       }
     }
     .defaultSize(width: 1100, height: 760)
     // Prevents empty workspace windows from external file-open requests.
+    .handlesExternalEvents(matching: [])
+
+    WindowGroup(id: AppScene.design, for: URL.self) { $url in
+      if let url {
+        DesignWindow(url: url)
+      }
+    }
+    .defaultSize(width: 900, height: 700)
     .handlesExternalEvents(matching: [])
 
     Settings {

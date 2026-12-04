@@ -20,6 +20,8 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
   case newEpisode, previousEpisode, nextEpisode, renameEpisode, trashEpisode, episodeGoal
   /// Episode groups. No default shortcut.
   case groupEpisodes, ungroupEpisodes
+  /// Front project's writing / design window (PLAN ch.20 #0).
+  case writingWindow, designWindow
 
   var id: Self { self }
 
@@ -47,6 +49,8 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .episodeGoal: "목표 글자 수…"
     case .groupEpisodes: "묶기…"
     case .ungroupEpisodes: "묶음 풀기"
+    case .writingWindow: "집필 창"
+    case .designWindow: "설계 창"
     }
   }
 
@@ -56,6 +60,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .takeSnapshot, .showSnapshots: .snapshot
     case .find, .searchProject, .selectNextOccurrence, .insertImage: .edit
     case .newEpisode, .previousEpisode, .nextEpisode, .renameEpisode, .trashEpisode, .episodeGoal, .groupEpisodes, .ungroupEpisodes: .episode
+    case .writingWindow, .designWindow: .window
     }
   }
 
@@ -78,12 +83,14 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .nextEpisode: KeyCombo(.downArrow, [.command, .option])
     case .renameEpisode: KeyCombo("r", [.command, .shift])
     case .trashEpisode: KeyCombo(.delete, [.command, .option])
+    case .writingWindow: KeyCombo("1", [.command])
+    case .designWindow: KeyCombo("2", [.command])
     case .episodeGoal, .groupEpisodes, .ungroupEpisodes, .insertImage, .cleanUpImages, .serialExport: nil
     }
   }
 
   enum Category: CaseIterable {
-    case file, edit, snapshot, episode
+    case file, edit, snapshot, episode, window
 
     var title: String {
       switch self {
@@ -91,6 +98,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
       case .edit: "편집"
       case .snapshot: "스냅샷"
       case .episode: "회차"
+      case .window: "윈도우"
       }
     }
 

@@ -30,12 +30,21 @@ struct WorkspaceWindow: View {
       }
     }
     .navigationTitle(url.deletingPathExtension().lastPathComponent)
+    .focusedSceneValue(\.projectWindowURL, loadedModel == nil ? nil : url)
     .task(id: url) { await load() }
+    // Closing the writing window closes its design window too (OpenProjects).
+    .onDisappear {
+      if let loadedModel { OpenProjects.shared.close(loadedModel, at: url) }
+    }
     .alert("작품 정보를 복구했어요", isPresented: .constant(recoveryNotice != nil)) {
       Button("확인") { recoveryNotice = nil }
     } message: {
       Text(recoveryNotice ?? "")
     }
+  }
+
+  private var loadedModel: ProjectModel? {
+    if case .loaded(let model) = state { model } else { nil }
   }
 
   private func load() async {
@@ -49,6 +58,7 @@ struct WorkspaceWindow: View {
       if let backup { project = await EmergencyBackupRecovery.run(backup, project: project, root: url) }
       let model = ProjectModel(project: project, store: ProjectStore(root: url), backup: backup)
       state = .loaded(model)
+      OpenProjects.shared.open(model, at: url)
       let adopted = await model.adoptUnlistedEpisodes()
       if adopted > 0 {
         let found = "목록에 없던 회차 파일 \(adopted)개를 찾아 맨 끝에 \"되찾은 회차\"로 넣었어요. 본문은 그대로예요."

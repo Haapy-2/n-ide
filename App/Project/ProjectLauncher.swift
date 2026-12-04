@@ -27,7 +27,7 @@ struct ProjectLauncher {
 
   /// Open the workspace window and close the picker. If the same project is already open, that window comes to the front.
   func open(_ url: URL) {
-    openWindow(value: Self.windowValue(for: url))
+    openWindow(id: AppScene.workspace, value: Self.windowValue(for: url))
     dismissWindow(id: AppScene.picker)
   }
 
@@ -43,4 +43,7 @@ struct ProjectLauncher {
 
 enum AppScene {
   static let picker = "project-picker"
+  // Both window groups take a URL, so every open names its group.
+  static let workspace = "workspace"
+  static let design = "design"
 }
