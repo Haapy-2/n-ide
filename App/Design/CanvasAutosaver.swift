@@ -36,6 +36,9 @@ final class CanvasAutosaver {
   private(set) var conflict: Conflict?
   /// Bumped when the disk version replaced the canvas: the pane drops its ⌘Z history then.
   private(set) var reloadCount = 0
+  /// Opening or closing is under way: edits are refused, since the canvas is about to be replaced or put away.
+  private var switching = 0
+  var isSwitching: Bool { switching > 0 }
 
   @ObservationIgnored private let store: ProjectStore
   @ObservationIgnored private let queue: SaveQueue
@@ -47,7 +50,11 @@ final class CanvasAutosaver {
   @ObservationIgnored private var savedChange = 0
   @ObservationIgnored private var snapshotChange = 0
   /// File bytes as the app last read or wrote them (nil = no file).
-  @ObservationIgnored private var baseline: Data?
+  @ObservationIgnored private var baseline: Data? {
+    didSet { baselineGeneration += 1 }
+  }
+  /// Lets `checkDisk` see that its read went stale while it waited (a save of ours landed meanwhile).
+  @ObservationIgnored private var baselineGeneration = 0
   @ObservationIgnored private var dragging = false
   @ObservationIgnored private var firstUnsaved: ContinuousClock.Instant?
   @ObservationIgnored private var pendingSave: Task<Void, Never>?
@@ -58,6 +65,9 @@ final class CanvasAutosaver {
     let stored = UserDefaults.standard.object(forKey: AppSettingKey.snapshotRetention) as? Int ?? 50
     return EpisodeSnapshotter.Settings(retention: stored).retention
   }
+
+  /// Reads the file for `checkDisk`. Replaceable so a test can stand in for a slow (iCloud) read.
+  @ObservationIgnored var readDisk: @Sendable (ProjectStore, DocumentID) throws -> CanvasOnDisk = { try $0.canvasOnDisk($1) }
 
   init(store: ProjectStore, queue: SaveQueue, quietDelay: Duration = .seconds(1), longestDelay: Duration = .seconds(10)) {
     self.store = store
@@ -77,6 +87,8 @@ final class CanvasAutosaver {
 
   /// Leave the current canvas (save, snapshot) and open `id`. Reading runs off the main thread.
   func open(_ id: DocumentID) async {
+    switching += 1
+    defer { switching -= 1 }
     await close()
     plot = id
     change = lastChange
@@ -101,6 +113,8 @@ final class CanvasAutosaver {
 
   /// Save and snapshot the open canvas, then show none.
   func close() async {
+    switching += 1
+    defer { switching -= 1 }
     await leave()
     plot = nil
     canvas = CanvasFile()
@@ -135,10 +149,10 @@ final class CanvasAutosaver {
 
   // MARK: - Editing
 
-  /// Apply one edit. Ignored with no canvas or a read-only one. Returns whether anything changed.
+  /// Apply one edit. Ignored with no canvas, a read-only one, or while opening or closing. Returns whether anything changed.
   @discardableResult
   func edit(_ change: (inout CanvasFile) -> Void) -> Bool {
-    guard plot != nil, readOnlyReason == nil else { return false }
+    guard plot != nil, readOnlyReason == nil, switching == 0 else { return false }
     var next = canvas
     change(&next)
     guard next != canvas else { return false }
@@ -215,7 +229,7 @@ final class CanvasAutosaver {
         case nil:
           break
         }
-        if self.plot == plot, conflict == nil { status = hasUnsavedChanges ? .pending : .idle }
+        if self.plot == plot { status = hasUnsavedChanges ? .pending : .idle }
       } catch {
         status = .failed((error as? ProjectError)?.userMessage ?? error.localizedDescription)
       }
@@ -233,9 +247,12 @@ final class CanvasAutosaver {
   func checkDisk() async {
     guard let plot, readOnlyReason == nil, conflict == nil, !dragging else { return }
     await saving?.value
+    let generation = baselineGeneration
     let store = store
-    guard let disk = try? await Task.detached(operation: { try store.canvasOnDisk(plot) }).value,
-      case .canvas(let diskCanvas, let data) = disk, data != baseline, self.plot == plot, conflict == nil
+    let readDisk = readDisk
+    guard let disk = try? await Task.detached(operation: { try readDisk(store, plot) }).value,
+      case .canvas(let diskCanvas, let data) = disk, self.plot == plot, conflict == nil,
+      baselineGeneration == generation, saving == nil, data != baseline
     else { return }
     if hasUnsavedChanges {
       await startConflict(plot, appCanvas: canvas)

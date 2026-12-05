@@ -56,7 +56,8 @@ extension ProjectStore {
     try createFolderInsideProject(folder)
     let stamp = Snapshot.stamp(for: date)
     let base = "\(stamp)-\(kind.rawValue)"
-    var number = (existing.filter { $0.stamp == stamp && $0.kind == kind }.map(\.sequence).max() ?? 0) + 1
+    // Numbered per second across kinds, so a conflict and the external snapshot right after it keep their order.
+    var number = (existing.filter { $0.stamp == stamp }.map(\.sequence).max() ?? 0) + 1
     while true {
       let name = number == 1 ? "\(base)\(CanvasSnapshot.suffix)" : "\(base)-\(number)\(CanvasSnapshot.suffix)"
       let url = folder.appending(path: name, directoryHint: .notDirectory)

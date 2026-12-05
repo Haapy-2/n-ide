@@ -69,6 +69,11 @@ struct CanvasSaveTests {
     #expect(all.map(\.kind) == [.leave, .leave, .conflict, .leave])
     #expect(all[1].id.hasSuffix("-leave-2.canvas.json"))
     #expect(try store.readCanvasSnapshot(all[1]).objects == [card])
+    for kind in [SnapshotKind.conflict, .external, .leave] {
+      try store.writeCanvasSnapshot(a, plot: id, kind: kind, at: date.addingTimeInterval(10))
+    }
+    #expect(try store.canvasSnapshots(of: id).suffix(3).map(\.kind) == [.conflict, .external, .leave], "같은 초에도 찍은 순서")
+    for snapshot in try store.canvasSnapshots(of: id).suffix(3) { try FileManager.default.removeItem(at: snapshot.url) }
 
     let pruned = try store.pruneCanvasSnapshots(of: id, keeping: 1)
     #expect(pruned == Array(all.prefix(2)))

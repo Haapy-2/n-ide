@@ -73,7 +73,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private func finishCanvasesBeforeQuit(_ canvases: [CanvasAutosaver]) async -> Bool {
     while true {
       for canvas in canvases { await canvas.leave() }
-      guard canvases.contains(where: \.hasUnsavedChanges) else { return true }
+      let unsaved = canvases.filter(\.hasUnsavedChanges)
+      guard !unsaved.isEmpty else { return true }
+      // An unanswered outside change can't be fixed by retrying; the app's canvas is already in a conflict snapshot.
+      if unsaved.allSatisfy({ $0.conflict != nil }) {
+        let alert = NSAlert()
+        alert.messageText = "밖에서 바뀐 플롯 캔버스가 있어요"
+        alert.informativeText = "이 앱에서 고친 캔버스는 충돌 스냅샷으로 남겨 두었어요. 그래도 끄면 다음에 열 때 밖에서 바뀐 캔버스가 보여요."
+        alert.addButton(withTitle: "그래도 종료")
+        alert.addButton(withTitle: "취소")
+        return alert.runModal() == .alertFirstButtonReturn
+      }
       let alert = NSAlert()
       alert.alertStyle = .critical
       alert.messageText = "플롯 캔버스를 저장하지 못했어요"

@@ -55,7 +55,9 @@ final class CanvasAutosaverTests: XCTestCase {
     XCTAssertNil(try onDisk(), "끄는 동안 저장 안 함")
     saver.edit { $0.move([self.card.id], dx: 5, dy: 0) }
     saver.endDrag()
-    let landed = try await waitUntil { try onDisk()?.objects.first?.frame.x == 15 }
+    let landed = try await waitUntil {
+      try onDisk()?.objects.first?.frame.x == 15 && !saver.hasUnsavedChanges && saver.status == .idle
+    }
     XCTAssertTrue(landed)
     XCTAssertFalse(saver.hasUnsavedChanges)
     XCTAssertEqual(saver.status, .idle)
@@ -168,5 +170,60 @@ final class CanvasAutosaverTests: XCTestCase {
     await saver.leave()
     XCTAssertFalse(saver.hasWorkBeforeQuit)
     XCTAssertEqual(try onDisk()?.objects, [card])
+  }
+
+  func testAnEditWhileClosingIsNeverSilentlyLost() async throws {
+    let saver = saver(quiet: .seconds(60))
+    await saver.open(plot)
+    saver.edit { $0.add(self.card) }
+    let closing = Task { await saver.close() }
+    await Task.yield()
+    let late = CanvasObject(kind: .textBox, text: "늦은 글")
+    let edited = saver.edit { $0.add(late) }
+    await closing.value
+    if edited { XCTAssertEqual(try onDisk()?.objects.map(\.id), [card.id, late.id], "받은 편집은 저장돼야") }
+  }
+
+  func testAnEditWhileOpeningIsNeverSilentlyLost() async throws {
+    try store.writeCanvas(CanvasFile(title: "디스크", objects: [card]), id: plot)
+    let saver = saver(quiet: .seconds(60))
+    let opening = Task { await saver.open(self.plot) }
+    await Task.yield()
+    let early = CanvasObject(kind: .textBox, text: "이른 글")
+    let edited = saver.edit { $0.add(early) }
+    await opening.value
+    XCTAssertEqual(saver.canvas.objects.first?.id, card.id, "디스크 내용이 열림")
+    if edited { XCTAssertTrue(saver.canvas.objects.contains { $0.id == early.id }, "받은 편집은 남아야") }
+  }
+
+  func testOwnSaveDuringADiskCheckIsNotTakenForAnOutsideChange() async throws {
+    try store.writeCanvas(CanvasFile(title: "앱"), id: plot)
+    let saver = saver(quiet: .seconds(60))
+    await saver.open(plot)
+    saver.edit { $0.add(self.card) }
+    // A slow read: the file is read before the save below, the answer arrives after it.
+    saver.readDisk = { store, id in
+      let disk = try store.canvasOnDisk(id)
+      Thread.sleep(forTimeInterval: 0.3)
+      return disk
+    }
+    let checking = Task { await saver.checkDisk() }
+    await Task.yield()
+    await saver.flush()
+    await checking.value
+    XCTAssertEqual(saver.canvas.objects, [card], "제 저장을 밖의 변경으로 보고 되돌리면 안 됨")
+    XCTAssertEqual(saver.reloadCount, 0)
+    XCTAssertEqual(try onDisk()?.objects, [card])
+  }
+
+  func testConflictDoesNotLeaveTheStatusSaving() async throws {
+    try store.writeCanvas(CanvasFile(title: "앱"), id: plot)
+    let saver = saver(quiet: .seconds(60))
+    await saver.open(plot)
+    saver.edit { $0.add(self.card) }
+    try writeOutside(CanvasFile(title: "아이패드"))
+    await saver.flush()
+    XCTAssertNotNil(saver.conflict)
+    XCTAssertNotEqual(saver.status, .saving)
   }
 }

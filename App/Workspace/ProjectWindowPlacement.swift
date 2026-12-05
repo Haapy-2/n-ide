@@ -28,6 +28,12 @@ final class ProjectWindowPlacement {
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
+    // A move just before quitting is still waiting to be written; windows get no close notice at quit.
+    NotificationCenter.default.addObserver(
+      forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      MainActor.assumeIsolated { self?.writePendingFrames() }
+    }
   }
 
   func memory(for folder: URL) -> ProjectWindowMemory { .load(for: folder, from: defaults) }
