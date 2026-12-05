@@ -14,6 +14,8 @@ struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
   /// Right-click on the blank area below the rows
   @ViewBuilder let blankMenu: () -> BlankMenu
   let onUndoCommand: (_ isRedo: Bool) -> Void
+  /// Drag to reorder or into a folder. nil in previews.
+  var onMove: ((DocumentID, DocumentTree.Place) -> Void)? = nil
 
   @FocusState private var isFocused: Bool
 
@@ -30,6 +32,20 @@ struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
       guard item.isFolder, !collapsed.contains(item.id) else { return [row] }
       return [row] + rows(item.children ?? [], collapsed: collapsed, depth: depth + 1)
     }
+  }
+
+  /// Where a row dropped before visible row `destination` goes: right after the row above it, or first inside it when that
+  /// row is an open folder. Dropping at the very top makes it first at the top level.
+  static func dropPlace(
+    before destination: Int, rows: [Row], items: [TreeItem], collapsed: Set<DocumentID>
+  ) -> DocumentTree.Place {
+    guard destination > 0, destination <= rows.count else { return .init(parent: nil, index: 0) }
+    let above = rows[destination - 1]
+    if above.item.isFolder, !collapsed.contains(above.id) {
+      return .init(parent: above.id, index: 0)
+    }
+    guard let place = DocumentTree.place(of: above.id, in: items) else { return .init(parent: nil, index: 0) }
+    return .init(parent: place.parent, index: place.index + 1)
   }
 
   var body: some View {
@@ -51,15 +67,23 @@ struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
   }
 
   private func list(_ rows: [Row]) -> some View {
-    List(rows) { row in
-      DocumentRow(
-        item: row.item, depth: row.depth, isCollapsed: collapsed.contains(row.id), isSelected: selection == row.id,
-        inset: inset, onToggle: { toggle(row.item) })
-        .listRowInsets(EdgeInsets())
-        .listRowBackground(Color.clear)
-        .onTapGesture { open(row.item) }
-        .accessibilityAction { open(row.item) }
-        .contextMenu { menu(row.item) }
+    List {
+      ForEach(rows) { row in
+        DocumentRow(
+          item: row.item, depth: row.depth, isCollapsed: collapsed.contains(row.id), isSelected: selection == row.id,
+          inset: inset, onToggle: { toggle(row.item) })
+          .listRowInsets(EdgeInsets())
+          .listRowBackground(Color.clear)
+          .onTapGesture { open(row.item) }
+          .accessibilityAction { open(row.item) }
+          .contextMenu { menu(row.item) }
+      }
+      .onMove(perform: onMove.map { onMove in
+        { source, destination in
+          guard let first = source.first, source.count == 1 else { return }
+          onMove(rows[first].id, Self.dropPlace(before: destination, rows: rows, items: items, collapsed: collapsed))
+        }
+      })
     }
     .environment(\.defaultMinListRowHeight, 0)
     .scrollContentBackground(.hidden)

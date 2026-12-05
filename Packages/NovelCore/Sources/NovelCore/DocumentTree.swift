@@ -165,6 +165,19 @@ extension DocumentTree {
     return inserting(moved, at: Place(parent: folder, index: count), in: without)
   }
 
+  /// Move to `place` (the index counts the tree before the move, as a list drop does). Unchanged when the target parent is
+  /// the item itself, inside it, or not a folder.
+  public static func moving(_ id: DocumentID, to place: Place, in items: [TreeItem]) -> [TreeItem] {
+    guard let moved = item(id, in: items), let from = self.place(of: id, in: items) else { return items }
+    if let parent = place.parent {
+      guard parent != id, item(parent, in: items)?.isFolder == true, !ids(in: moved.children ?? []).contains(parent)
+      else { return items }
+    }
+    var index = place.index
+    if from.parent == place.parent, from.index < index { index -= 1 }
+    return inserting(moved, at: Place(parent: place.parent, index: index), in: removingAll([id], from: items))
+  }
+
   /// Replace a folder with its contents in the same spot. Nothing inside is removed.
   public static func ungrouping(_ folder: DocumentID, in items: [TreeItem]) -> [TreeItem] {
     items.flatMap { item -> [TreeItem] in

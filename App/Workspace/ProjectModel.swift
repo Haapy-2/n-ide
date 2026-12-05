@@ -666,6 +666,13 @@ final class ProjectModel {
     replaceDocuments(moved, in: shelf, actionName: "폴더로 옮기기", undoManager: undoManager)
   }
 
+  /// Sidebar drag: reorder, or into or out of a folder.
+  func moveDocument(_ id: DocumentID, to place: DocumentTree.Place, in shelf: DocumentShelf, undoManager: UndoManager?) {
+    let moved = DocumentTree.moving(id, to: place, in: documents(shelf))
+    guard moved != documents(shelf) else { return }
+    replaceDocuments(moved, in: shelf, actionName: "옮기기", undoManager: undoManager)
+  }
+
   /// Folders are never trashed with what's inside; they're dissolved and their contents stay where the folder was.
   func ungroupFolder(_ id: DocumentID, in shelf: DocumentShelf, undoManager: UndoManager?) {
     replaceDocuments(DocumentTree.ungrouping(id, in: documents(shelf)), in: shelf, actionName: "폴더 풀기",

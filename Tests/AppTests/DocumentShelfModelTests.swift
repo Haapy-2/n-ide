@@ -1,5 +1,6 @@
 import Foundation
 import NovelCore
+import SwiftUI
 import XCTest
 @testable import NovelEditor
 
@@ -141,6 +142,44 @@ final class DocumentShelfModelTests: XCTestCase {
     XCTAssertEqual(model.documents(.lore), moved)
     undo.undo()
     undo.undo()
+    XCTAssertEqual(model.documents(.lore), start)
+    await model.finishProjectSaves()
+    XCTAssertEqual(try store.loadProject().lore, start)
+  }
+
+  /// Sidebar drag (PLAN ch.20 ①-d d4): the drop slot maps to a tree place, the move is saved, and ⌘Z puts the order back.
+  func testDragDropMovesIntoAndOutOfFoldersWithUndo() async throws {
+    let model = try makeModel()
+    let folderID = try await model.addDocument(.folder, title: "인물", in: .lore, at: .init(parent: nil, index: 0))
+    let a = try await model.addDocument(.character, title: "한서윤", in: .lore, at: .init(parent: folderID, index: 0))
+    let b = try await model.addDocument(.world, title: "도시", in: .lore, at: .init(parent: nil, index: 1))
+    let undo = makeUndo()
+    let start = model.documents(.lore)
+    typealias List = DocumentTreeList<EmptyView, EmptyView>
+    func drop(_ id: DocumentID, before destination: Int, collapsed: Set<DocumentID> = []) async {
+      let items = model.documents(.lore)
+      let rows = List.rows(items, collapsed: collapsed)
+      let place = List.dropPlace(before: destination, rows: rows, items: items, collapsed: collapsed)
+      await grouped(undo) { model.moveDocument(id, to: place, in: .lore, undoManager: undo) }
+    }
+    func titles() -> [String] {
+      List.rows(model.documents(.lore), collapsed: []).map { String(repeating: " ", count: $0.depth * 2) + $0.item.title }
+    }
+
+    // Rows: 인물, 한서윤, 도시. Right under an open folder goes inside it.
+    await drop(b, before: 1)
+    XCTAssertEqual(titles(), ["인물", "  도시", "  한서윤"])
+    // At the very top: out of the folder, first at the top level.
+    await drop(a, before: 0)
+    XCTAssertEqual(titles(), ["한서윤", "인물", "  도시"])
+    // Under a folded folder goes after it, not inside.
+    await drop(a, before: 2, collapsed: [folderID])
+    XCTAssertEqual(titles(), ["인물", "  도시", "한서윤"])
+    // A folder can't go inside itself: dropping it under its own child changes nothing.
+    await drop(folderID, before: 2)
+    XCTAssertEqual(titles(), ["인물", "  도시", "한서윤"])
+
+    while undo.canUndo { undo.undo() }
     XCTAssertEqual(model.documents(.lore), start)
     await model.finishProjectSaves()
     XCTAssertEqual(try store.loadProject().lore, start)

@@ -70,7 +70,10 @@ struct DocumentShelfHost: View {
         onOpen: { onOpen($0.id) },
         menu: { rowMenu($0) },
         blankMenu: { if model != nil { newItems } },
-        onUndoCommand: onUndoCommand)
+        onUndoCommand: onUndoCommand,
+        onMove: model == nil ? nil : { id, place in
+          model?.moveDocument(id, to: place, in: shelf, undoManager: undoManager)
+        })
     }
     .alert(promptTitle, isPresented: isNaming) {
       TextField("제목", text: $nameText)

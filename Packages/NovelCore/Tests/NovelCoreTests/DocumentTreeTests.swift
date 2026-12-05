@@ -162,6 +162,19 @@ struct DocumentTreeEditTests {
     #expect(titles(DocumentTree.moving(id("a21"), into: nil, in: tree)) == ["인물", "  한서윤", "  조연", "도시", "도윤"])
   }
 
+  @Test func moveToPlaceCountsIndexBeforeTheMove() {
+    #expect(titles(DocumentTree.moving(id("b"), to: .init(parent: nil, index: 0), in: tree))
+      == ["도시", "인물", "  한서윤", "  조연", "    도윤"])
+    #expect(titles(DocumentTree.moving(id("a1"), to: .init(parent: id("a"), index: 2), in: tree))
+      == ["인물", "  조연", "    도윤", "  한서윤", "도시"], "같은 폴더 안에서 아래로")
+    #expect(titles(DocumentTree.moving(id("b"), to: .init(parent: id("a"), index: 1), in: tree))
+      == ["인물", "  한서윤", "  도시", "  조연", "    도윤"])
+    #expect(titles(DocumentTree.moving(id("a21"), to: .init(parent: nil, index: 1), in: tree))
+      == ["인물", "  한서윤", "  조연", "도윤", "도시"], "폴더 밖으로")
+    #expect(DocumentTree.moving(id("a"), to: .init(parent: id("a2"), index: 0), in: tree) == tree, "자기 안으로는 안 간다")
+    #expect(DocumentTree.moving(id("a2"), to: .init(parent: id("a1"), index: 0), in: tree) == tree, "문서 안으로는 안 간다")
+  }
+
   @Test func ungroupKeepsContentsInPlace() {
     #expect(titles(DocumentTree.ungrouping(id("a"), in: tree)) == ["한서윤", "조연", "  도윤", "도시"])
     #expect(DocumentTree.ungrouping(id("b"), in: tree) == tree, "문서는 풀지 않는다")
