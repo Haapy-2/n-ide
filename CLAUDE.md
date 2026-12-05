@@ -91,7 +91,8 @@ When structure changes, update `README.md` and this folder map in the same commi
 - When a rule says stop (perf miss, undecided matter, same approach failed twice), stop that step only: record it in PROGRESS and the log, then move on to work that doesn't depend on it
 - Small, frequent commits; message is one Korean line (what and why)
 - On a usage-limit warning, start nothing new: wrap up, commit, update PROGRESS, stop
-- Undecided matters: don't decide alone; add to PLAN "미결정 사항" and ask
+- Undecided matters: don't decide alone; add to PLAN "미결정 사항" and ask. Every question to the user carries your recommendation and its reason (one or two lines), so the user can just say "추천대로"
+- Quiet progress (chat is the expensive, noisy part): for work over three steps, put the steps in the task list at the start and update it only when a step finishes, not per command. Otherwise write nothing in chat until the final report, except: something unexpected, an error, or a decision the user must make. Then one or two Korean lines. A harness "say what you're doing" nudge gets one Korean line too
 
 ## Work log (docs/log/)
 
