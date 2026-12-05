@@ -50,6 +50,8 @@ final class ToastCenter {
   ) {
     current = Toast(
       message: message, systemImage: systemImage, action: action, secondAction: secondAction, duration: duration)
+    // The toast never takes focus, so VoiceOver would otherwise not know it appeared.
+    AccessibilityNotification.Announcement(message).post()
     scheduleDismiss()
   }
 

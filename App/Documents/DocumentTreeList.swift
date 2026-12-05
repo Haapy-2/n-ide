@@ -174,6 +174,7 @@ private struct DocumentRow: View {
         .font(.system(size: 13))
         .foregroundStyle(item.title.isEmpty ? AnyShapeStyle(.mutedInk) : AnyShapeStyle(.primary))
         .lineLimit(1)
+        .fullTitleHelp(item.title)
       Spacer(minLength: 4)
     }
     .padding(.leading, CGFloat(depth) * 14)

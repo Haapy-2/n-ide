@@ -75,6 +75,7 @@ struct WorkspaceView: View {
   @State private var exportingRange: ClosedRange<Int>?
   /// The window's undo history. The editor keeps per-episode histories, so ⌘Z uses this when the sidebar has focus.
   @Environment(\.undoManager) private var undoManager
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   /// When this window comes to the front (key window), Settings shows this project's goal.
   @Environment(\.appearsActive) private var appearsActive
 
@@ -342,12 +343,15 @@ struct WorkspaceView: View {
   private var sidebarHidden: Binding<Bool> {
     Binding(
       get: { columnVisibility == .detailOnly },
-      set: { hidden in withAnimation { columnVisibility = hidden ? .detailOnly : .all } })
+      set: { hidden in withAnimation(sidebarAnimation) { columnVisibility = hidden ? .detailOnly : .all } })
   }
 
   private func toggleSidebar() {
-    withAnimation { columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly }
+    withAnimation(sidebarAnimation) { columnVisibility = columnVisibility == .detailOnly ? .all : .detailOnly }
   }
+
+  /// With reduce motion on, the sidebar opens and closes at once (DESIGN.md ch.6).
+  private var sidebarAnimation: Animation? { reduceMotion ? nil : .default }
 
   /// Sidebar slot: the episode list, or the search panel (⇧⌘F).
   @ViewBuilder
@@ -575,6 +579,8 @@ struct WorkspaceView: View {
       setGoalSelected: selection.map { id in { beginSetGoal(id) } },
       selectPrevious: neighbor(step: -1),
       selectNext: neighbor(step: 1),
+      moveUp: stepMove(-1),
+      moveDown: stepMove(1),
       saveNow: model.map { model in { saveNow(model) } },
       saveWithSnapshot: model.map { model in { saveWithSnapshot(model) } },
       takeSnapshot: openBody == nil || snapshotBrowser != nil ? nil : { takeSnapshot() },
@@ -601,6 +607,15 @@ struct WorkspaceView: View {
     else { return nil }
     let id = episodes[index + step].id
     return { self.selection = id }
+  }
+
+  /// Menu "위로 / 아래로 옮기기" for the selected episode. nil (dimmed) when that step changes nothing.
+  private func stepMove(_ step: Int) -> (() -> Void)? {
+    guard let model, let selection else { return nil }
+    let collapsed = EpisodeList.collapsedGroups(collapsedText)
+    let list = EpisodeGrouping.List(episodes: project.episodes, groups: project.groups)
+    guard EpisodeGrouping.step(selection, by: step, in: list, collapsed: collapsed) != nil else { return nil }
+    return { Task { await model.stepEpisode(selection, by: step, collapsed: collapsed, undoManager: undoManager) } }
   }
 
   private var isExporting: Binding<Bool> {

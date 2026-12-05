@@ -269,6 +269,12 @@ final class ProjectModel {
     await replaceList(next, actionName: "순서 변경", undoManager: undoManager).value
   }
 
+  /// Episode menu "위로 옮기기" / "아래로 옮기기": the keyboard path for what dragging does (`EpisodeGrouping.step`).
+  func stepEpisode(_ id: EpisodeID, by step: Int, collapsed: Set<GroupID> = [], undoManager: UndoManager? = nil) async {
+    guard let next = EpisodeGrouping.step(id, by: step, in: list, collapsed: collapsed) else { return }
+    await replaceList(next, actionName: "순서 변경", undoManager: undoManager).value
+  }
+
   // MARK: - Episode groups (PLAN ch.8 option B)
 
   /// Make the chosen episodes a new group. If scattered, gathered at the first episode's position. Returns the new group's ID.

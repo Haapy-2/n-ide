@@ -11,6 +11,9 @@ struct WorkspaceActions {
   var setGoalSelected: (() -> Void)? = nil
   var selectPrevious: (() -> Void)? = nil
   var selectNext: (() -> Void)? = nil
+  /// One sidebar row up / down (`ProjectModel.stepEpisode`). nil at the edges.
+  var moveUp: (() -> Void)? = nil
+  var moveDown: (() -> Void)? = nil
   /// Save now without waiting (⌘S). Just moves up what autosave already does.
   var saveNow: (() -> Void)? = nil
   /// Save then snapshot (replaces save now when enabled in Settings → Shortcuts). The snapshot is skipped if the text equals the last snapshot.

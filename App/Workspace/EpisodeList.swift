@@ -311,6 +311,7 @@ private struct EpisodeRow: View {
         // ink, not .primary: on the sidebar material .primary turns stark white, the mockup's titles are the manuscript's warm ink.
         .foregroundStyle(title.isEmpty ? AnyShapeStyle(.mutedInk) : AnyShapeStyle(Color.ink))
         .lineLimit(1)
+        .fullTitleHelp(title)
       Spacer(minLength: 4)
       if let count {
         Text(count.formatted())
