@@ -119,6 +119,34 @@ public enum EpisodeGrouping {
     return normalized(List(episodes: episodes, groups: list.groups))
   }
 
+  /// Keyboard alternative to dragging: move `id` one visible row up (`step` -1) or down (+1). nil if it can't move.
+  /// Group membership changes take their own step, so the episode never jumps over a boundary:
+  /// at a group's first (up) or last (down) member it only leaves the group in place; right below an expanded group (up)
+  /// it only joins that group's end in place; right above an expanded group's header (down) it joins as the first member.
+  /// A collapsed group is passed over whole. Everything else is the same as dragging it one row (`drop`).
+  public static func step(_ id: EpisodeID, by step: Int, in list: List, collapsed: Set<GroupID>) -> List? {
+    let rows = rows(list, collapsed: collapsed)
+    guard step == 1 || step == -1, let row = rows.firstIndex(where: { $0.id == Row.id(of: id) }),
+      let index = rows[row].episodeIndex
+    else { return nil }
+    let own = list.episodes[index].group
+    let result: List
+    if let own, !list.episodes.indices.contains(index + step) || list.episodes[index + step].group != own {
+      var episodes = list.episodes
+      episodes[index].group = nil
+      result = normalized(List(episodes: episodes, groups: list.groups))
+    } else if step < 0, row > 0, case .episode(let above, _, _, _) = rows[row - 1], let group = above.group, group != own {
+      var episodes = list.episodes
+      episodes[index].group = group
+      result = normalized(List(episodes: episodes, groups: list.groups))
+    } else {
+      let destination = step < 0 ? row - 1 : row + 2
+      guard destination >= 0, step < 0 || row + 1 < rows.count else { return nil }
+      result = drop([row], before: destination, in: list, collapsed: collapsed)
+    }
+    return result == list ? nil : result
+  }
+
   /// Visible episode before (`step` -1) / after (+1) `id` in the sidebar. Skips episodes inside collapsed groups.
   /// Even if `id` is inside a collapsed group (collapsed after selection), returns the nearest visible episode in list order.
   public static func visibleNeighbor(of id: EpisodeID, step: Int, in list: List, collapsed: Set<GroupID>) -> EpisodeID? {

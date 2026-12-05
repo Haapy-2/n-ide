@@ -106,6 +106,10 @@ struct DocumentShelfHost: View {
       newItems
       Divider()
       Button("이름 바꾸기…") { beginRename(item) }
+      Button("위로 옮기기") { moveSibling(item, by: -1) }
+        .disabled(siblingPlace(item, by: -1) == nil)
+      Button("아래로 옮기기") { moveSibling(item, by: 1) }
+        .disabled(siblingPlace(item, by: 1) == nil)
       Menu("폴더로 옮기기") {
         Button("맨 위") { model?.moveDocument(item.id, into: nil, in: shelf, undoManager: undoManager) }
           .disabled(DocumentTree.place(of: item.id, in: items)?.parent == nil)
@@ -124,6 +128,21 @@ struct DocumentShelfHost: View {
         Button("휴지통으로 이동") { trash(item) }
       }
     }
+  }
+
+  /// Swap with the sibling above / below without dragging (WCAG 2.5.7). Into and out of folders goes through "폴더로 옮기기".
+  private func siblingPlace(_ item: TreeItem, by step: Int) -> DocumentTree.Place? {
+    guard let place = DocumentTree.place(of: item.id, in: items) else { return nil }
+    let count = place.parent.flatMap { DocumentTree.item($0, in: items)?.children?.count } ?? items.count
+    let target = place.index + step
+    guard (0..<count).contains(target) else { return nil }
+    // The index counts the tree before the move, as a drop does.
+    return DocumentTree.Place(parent: place.parent, index: step < 0 ? target : target + 1)
+  }
+
+  private func moveSibling(_ item: TreeItem, by step: Int) {
+    guard let place = siblingPlace(item, by: step) else { return }
+    model?.moveDocument(item.id, to: place, in: shelf, undoManager: undoManager)
   }
 
   private var collapsed: Binding<Set<DocumentID>> {

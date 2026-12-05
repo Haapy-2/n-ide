@@ -43,6 +43,24 @@ struct StatusBar: View {
     .allowsHitTesting(isCovering)
     // Fades over 150 ms (DESIGN.md ch.6). With reduce motion on, changes instantly.
     .animation(reduceMotion ? nil : .easeInOut(duration: 0.15), value: fade.isHidden)
+    // Announced once when saving starts failing, not on every retry.
+    .onChange(of: isFailing) { _, failing in
+      if failing { AccessibilityNotification.Announcement(failureAnnouncement).post() }
+    }
+  }
+
+  private var isFailing: Bool {
+    switch autosaver.status {
+    case .failed, .retrying: true
+    default: false
+    }
+  }
+
+  private var failureAnnouncement: String {
+    switch autosaver.status {
+    case .failed(let failure): "저장 실패 · \(failure.label)"
+    default: "저장 실패 · 다시 시도 중"
+    }
   }
 
   private var isCovering: Bool {

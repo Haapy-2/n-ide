@@ -178,6 +178,65 @@ struct EpisodeGroupingTests {
     #expect(members(above, part.id) == ["2", "3"])
   }
 
+  // MARK: - Moving one row by keyboard
+
+  @Test func stepSwapsUngroupedNeighborsAndStopsAtTheEnds() {
+    let start = list(3)
+    let id = { (title: String) in start.episodes.first { $0.title == title }!.id }
+
+    #expect(EpisodeGrouping.step(id("2"), by: -1, in: start, collapsed: []).map { titles($0) } == ["2", "1", "3"])
+    #expect(EpisodeGrouping.step(id("2"), by: 1, in: start, collapsed: []).map { titles($0) } == ["1", "3", "2"])
+    #expect(EpisodeGrouping.step(id("1"), by: -1, in: start, collapsed: []) == nil)
+    #expect(EpisodeGrouping.step(id("3"), by: 1, in: start, collapsed: []) == nil)
+  }
+
+  /// Leaving and joining a group each take one step, in both directions, without passing a neighbor.
+  @Test func stepCrossesAGroupOneBoundaryAtATime() {
+    let part = EpisodeGroup(title: "1부")
+    let start = list(4)
+    let grouped = EpisodeGrouping.group(ids(start, "2", "3"), as: part, in: start)
+    let id = { (title: String) in grouped.episodes.first { $0.title == title }!.id }
+
+    // Rows: 「1」, 1부, 「2」, 「3」, 「4」
+    let joinedFromAbove = EpisodeGrouping.step(id("1"), by: 1, in: grouped, collapsed: [])
+    #expect(joinedFromAbove.map { titles($0) } == ["1", "2", "3", "4"])
+    #expect(joinedFromAbove.map { members($0, part.id) } == ["1", "2", "3"])
+
+    let leftUpward = EpisodeGrouping.step(id("2"), by: -1, in: grouped, collapsed: [])
+    #expect(leftUpward.map { titles($0) } == ["1", "2", "3", "4"])
+    #expect(leftUpward.map { members($0, part.id) } == ["3"])
+
+    let leftDownward = EpisodeGrouping.step(id("3"), by: 1, in: grouped, collapsed: [])
+    #expect(leftDownward.map { titles($0) } == ["1", "2", "3", "4"])
+    #expect(leftDownward.map { members($0, part.id) } == ["2"])
+
+    let joinedFromBelow = EpisodeGrouping.step(id("4"), by: -1, in: grouped, collapsed: [])
+    #expect(joinedFromBelow.map { titles($0) } == ["1", "2", "3", "4"])
+    #expect(joinedFromBelow.map { members($0, part.id) } == ["2", "3", "4"])
+
+    let insideGroup = EpisodeGrouping.step(id("3"), by: -1, in: grouped, collapsed: [])
+    #expect(insideGroup.map { members($0, part.id) } == ["3", "2"])
+  }
+
+  @Test func stepPassesACollapsedGroupWhole() {
+    let part = EpisodeGroup(title: "1부")
+    let start = list(4)
+    let grouped = EpisodeGrouping.group(ids(start, "2", "3"), as: part, in: start)
+    let id = { (title: String) in grouped.episodes.first { $0.title == title }!.id }
+
+    // Rows: 「1」, 1부 (collapsed), 「4」
+    let down = EpisodeGrouping.step(id("1"), by: 1, in: grouped, collapsed: [part.id])
+    #expect(down.map { titles($0) } == ["2", "3", "1", "4"])
+    #expect(down.map { members($0, part.id) } == ["2", "3"])
+
+    let up = EpisodeGrouping.step(id("4"), by: -1, in: grouped, collapsed: [part.id])
+    #expect(up.map { titles($0) } == ["1", "4", "2", "3"])
+    #expect(up.map { members($0, part.id) } == ["2", "3"])
+
+    // A hidden episode isn't moved.
+    #expect(EpisodeGrouping.step(id("2"), by: 1, in: grouped, collapsed: [part.id]) == nil)
+  }
+
   // MARK: - Moving by visible rows
 
   @Test func neighborSkipsCollapsedMembers() {

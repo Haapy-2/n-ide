@@ -136,6 +136,9 @@ private struct DiffRow: View {
     .padding(.vertical, 2)
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .environment(\.isOnTint, isChanged(side, hasLine: hasLine))
+    .accessibilityElement(children: .combine)
+    .accessibilityValue(changeName(side))
+    .accessibilityHidden(!hasLine)
     .background(background(side: side, hasLine: hasLine))
     .overlay(alignment: .leading) {
       if isChanged(side, hasLine: hasLine) {
@@ -158,6 +161,16 @@ private struct DiffRow: View {
   /// Whether this column is the changed side (past column of deleted lines, present column of inserted lines, both for modified lines)
   private func isChanged(_ side: Side, hasLine: Bool) -> Bool {
     hasLine && !row.isSame
+  }
+
+  /// What the hatching, bar and tint show, for VoiceOver. Empty for unchanged lines and blank cells.
+  private func changeName(_ side: Side) -> String {
+    switch (row, side) {
+    case (.removed, .old): "지운 줄"
+    case (.added, .new): "넣은 줄"
+    case (.changed, _): "고친 줄"
+    default: ""
+    }
   }
 
   private func background(side: Side, hasLine: Bool) -> Color {

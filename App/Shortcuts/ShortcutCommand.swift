@@ -18,6 +18,8 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
   /// Put pictures into the manuscript (PLAN ch.19). No default shortcut.
   case insertImage
   case newEpisode, previousEpisode, nextEpisode, renameEpisode, trashEpisode, episodeGoal
+  /// Move the current episode one sidebar row: the keyboard path for dragging (WCAG 2.5.7).
+  case moveEpisodeUp, moveEpisodeDown
   /// Episode groups. No default shortcut.
   case groupEpisodes, ungroupEpisodes
   /// Front project's writing / design window (PLAN ch.20 #0).
@@ -46,6 +48,8 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .newEpisode: "새 회차"
     case .previousEpisode: "이전 회차"
     case .nextEpisode: "다음 회차"
+    case .moveEpisodeUp: "위로 옮기기"
+    case .moveEpisodeDown: "아래로 옮기기"
     case .renameEpisode: "이름 변경…"
     case .trashEpisode: "휴지통으로 이동…"
     case .episodeGoal: "목표 글자 수…"
@@ -62,7 +66,9 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .newProject, .openOther, .switchProject, .saveNow, .saveWithSnapshot, .cleanUpImages, .serialExport: .file
     case .takeSnapshot, .showSnapshots: .snapshot
     case .find, .searchProject, .selectNextOccurrence, .insertImage: .edit
-    case .newEpisode, .previousEpisode, .nextEpisode, .renameEpisode, .trashEpisode, .episodeGoal, .groupEpisodes, .ungroupEpisodes: .episode
+    case .newEpisode, .previousEpisode, .nextEpisode, .moveEpisodeUp, .moveEpisodeDown, .renameEpisode, .trashEpisode, .episodeGoal,
+      .groupEpisodes, .ungroupEpisodes:
+      .episode
     case .writingWindow, .designWindow, .sideBySide: .window
     }
   }
@@ -84,6 +90,8 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .newEpisode: KeyCombo("n", [.command])
     case .previousEpisode: KeyCombo(.upArrow, [.command, .option])
     case .nextEpisode: KeyCombo(.downArrow, [.command, .option])
+    case .moveEpisodeUp: KeyCombo(.upArrow, [.command, .option, .control])
+    case .moveEpisodeDown: KeyCombo(.downArrow, [.command, .option, .control])
     case .renameEpisode: KeyCombo("r", [.command, .shift])
     case .trashEpisode: KeyCombo(.delete, [.command, .option])
     case .writingWindow: KeyCombo("1", [.command])

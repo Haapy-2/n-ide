@@ -22,6 +22,13 @@ struct EpisodeCommands: Commands {
         .keyboardShortcut(shortcuts.shortcut(.nextEpisode))
         .disabled(actions?.selectNext == nil)
 
+      Button(ShortcutCommand.moveEpisodeUp.title) { actions?.moveUp?() }
+        .keyboardShortcut(shortcuts.shortcut(.moveEpisodeUp))
+        .disabled(actions?.moveUp == nil)
+      Button(ShortcutCommand.moveEpisodeDown.title) { actions?.moveDown?() }
+        .keyboardShortcut(shortcuts.shortcut(.moveEpisodeDown))
+        .disabled(actions?.moveDown == nil)
+
       Divider()
 
       Button(ShortcutCommand.renameEpisode.title) { actions?.renameSelected?() }
