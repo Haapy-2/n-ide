@@ -22,9 +22,28 @@ extension CanvasFile {
   }
 
   /// Move by an offset. Attached connector ends follow their objects by themselves; a moved connector's free ends move too.
+  /// At the edge of the range the whole offset shrinks, so objects moved together keep their gaps.
   public mutating func move(_ ids: Set<CanvasObjectID>, dx: Double, dy: Double) {
-    guard dx != 0 || dy != 0 else { return }
     let limit = Self.coordinateLimit
+    var xs: [Double] = []
+    var ys: [Double] = []
+    for object in objects where ids.contains(object.id) {
+      if object.kind != .connector {
+        xs.append(object.frame.x)
+        ys.append(object.frame.y)
+      }
+      for case .point(let x, let y)? in [object.start, object.end] {
+        xs.append(x)
+        ys.append(y)
+      }
+    }
+    func allowed(_ delta: Double, _ values: [Double]) -> Double {
+      guard let low = values.min(), let high = values.max() else { return 0 }
+      return min(max(delta, min(0, -limit - low)), max(0, limit - high))
+    }
+    let dx = allowed(dx, xs)
+    let dy = allowed(dy, ys)
+    guard dx != 0 || dy != 0 else { return }
     func shifted(_ value: Double, by delta: Double) -> Double { min(max(value + delta, -limit), limit) }
     for index in objects.indices where ids.contains(objects[index].id) {
       objects[index].frame.x = shifted(objects[index].frame.x, by: dx)
@@ -92,7 +111,7 @@ extension CanvasFile {
 
   /// Put objects in one new group (two or more), or take them out of their groups.
   public mutating func group(_ ids: Set<CanvasObjectID>) {
-    guard ids.count > 1 else { return }
+    guard ids.intersection(objects.map(\.id)).count > 1 else { return }
     let group = UUID().uuidString.lowercased()
     for index in objects.indices where ids.contains(objects[index].id) { objects[index].group = group }
   }

@@ -60,6 +60,21 @@ struct CanvasEditingTests {
     #expect(canvas.withGroups([a.id]) == [a.id])
   }
 
+  @Test func movingTogetherAtTheEdgeKeepsTheGaps() {
+    var canvas = canvas()
+    canvas.move([a.id], dx: CanvasFile.coordinateLimit - 10, dy: 0)
+    canvas.move([b.id], dx: CanvasFile.coordinateLimit - 1000 - 300, dy: 0)
+    canvas.move([a.id, b.id], dx: 100, dy: 0)
+    #expect(canvas.object(a.id)?.frame.x == CanvasFile.coordinateLimit)
+    #expect(canvas.object(b.id)?.frame.x == CanvasFile.coordinateLimit - 990, "간격 990은 그대로")
+  }
+
+  @Test func groupNeedsTwoObjectsThatExist() {
+    var canvas = canvas()
+    canvas.group([a.id, .make()])
+    #expect(canvas.object(a.id)?.group == nil)
+  }
+
   @Test func moveAndResizeStayInRange() {
     var canvas = canvas()
     canvas.move([a.id], dx: 1e9, dy: 0)
@@ -117,6 +132,10 @@ struct CanvasEditingTests {
     canvas.add(toLine)
     let ends = try #require(canvas.endpoints(of: toLine))
     #expect(ends.start == CanvasPoint(x: 200, y: 25))
+
+    let second = CanvasObject(kind: .connector, start: .object(toLine.id), end: .point(x: 0, y: 400))
+    canvas.add(second)
+    #expect(canvas.endpoints(of: second)?.start == CanvasPoint(x: 200, y: 162.5), "선에 붙은 선에 붙은 선도 그린다")
 
     let dangling = CanvasObject(kind: .connector, start: .object(.make()), end: .point(x: 0, y: 0))
     #expect(canvas.endpoints(of: dangling) == nil)

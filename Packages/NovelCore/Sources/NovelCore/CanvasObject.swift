@@ -5,7 +5,7 @@ import Foundation
 public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
   public let id: CanvasObjectID
   public var kind: Kind
-  /// Unused by connectors, whose shape comes from `start` and `end`.
+  /// Unused by connectors, whose shape comes from `start` and `end`; not written for them.
   public var frame: CanvasRect
   /// Degrees, clockwise.
   public var rotation: Double
@@ -101,7 +101,7 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
     for (key, value) in extra where !Self.knownKeys.contains(key) { try container.encode(value, forKey: Key(key)) }
     try container.encode(id, forKey: Key("id"))
     try container.encode(kind, forKey: Key("kind"))
-    if start == nil, end == nil {
+    if kind != .connector {
       try container.encode(frame.x, forKey: Key("x"))
       try container.encode(frame.y, forKey: Key("y"))
       try container.encode(frame.width, forKey: Key("width"))

@@ -55,6 +55,29 @@ struct CanvasFileTests {
     #expect(try decode(#"{"schemaVersion":1,"objects":[{"id":"a","kind":"card"}]}"#).repaired().changed == false)
   }
 
+  @Test func repairDropsLinesLeftHangingByOtherDroppedLines() throws {
+    let json = """
+      {"schemaVersion":1,"objects":[
+        {"id":"a","kind":"card"},
+        {"id":"c","kind":"connector","start":{"object":"a"},"end":{"object":"없음"}},
+        {"id":"e","kind":"connector","start":{"object":"c"},"end":{"x":1,"y":2}},
+        {"id":"f","kind":"connector","start":{"object":"a"},"end":{"x":1e12,"y":0}}]}
+      """
+    let read = try decode(json).repaired()
+    #expect(read.canvas.objects.map(\.id.rawValue) == ["a", "f"])
+    #expect(read.canvas.objects[1].end == .point(x: CanvasFile.coordinateLimit, y: 0))
+    let farEnd = #"{"schemaVersion":1,"objects":[{"id":"a","kind":"card"},"#
+      + #"{"id":"f","kind":"connector","start":{"object":"a"},"end":{"x":1e12,"y":0}}]}"#
+    #expect(try decode(farEnd).repaired().changed, "끝 좌표를 당긴 것도 고친 것")
+  }
+
+  @Test func unknownKindWithEndsKeepsItsFrame() throws {
+    let json = #"{"schemaVersion":1,"objects":[{"id":"s","kind":"arrowSticker","x":10,"y":20,"width":30,"height":40,"start":{"x":1,"y":2}}]}"#
+    let canvas = try decode(json)
+    let again = try JSONDecoder().decode(CanvasFile.self, from: JSONEncoder().encode(canvas))
+    #expect(again.objects[0].frame == CanvasRect(x: 10, y: 20, width: 30, height: 40))
+  }
+
   // MARK: - Files
 
   @Test func newPlotHasNoFileUntilSaved() throws {

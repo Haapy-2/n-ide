@@ -66,18 +66,32 @@ public struct CanvasFile: Codable, Equatable, Sendable {
         object.frame = fixed
         changed = true
       }
+      for keyPath in [\CanvasObject.start, \CanvasObject.end] {
+        let end = object[keyPath: keyPath]
+        let clamped = end?.clamped()
+        if clamped != end {
+          object[keyPath: keyPath] = clamped
+          changed = true
+        }
+      }
       objects.append(object)
     }
-    let ids = Set(objects.map(\.id))
-    let kept = objects.filter { object in
-      [object.start, object.end].allSatisfy { end in
-        guard case .object(let id) = end else { return true }
-        return ids.contains(id) && id != object.id
+    // A connector hanging from a dropped connector goes too, until nothing more drops.
+    var dropping = true
+    while dropping {
+      let ids = Set(objects.map(\.id))
+      let count = objects.count
+      objects.removeAll { object in
+        [object.start, object.end].contains { end in
+          guard case .object(let id) = end else { return false }
+          return !ids.contains(id) || id == object.id
+        }
       }
+      dropping = objects.count != count
+      changed = changed || dropping
     }
-    changed = changed || kept.count != objects.count
     var canvas = self
-    canvas.objects = kept
+    canvas.objects = objects
     canvas.droppedOnRead = 0
     return (canvas, changed)
   }
@@ -137,11 +151,14 @@ public enum CanvasEnd: Codable, Equatable, Sendable {
     if let id = try container.decodeIfPresent(CanvasObjectID.self, forKey: .object) {
       self = .object(id)
     } else {
-      let limit = CanvasFile.coordinateLimit
-      let x = try container.decode(Double.self, forKey: .x)
-      let y = try container.decode(Double.self, forKey: .y)
-      self = .point(x: min(max(x, -limit), limit), y: min(max(y, -limit), limit))
+      self = .point(x: try container.decode(Double.self, forKey: .x), y: try container.decode(Double.self, forKey: .y))
     }
+  }
+
+  func clamped() -> CanvasEnd {
+    guard case .point(let x, let y) = self else { return self }
+    let limit = CanvasFile.coordinateLimit
+    return .point(x: min(max(x, -limit), limit), y: min(max(y, -limit), limit))
   }
 
   public func encode(to encoder: Encoder) throws {

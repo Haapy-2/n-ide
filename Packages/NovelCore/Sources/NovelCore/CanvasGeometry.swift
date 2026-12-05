@@ -24,18 +24,18 @@ extension CanvasFile {
     return (edgePoint(start, toward: endAnchor) ?? startAnchor, edgePoint(end, toward: startAnchor) ?? endAnchor)
   }
 
-  /// The middle of an end: an object's center, a free point, or the midpoint of a connector it's attached to
-  /// (one level only, so connectors pointing at each other can't loop).
-  private func anchor(_ end: CanvasEnd, depth: Int = 0) -> CanvasPoint? {
+  /// The middle of an end: an object's center, a free point, or the midpoint of a connector it's attached to.
+  /// `visiting` stops connectors that point at each other (only a hand-edited file can have that) from looping.
+  private func anchor(_ end: CanvasEnd, visiting: Set<CanvasObjectID> = []) -> CanvasPoint? {
     switch end {
     case .point(let x, let y):
       return CanvasPoint(x: x, y: y)
     case .object(let id):
       guard let object = object(id) else { return nil }
       guard object.kind == .connector else { return object.frame.center }
-      guard depth == 0, let start = object.start, let end = object.end,
-        let a = anchor(start, depth: depth + 1), let b = anchor(end, depth: depth + 1)
-      else { return nil }
+      guard !visiting.contains(id), let start = object.start, let end = object.end else { return nil }
+      let visiting = visiting.union([id])
+      guard let a = anchor(start, visiting: visiting), let b = anchor(end, visiting: visiting) else { return nil }
       return CanvasPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
     }
   }

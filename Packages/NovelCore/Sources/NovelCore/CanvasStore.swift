@@ -21,7 +21,9 @@ extension ProjectStore {
       let repaired = canvas.repaired()
       return (repaired.canvas, .loaded(repaired: repaired.changed))
     case .missing:
-      guard case .decoded(let backup) = try Self.decodeCanvas(at: layout.canvasBackupFile(id)) else { return (CanvasFile(), .new) }
+      guard case .decoded(let backup) = try Self.decodeCanvas(at: layout.canvasBackupFile(id)) else {
+        return (CanvasFile(), .new)
+      }
       let canvas = backup.repaired().canvas
       try writeCanvasFile(canvas, to: file)
       return (canvas, .fromBackup)
@@ -40,11 +42,10 @@ extension ProjectStore {
   /// Refuses to replace a newer-format or unreadable file, and keeps a broken one as `.broken-<time>` instead of replacing it.
   public func writeCanvas(_ canvas: CanvasFile, id: DocumentID) throws {
     let file = layout.canvasFile(id)
-    switch try Self.decodeCanvas(at: file) {
-    case .decoded:
-      if let data = FileManager.default.contents(atPath: file.path(percentEncoded: false)) {
-        try? AtomicFile.write(data, to: layout.canvasBackupFile(id))
-      }
+    // Only the header is read: a save runs often, and the header parse already fails on broken JSON.
+    switch try Self.readHeader(at: file) {
+    case .valid(let data):
+      try? AtomicFile.write(data, to: layout.canvasBackupFile(id))
     case .missing:
       try createFolderInsideProject(layout.plotFolder)
     case .corrupt:
@@ -72,7 +73,14 @@ extension ProjectStore {
     case corrupt
   }
 
-  private static func decodeCanvas(at url: URL) throws -> CanvasRead {
+  private enum HeaderRead {
+    /// A canvas this app may read and replace; the bytes as read.
+    case valid(Data)
+    case missing
+    case corrupt
+  }
+
+  private static func readHeader(at url: URL) throws -> HeaderRead {
     let path = url.path(percentEncoded: false)
     guard let data = FileManager.default.contents(atPath: path) else {
       if FileManager.default.fileExists(atPath: path) { throw ProjectError.unreadableCanvas(url) }
@@ -82,8 +90,17 @@ extension ProjectStore {
     guard header.schemaVersion <= CanvasFile.currentSchemaVersion else {
       throw ProjectError.newerSchemaVersion(found: header.schemaVersion, supported: CanvasFile.currentSchemaVersion)
     }
-    guard let canvas = try? JSONDecoder().decode(CanvasFile.self, from: data) else { return .corrupt }
-    return .decoded(canvas)
+    return .valid(data)
+  }
+
+  private static func decodeCanvas(at url: URL) throws -> CanvasRead {
+    switch try readHeader(at: url) {
+    case .valid(let data):
+      guard let canvas = try? JSONDecoder().decode(CanvasFile.self, from: data) else { return .corrupt }
+      return .decoded(canvas)
+    case .missing: return .missing
+    case .corrupt: return .corrupt
+    }
   }
 
   private func setAside(_ file: URL) throws {

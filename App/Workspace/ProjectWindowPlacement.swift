@@ -14,6 +14,8 @@ final class ProjectWindowPlacement {
   private var pendingSideBySide: Set<URL> = []
   /// Writing window is closing; its design window follows, and that close must not end side by side.
   private var closingProjects: Set<URL> = []
+  /// Frames not yet written: an animated resize reports every step, so moves are written together a moment later.
+  private var pendingFrames: [Key: String] = [:]
 
   private struct Key: Hashable {
     let folder: URL
@@ -54,11 +56,21 @@ final class ProjectWindowPlacement {
     guard let window = probe.window, !window.styleMask.contains(.fullScreen), !window.inLiveResize,
       self.probe(probe.folder, probe.role) === probe
     else { return }
-    update(probe.folder) { $0.setFrame(window.frameDescriptor, for: probe.role) }
+    let wasEmpty = pendingFrames.isEmpty
+    pendingFrames[Key(folder: probe.folder, role: probe.role)] = window.frameDescriptor
+    guard wasEmpty else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in self?.writePendingFrames() }
+  }
+
+  private func writePendingFrames() {
+    let frames = pendingFrames
+    pendingFrames = [:]
+    for (key, frame) in frames { update(key.folder) { $0.setFrame(frame, for: key.role) } }
   }
 
   func windowWillClose(_ probe: WindowPlacementProbe.ProbeView) {
     windowMoved(probe)
+    writePendingFrames()
     let folder = probe.folder
     if probe.role == .writing {
       closingProjects.insert(folder)
