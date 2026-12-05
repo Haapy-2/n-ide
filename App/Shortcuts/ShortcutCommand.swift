@@ -22,6 +22,8 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
   case groupEpisodes, ungroupEpisodes
   /// Front project's writing / design window (PLAN ch.20 #0).
   case writingWindow, designWindow
+  /// Writing window left half, design window right half; choosing it again puts them back.
+  case sideBySide
 
   var id: Self { self }
 
@@ -51,6 +53,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .ungroupEpisodes: "묶음 풀기"
     case .writingWindow: "집필 창"
     case .designWindow: "설계 창"
+    case .sideBySide: "설계 창을 옆에 놓기"
     }
   }
 
@@ -60,7 +63,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .takeSnapshot, .showSnapshots: .snapshot
     case .find, .searchProject, .selectNextOccurrence, .insertImage: .edit
     case .newEpisode, .previousEpisode, .nextEpisode, .renameEpisode, .trashEpisode, .episodeGoal, .groupEpisodes, .ungroupEpisodes: .episode
-    case .writingWindow, .designWindow: .window
+    case .writingWindow, .designWindow, .sideBySide: .window
     }
   }
 
@@ -85,6 +88,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .trashEpisode: KeyCombo(.delete, [.command, .option])
     case .writingWindow: KeyCombo("1", [.command])
     case .designWindow: KeyCombo("2", [.command])
+    case .sideBySide: KeyCombo("2", [.command, .option])
     case .episodeGoal, .groupEpisodes, .ungroupEpisodes, .insertImage, .cleanUpImages, .serialExport: nil
     }
   }

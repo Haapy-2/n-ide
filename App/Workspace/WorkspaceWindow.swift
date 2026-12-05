@@ -59,6 +59,8 @@ struct WorkspaceWindow: View {
       let model = ProjectModel(project: project, store: ProjectStore(root: url), backup: backup)
       state = .loaded(model)
       OpenProjects.shared.open(model, at: url)
+      // Side by side is remembered with the project, so its design window comes back too (PLAN ch.20 #0).
+      if ProjectWindowPlacement.shared.memory(for: url).isSideBySide { openWindow(id: AppScene.design, value: url) }
       let adopted = await model.adoptUnlistedEpisodes()
       if adopted > 0 {
         let found = "목록에 없던 회차 파일 \(adopted)개를 찾아 맨 끝에 \"되찾은 회차\"로 넣었어요. 본문은 그대로예요."

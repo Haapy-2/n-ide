@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Window menu: writing window (⌘1) and design window (⌘2) of the front project (PLAN ch.20 #0).
+/// Window menu: writing window (⌘1), design window (⌘2) and side by side (⌥⌘2) of the front project (PLAN ch.20 #0).
 /// Opening a window whose project already has one brings that window to the front instead.
 struct WindowCommands: Commands {
   @FocusedValue(\.projectWindowURL) private var url
@@ -19,6 +19,12 @@ struct WindowCommands: Commands {
         if let url { openWindow(id: AppScene.design, value: url) }
       }
       .keyboardShortcut(shortcuts.shortcut(.designWindow))
+      .disabled(url == nil)
+      Button(ShortcutCommand.sideBySide.title) {
+        guard let url else { return }
+        ProjectWindowPlacement.shared.toggleSideBySide(url) { openWindow(id: AppScene.design, value: url) }
+      }
+      .keyboardShortcut(shortcuts.shortcut(.sideBySide))
       .disabled(url == nil)
     }
   }

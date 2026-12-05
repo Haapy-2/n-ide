@@ -82,6 +82,8 @@ struct WorkspaceView: View {
     self.model = model
     self.role = role
     previewProject = nil
+    let hidden = ProjectWindowPlacement.shared.memory(for: model.store.layout.root).sidebarHidden(for: role)
+    _columnVisibility = State(initialValue: hidden ? .detailOnly : .all)
     guard role == .writing else { return }
     let ids = model.episodes.map(\.id)
     _selection = State(initialValue: EpisodeViewStates.shared.lastOpened(among: ids) ?? ids.first)
@@ -149,6 +151,17 @@ struct WorkspaceView: View {
       }
     }
     .frame(minWidth: 720, minHeight: 480)
+    .background {
+      if let model {
+        WindowPlacementProbe(folder: model.store.layout.root, role: role, sidebarHidden: sidebarHidden)
+      }
+    }
+    .onChange(of: columnVisibility) {
+      if let model {
+        ProjectWindowPlacement.shared.sidebarChanged(
+          columnVisibility == .detailOnly, folder: model.store.layout.root, role: role)
+      }
+    }
     .background(
       TrafficLightDrop(
         drop: sidebarStyle == .card && columnVisibility != .detailOnly ? SidebarCardBackground.topRowDrop : 0))
@@ -315,6 +328,12 @@ struct WorkspaceView: View {
         Task { await Self.finishClosing(model, saver: saver) }
       }
     }
+  }
+
+  private var sidebarHidden: Binding<Bool> {
+    Binding(
+      get: { columnVisibility == .detailOnly },
+      set: { hidden in withAnimation { columnVisibility = hidden ? .detailOnly : .all } })
   }
 
   private func toggleSidebar() {
