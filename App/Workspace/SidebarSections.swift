@@ -1,10 +1,8 @@
 import SwiftUI
 
-/// Sidebar split into sections, not tabs (decision 31·53): materials, plots, episodes, pictures from top to bottom.
-/// Every panel but the episode list starts closed.
-struct SidebarSections<Lore: View, Plots: View, Episodes: View, Images: View>: View {
-  @ViewBuilder let lore: Lore
-  @ViewBuilder let plots: Plots
+/// Writing window sidebar split into sections, not tabs (decision 53): episodes, then pictures below.
+/// Materials and plots live in the design window (decision 59). The picture panel starts closed.
+struct SidebarSections<Episodes: View, Images: View>: View {
   @ViewBuilder let episodes: Episodes
   @ViewBuilder let images: Images
 
@@ -13,8 +11,6 @@ struct SidebarSections<Lore: View, Plots: View, Episodes: View, Images: View>: V
   // `.layoutPriority` must stay the outermost modifier: a stack reads priority only from its direct child.
   var body: some View {
     VStack(spacing: 0) {
-      lore.layoutPriority(1)
-      plots.layoutPriority(1)
       episodes
         .frame(minHeight: 120, maxHeight: .infinity)
       SidebarPanel(

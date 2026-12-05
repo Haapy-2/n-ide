@@ -178,19 +178,72 @@ final class DocumentShelfModelTests: XCTestCase {
     XCTAssertTrue(scan.unused([name]).isEmpty)
   }
 
-  // MARK: - Editing a document with the episode autosaver (decision 58)
+  // MARK: - Editing a document in the design window's own saver (decisions 58·59)
 
   private func open(_ id: DocumentID, in model: ProjectModel, text: String) -> ManuscriptTextView {
+    open(id.bodyID, with: model.documentAutosaver, store: model.store, text: text)
+  }
+
+  private func open(_ id: EpisodeID, with saver: EpisodeAutosaver, store: ProjectStore, text: String) -> ManuscriptTextView {
     let textView = ManuscriptTextView.make()
     textView.replaceAllText(with: text)
-    model.autosaver.attach(textView)
-    model.autosaver.begin(episode: id.bodyID, version: try? model.store.readEpisodeVersion(id.bodyID))
+    saver.attach(textView)
+    saver.begin(episode: id, version: try? store.readEpisodeVersion(id))
     return textView
   }
 
   private func type(_ text: String, into textView: ManuscriptTextView, _ model: ProjectModel) {
+    type(text, into: textView, saver: model.documentAutosaver)
+  }
+
+  private func type(_ text: String, into textView: ManuscriptTextView, saver: EpisodeAutosaver) {
     textView.insertText(text, replacementRange: NSRange(location: textView.string.utf16.count, length: 0))
-    model.autosaver.textDidChange()
+    saver.textDidChange()
+  }
+
+  /// The writing window's episode and the design window's document are open at once; each saves to its own file.
+  func testEpisodeAndDocumentEditOpenSideBySide() async throws {
+    let model = try makeModel()
+    let episode = try await model.addEpisode()
+    let document = try await model.addDocument(.character, title: "한서윤", in: .lore, at: .init(parent: nil, index: 0))
+    let episodeView = open(episode, with: model.autosaver, store: store, text: try store.readEpisode(episode))
+    let documentView = open(document, in: model, text: "")
+
+    type("원고 VERIFY1", into: episodeView, saver: model.autosaver)
+    type("자료 VERIFY2", into: documentView, model)
+    type(" 더", into: episodeView, saver: model.autosaver)
+    await model.autosaver.flush()
+    await model.documentAutosaver.flush()
+
+    XCTAssertTrue(try store.readEpisode(episode).hasSuffix("원고 VERIFY1 더"))
+    XCTAssertEqual(try store.readLore(document), "자료 VERIFY2")
+  }
+
+  /// Closing the design window (alone, or with the writing window) finishes the document's last words (W2).
+  func testClosingDesignWindowSavesTheDocument() async throws {
+    let model = try makeModel()
+    let id = try await model.addDocument(.plot, title: "1부", in: .plots, at: .init(parent: nil, index: 0))
+    let textView = open(id, in: model, text: "")
+    type("닫기 직전 VERIFY", into: textView, model)
+
+    model.documentAutosaver.startFinishing()
+    await WorkspaceView.finishClosing(model, saver: model.documentAutosaver) { false }
+
+    XCTAssertEqual(try String(contentsOf: store.layout.plotMemoFile(id), encoding: .utf8), "닫기 직전 VERIFY")
+    XCTAssertFalse(model.documentAutosaver.hasUnsavedChanges)
+  }
+
+  /// A picture put into a document that isn't saved yet still counts as used, so cleanup won't trash it.
+  func testPictureScanCountsUnsavedDocumentText() async throws {
+    let model = try makeModel()
+    let name = "22222222-2222-2222-2222-222222222222.png"
+    let id = try await model.addDocument(.world, in: .lore, at: .init(parent: nil, index: 0))
+    let textView = open(id, in: model, text: "")
+    type("![](../images/\(name))", into: textView, model)
+
+    let scan = await model.scanImageUse()
+
+    XCTAssertTrue(scan.unused([name]).isEmpty)
   }
 
   /// Typing in an open materials document saves to `lore/`, never to `episodes/`, and a manual snapshot keeps it.
@@ -200,8 +253,8 @@ final class DocumentShelfModelTests: XCTestCase {
     let textView = open(id, in: model, text: "")
     type("이름: 한서윤 VERIFY", into: textView, model)
 
-    await model.autosaver.flush()
-    let snapshot = try await model.autosaver.takeManualSnapshot()
+    await model.documentAutosaver.flush()
+    let snapshot = try await model.documentAutosaver.takeManualSnapshot()
 
     XCTAssertEqual(try store.readLore(id), "이름: 한서윤 VERIFY")
     XCTAssertFalse(exists(store.layout.episodeFile(id.bodyID)))
@@ -220,12 +273,12 @@ final class DocumentShelfModelTests: XCTestCase {
     try await model.trashDocument(id, in: .plots)
     type(" 지운 뒤 입력", into: textView, model)
     try await Task.sleep(for: .milliseconds(200))
-    await model.autosaver.flush()
+    await model.documentAutosaver.flush()
 
     XCTAssertFalse(exists(store.layout.plotMemoFile(id)), "휴지통으로 보낸 플롯 메모가 다시 생기면 안 된다")
     let trashed = try FileManager.default.contentsOfDirectory(at: trash, includingPropertiesForKeys: nil)
     XCTAssertEqual(try trashed.map { try String(contentsOf: $0, encoding: .utf8) }, ["마지막 장면"])
-    XCTAssertFalse(model.autosaver.hasUnsavedChanges)
+    XCTAssertFalse(model.documentAutosaver.hasUnsavedChanges)
   }
 
   /// A format 2 note opens from `notes/`, its first save lands in `lore/`, and the old file stays.
@@ -241,7 +294,7 @@ final class DocumentShelfModelTests: XCTestCase {
 
     let textView = open(id, in: model, text: try store.readEpisode(id.bodyID))
     type(" 더함", into: textView, model)
-    await model.autosaver.flush()
+    await model.documentAutosaver.flush()
 
     XCTAssertEqual(try store.readLore(id), "옛 본문 더함")
     XCTAssertEqual(try String(contentsOf: store.layout.legacyNoteFile(id), encoding: .utf8), "옛 본문")

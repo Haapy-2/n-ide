@@ -1,6 +1,6 @@
 #!/bin/bash
 # 검증 도우미: 실제 앱을 사용자처럼 조작하기 전후의 준비와 정리.
-#   verify.sh launch            빌드 → 사용자 설정·클립보드 백업 → 새 검증 작품 생성 → 그 작품을 바로 연 앱 실행
+#   verify.sh launch [--with-lore]  빌드 → 사용자 설정·클립보드 백업 → 새 검증 작품 생성 → 그 작품을 바로 연 앱 실행
 #   verify.sh doctor            이 인스턴스를 조작해도 되는지 읽기만 하며 점검
 #   verify.sh evidence <이름>   검증 작품의 디스크 상태(본문 .md, project.json)를 증거 폴더로 복사
 #   verify.sh cleanup           우리가 띄운 앱만 끄고, 사용자 설정·클립보드를 되돌리고, 검증 작품을 지운다(증거는 남김)
@@ -50,6 +50,14 @@ launch() {
   swift run -c release --package-path "$ROOT/Packages/NovelCore" --scratch-path "$ROOT/build/spm" \
     make-dummy-novel "$PROJECT" 3 0 300 >"$RUN/dummy.log" 2>&1 \
     || { echo "✗ 검증 작품 생성 실패 · $RUN/dummy.log"; exit 1; }
+  # --with-lore: 인물 자료 "검증 인물" 하나(빈 문서)를 미리 넣는다. 설계 창 확인용, `+` 메뉴는 백그라운드로 못 연다
+  if [ "${1:-}" = "--with-lore" ]; then
+    local lore_id; lore_id=$(uuidgen | tr 'A-Z' 'a-z')
+    mkdir -p "$PROJECT/lore" && : >"$PROJECT/lore/$lore_id.md"
+    /usr/bin/python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["lore"]=[{"id":sys.argv[2],"title":"검증 인물","kind":"character"}]; json.dump(d,open(p,"w"),ensure_ascii=False,indent=2,sort_keys=True)' \
+      "$PROJECT/project.json" "$lore_id"
+    echo "✓ 인물 자료 넣음 lore/$lore_id.md"
+  fi
   # NOVEL_PERF_OPEN: 작품 선택 창을 건너뛰고 이 작품을 바로 연다(App/Perf/LaunchProbe.swift)
   # 창 복원을 끈다: perf.sh 등이 연 다른 작품(더미 500화) 창이 macOS 창 복원으로 대신 뜬 일이 있다(2026-11-20).
   NOVEL_PERF_OPEN="$PROJECT" nohup "$BIN" -ApplePersistenceIgnoreState YES >"$RUN/app.log" 2>&1 &
@@ -91,6 +99,7 @@ evidence() {
   local dest; dest="$EVIDENCE/$(date +%Y%m%d-%H%M%S)-$name"
   mkdir -p "$dest"
   cp -R "$PROJECT/episodes" "$PROJECT/project.json" "$dest/"
+  [ -d "$PROJECT/lore" ] && cp -R "$PROJECT/lore" "$dest/"
   echo "✓ 증거 저장 $dest"
 }
 
@@ -109,7 +118,7 @@ cleanup() {
 }
 
 case "${1:-}" in
-  launch) launch ;;
+  launch) launch "${2:-}" ;;
   doctor) doctor ;;
   evidence) evidence "${2:-}" ;;
   cleanup) cleanup ;;

@@ -14,6 +14,9 @@ final class ProjectModel {
   let store: ProjectStore
   @ObservationIgnored let queue: SaveQueue
   @ObservationIgnored let autosaver: EpisodeAutosaver
+  /// Materials documents and plot memos open in the design window. A saver follows one editor, and the design window's
+  /// editor lives beside the writing window's, so it gets its own saver on the same save queue (order kept).
+  @ObservationIgnored let documentAutosaver: EpisodeAutosaver
   @ObservationIgnored let counter: CharacterCounter
   /// Sidebar picture panel's "used in" index. Idle while the panel is closed.
   @ObservationIgnored let imageUsage: ImageUsageIndex
@@ -68,6 +71,7 @@ final class ProjectModel {
     countBoxes = Dictionary(
       project.episodes.map { ($0.id, EpisodeCountBox($0.characterCount)) }, uniquingKeysWith: { first, _ in first })
     autosaver = EpisodeAutosaver(store: store, queue: queue, delay: autosaveDelay)
+    documentAutosaver = EpisodeAutosaver(store: store, queue: queue, delay: autosaveDelay)
     store.bodies.update(from: project)
     counter = CharacterCounter(interval: countDelay)
     imageUsage = ImageUsageIndex(store: store)
@@ -87,6 +91,9 @@ final class ProjectModel {
       return self.project.episodes.contains { $0.id == id }
     }
     autosaver.backup = backup
+    documentAutosaver.episodeTitle = { [weak self] id in self?.bodyTitle(id) ?? "" }
+    documentAutosaver.projectTitle = { [weak self] in self?.project.title ?? "" }
+    documentAutosaver.backup = backup
   }
 
   var episodes: [EpisodeMeta] { project.episodes }
@@ -404,7 +411,8 @@ final class ProjectModel {
   /// Every body (unsaved text first), episodes in the Trash, notes and every snapshot, off the main thread.
   func scanImageUse() async -> ImageCleanup.Scan {
     let store = store
-    let texts = autosaver.searchTexts()
+    // A picture just put into an unsaved document must not count as unused.
+    let texts = autosaver.searchTexts().merging(documentAutosaver.searchTexts()) { episode, _ in episode }
     let trashed = Array(trashedEpisodeBodies.values) + trashedDocumentFiles.values.flatMap { $0 }
     return await Task.detached(priority: .userInitiated) {
       store.scanImageUse(liveTexts: texts, extraBodies: trashed)
@@ -734,9 +742,9 @@ final class ProjectModel {
     let store = store
     // Same order as an episode: save first so the Trash gets the latest text, refuse if it couldn't be saved,
     // and seal it so no save recreates the file at the old spot while it moves.
-    await autosaver.flush()
-    guard autosaver.pendingText(for: id.bodyID) == nil else { throw UnsavedEpisodeError() }
-    autosaver.seal(episode: id.bodyID)
+    await documentAutosaver.flush()
+    guard documentAutosaver.pendingText(for: id.bodyID) == nil else { throw UnsavedEpisodeError() }
+    documentAutosaver.seal(episode: id.bodyID)
     let moveToTrash = moveToTrash
     let files = await Task.detached { store.existingFiles(of: id, in: shelf) }.value
     var moved: [(original: URL, trashed: URL)] = []
@@ -749,10 +757,10 @@ final class ProjectModel {
       for pair in moved {
         try? await Task.detached { try FileManager.default.moveItem(at: pair.trashed, to: pair.original) }.value
       }
-      autosaver.unseal(episode: id.bodyID)
+      documentAutosaver.unseal(episode: id.bodyID)
       throw error
     }
-    autosaver.forget(episode: id.bodyID)
+    documentAutosaver.forget(episode: id.bodyID)
     record.trashed = moved
     trashedDocumentFiles[id] = moved.map(\.trashed)
     if let removed = DocumentTree.removing(id, from: documents(shelf)) { setDocuments(removed.items, in: shelf) }

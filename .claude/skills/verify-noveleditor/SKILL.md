@@ -16,6 +16,7 @@ Launch the real app (Debug build) on a small verification project, drive it like
 - **Run outside the sandbox** (Bash with sandbox disabled) — launch, cleanup, and `keys` alike. An app launched inside the sandbox dies when the command ends, and `keys` can't reach it.
 - Refuses if NovelEditor is already running. It may be the user's: never kill it, ask the user.
 - What it does: backs up user defaults (`com.haapy2.NovelEditor`) to `build/verify/defaults-backup.plist` and the clipboard (all items and types, via `clipboard.swift`) to `build/verify/clipboard-backup.plist` → `Scripts/build.sh` → creates `build/verify/run/검증 작품.novel` (3 episodes, ~300 chars each) → launches with `NOVEL_PERF_OPEN` so the picker is skipped. pid in `build/verify/run/app.pid`.
+- `launch --with-lore` also puts one empty character document "검증 인물" in `lore/` (for the design window, ⌘2: the `+` menu can't be opened in the background).
 - Ready when: `request_access` with `com.haapy2.NovelEditor`, then `app_screenshot` shows `1화 2화 3화` in the sidebar and the body (AXTextArea) on the right.
 
 ## Doctor

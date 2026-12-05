@@ -9,9 +9,9 @@ struct EpisodeCommands: Commands {
   var body: some Commands {
     let shortcuts = ShortcutStore.shared.settings
     CommandMenu("회차") {
-      Button(ShortcutCommand.newEpisode.title) { actions?.addEpisode() }
+      Button(ShortcutCommand.newEpisode.title) { actions?.addEpisode?() }
         .keyboardShortcut(shortcuts.shortcut(.newEpisode))
-        .disabled(actions == nil)
+        .disabled(actions?.addEpisode == nil)
 
       Divider()
 

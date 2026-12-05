@@ -1,13 +1,18 @@
 import NovelCore
 import SwiftUI
 
-/// Workspace for one project: glass sidebar (episode list) + opaque paper editor area.
+/// Workspace for one project: glass sidebar + opaque paper editor area.
+/// The writing window shows episodes and pictures; the design window shows materials and plots (PLAN ch.20 #0, decision 59).
+/// Both share this view so documents keep the editor, snapshots, conflict prompts and sidebar undo that episodes have.
 struct WorkspaceView: View {
   static let sidebarMinWidth: CGFloat = 200
+
+  enum Role { case writing, design }
 
   /// nil is for previews/snapshots: bodies aren't read and the list can't change.
   private let model: ProjectModel?
   private let previewProject: ProjectFile?
+  private let role: Role
   @AppStorage(AppSettingKey.sidebarSeesThroughWindow) private var sidebarSeesThroughWindow = true
   @AppStorage(AppSettingKey.sidebarStyle) private var sidebarStyle: SidebarStyle = .card
   @AppStorage(AppSettingKey.characterCountGoalBasis) private var goalBasis: CharacterCountBasis = .withSpaces
@@ -73,15 +78,18 @@ struct WorkspaceView: View {
   /// When this window comes to the front (key window), Settings shows this project's goal.
   @Environment(\.appearsActive) private var appearsActive
 
-  init(model: ProjectModel) {
+  init(model: ProjectModel, role: Role = .writing) {
     self.model = model
+    self.role = role
     previewProject = nil
+    guard role == .writing else { return }
     let ids = model.episodes.map(\.id)
     _selection = State(initialValue: EpisodeViewStates.shared.lastOpened(among: ids) ?? ids.first)
   }
 
   init(previewProject: ProjectFile) {
     model = nil
+    role = .writing
     self.previewProject = previewProject
     _selection = State(initialValue: previewProject.episodes.first?.id)
   }
@@ -90,6 +98,9 @@ struct WorkspaceView: View {
   private var sidebarIdealWidth: CGFloat { sidebarStyle == .card ? 248 : 240 }
 
   private var project: ProjectFile { model?.project ?? previewProject! }
+
+  /// Saver of this window's editor: one per editor, so the design window has its own (`ProjectModel.documentAutosaver`).
+  private var saver: EpisodeAutosaver? { model.map { role == .design ? $0.documentAutosaver : $0.autosaver } }
 
   /// What the editor shows: the open document's body, or the selected episode. Snapshots follow this.
   private var openBody: EpisodeID? { openDocument?.bodyID ?? selection }
@@ -114,16 +125,18 @@ struct WorkspaceView: View {
         .background(Color.paper)
         .overlay { ToastOverlay(center: toasts) }
         // Title and buttons attach to the editor-side toolbar. On the sidebar side only the sidebar width shows, cutting long titles.
-        .navigationTitle(project.title)
-        .navigationSubtitle(selectedEpisodeLabel)
+        .navigationTitle(role == .design ? designTitle : project.title)
+        .navigationSubtitle(role == .design ? "설계 · \(project.title)" : selectedEpisodeLabel)
         .toolbar {
-          ToolbarItem {
-            Button("새 회차", systemImage: "square.and.pencil") { addEpisode(after: selection) }
-              .disabled(model == nil)
-          }
-          ToolbarItem {
-            Button("작품 전체 검색", systemImage: "magnifyingglass") { openSearch() }
-              .disabled(model == nil)
+          if role == .writing {
+            ToolbarItem {
+              Button("새 회차", systemImage: "square.and.pencil") { addEpisode(after: selection) }
+                .disabled(model == nil)
+            }
+            ToolbarItem {
+              Button("작품 전체 검색", systemImage: "magnifyingglass") { openSearch() }
+                .disabled(model == nil)
+            }
           }
         }
     }
@@ -131,7 +144,7 @@ struct WorkspaceView: View {
       if let snapshotBrowser {
         SnapshotPanel(
           browser: snapshotBrowser, title: snapshotPanelTitle,
-          hasConflict: model?.autosaver.conflicts[snapshotBrowser.episodeID] != nil,
+          hasConflict: saver?.conflicts[snapshotBrowser.episodeID] != nil,
           imageNames: project.images, onClose: closeSnapshots, onRestore: restoreSnapshot)
       }
     }
@@ -184,8 +197,8 @@ struct WorkspaceView: View {
       Text("본문 파일을 휴지통으로 옮겨요. 휴지통에서 꺼내면 되살릴 수 있어요.")
     }
     .alert(conflictTitle, isPresented: isShowingConflict, presenting: readyConflict) { conflict in
-      Button("이 앱의 내용 쓰기") { Task { await model?.autosaver.keepAppVersion(conflict.episodeID) } }
-      Button("바깥에서 바뀐 내용 쓰기") { Task { await model?.autosaver.useDiskVersion(conflict.episodeID) } }
+      Button("이 앱의 내용 쓰기") { Task { await saver?.keepAppVersion(conflict.episodeID) } }
+      Button("바깥에서 바뀐 내용 쓰기") { Task { await saver?.useDiskVersion(conflict.episodeID) } }
     } message: { conflict in
       Text(conflictMessage(conflict))
     }
@@ -264,12 +277,10 @@ struct WorkspaceView: View {
       if snapshotBrowser?.episodeID != openBody { closeSnapshots() }
       if snapshotRequest?.episodeID != openBody { snapshotRequest = nil }
     }
-    // A trashed (or ⌘Z-removed) document closes; the last episode comes back so the editor isn't left empty.
+    // A trashed (or ⌘Z-removed) document closes.
     .onChange(of: model.map { [$0.project.lore, $0.project.plots] }) {
       guard let openDocument, model?.shelf(of: openDocument) == nil else { return }
       self.openDocument = nil
-      let ids = project.episodes.map(\.id)
-      selection = EpisodeViewStates.shared.lastOpened(among: ids) ?? ids.first
     }
     .onChange(of: project.episodes.map(\.id)) { old, new in
       (selection, marked) = Self.afterListChange(selection: selection, marked: marked, old: old, new: new) {
@@ -278,7 +289,7 @@ struct WorkspaceView: View {
     }
     // Finish pending saves on window close (a Task retains the saver, so saving completes even after the window is gone).
     // Text changed outside the app was loaded without asking; say so, with the way back to the text it replaced.
-    .onChange(of: model?.autosaver.lastReload) { _, reload in
+    .onChange(of: saver?.lastReload) { _, reload in
       guard let reload, reload.episodeID == openBody, snapshotBrowser == nil else { return }
       guard let snapshot = reload.snapshot else {
         toasts.show("바깥에서 고친 글을 불러왔어요. 그 전 글은 스냅샷으로 남기지 못했어요", systemImage: "exclamationmark.circle")
@@ -290,18 +301,18 @@ struct WorkspaceView: View {
         duration: .seconds(6))
     }
     .onChange(of: appearsActive, initial: true) {
-      if appearsActive, let model {
+      if appearsActive, role == .writing, let model {
         ActiveWorkspace.shared.activate(model, undoManager: undoManager)
         // Bodies or pictures may have changed outside the app meanwhile (no-op while the picture panel is closed).
         model.imageUsage.rescan(texts: model.autosaver.searchTexts())
       }
     }
     .onDisappear {
-      if let model { ActiveWorkspace.shared.deactivate(model) }
-      if let model {
+      if let model, let saver {
+        if role == .writing { ActiveWorkspace.shared.deactivate(model) }
         // Leave snapshot and save start now while the editor still exists; only waiting for completion is in the Task.
-        model.autosaver.startFinishing()
-        Task { await Self.finishClosing(model) }
+        saver.startFinishing()
+        Task { await Self.finishClosing(model, saver: saver) }
       }
     }
   }
@@ -336,12 +347,14 @@ struct WorkspaceView: View {
         },
         onShowReplaced: { showReplaced($0) },
         onClose: { closeSearch() })
+    } else if role == .design {
+      VStack(spacing: 0) {
+        documentShelf(.lore).layoutPriority(1)
+        documentShelf(.plots).layoutPriority(1)
+        Spacer(minLength: 0)
+      }
     } else {
       SidebarSections {
-        documentShelf(.lore)
-      } plots: {
-        documentShelf(.plots)
-      } episodes: {
         episodeList
       } images: {
         if let model {
@@ -363,7 +376,6 @@ struct WorkspaceView: View {
       onOpen: { id in
         guard openDocument != id else { return }
         openDocument = id
-        selection = nil
         focusEditorWhenShown = id.bodyID
       },
       onUndoCommand: { requestUndo(isRedo: $0) })
@@ -485,7 +497,7 @@ struct WorkspaceView: View {
   private var detail: some View {
     if let model, let id = openBody {
       EpisodeEditorPane(
-        autosaver: model.autosaver, counter: model.counter, episodeID: id,
+        autosaver: role == .design ? model.documentAutosaver : model.autosaver, counter: model.counter, episodeID: id,
         goal: project.episodes.first { $0.id == id }?.goal ?? 0,
         // Counts aren't read in body (reading them would recompute the whole workspace on every count change).
         knownCount: { openDocument == nil ? model.countBox(for: id).value : nil },
@@ -502,6 +514,10 @@ struct WorkspaceView: View {
           guard model.project.episodes.contains(where: { $0.id == id }) else { return }
           model.imageUsage.update(id, occurrences: occurrences)
         })
+    } else if role == .design {
+      Text(model == nil ? "" : "왼쪽에서 자료나 플롯을 골라 주세요.")
+        .font(.system(size: 13))
+        .foregroundStyle(.mutedInk)
     } else if project.episodes.isEmpty {
       EmptyStateView(message: "첫 회차를 추가해 주세요.", buttonTitle: "새 회차", action: model == nil ? nil : { addEpisode(after: nil) })
     } else {
@@ -514,6 +530,15 @@ struct WorkspaceView: View {
   private var actions: WorkspaceActions {
     // While the snapshot panel is open, commands that change body or title are blocked. The panel's "current" is the body and title at open time.
     let panelOpen = snapshotBrowser != nil
+    guard role == .writing else {
+      return WorkspaceActions(
+        saveNow: model.map { model in { saveNow(model) } },
+        saveWithSnapshot: model.map { model in { saveWithSnapshot(model) } },
+        takeSnapshot: openBody == nil || panelOpen ? nil : { takeSnapshot() },
+        showSnapshots: openBody == nil || panelOpen ? nil : { showSnapshots() },
+        toggleSidebar: toggleSidebar,
+        isSidebarVisible: columnVisibility != .detailOnly)
+    }
     return WorkspaceActions(
       addEpisode: { addEpisode(after: selection) },
       renameSelected: panelOpen ? nil : selection.map { id in { beginRename(id) } },
@@ -619,9 +644,10 @@ struct WorkspaceView: View {
   /// Failures and external-change conflicts are already reported by the status bar and dialogs, so no toast.
   private func saveNow(_ model: ProjectModel) {
     Task {
-      await model.autosaver.flush()
-      let hasConflict = selection.map { model.autosaver.conflicts[$0] != nil } ?? false
-      if model.autosaver.status == .idle, !hasConflict {
+      guard let saver else { return }
+      await saver.flush()
+      let hasConflict = openBody.map { saver.conflicts[$0] != nil } ?? false
+      if saver.status == .idle, !hasConflict {
         toasts.show("저장했어요")
       }
     }
@@ -631,11 +657,12 @@ struct WorkspaceView: View {
   /// If the text equals the last snapshot, just "저장했어요" without a snapshot.
   private func saveWithSnapshot(_ model: ProjectModel) {
     Task {
-      await model.autosaver.flush()
-      let hasConflict = selection.map { model.autosaver.conflicts[$0] != nil } ?? false
-      guard model.autosaver.status == .idle, !hasConflict else { return }
+      guard let saver else { return }
+      await saver.flush()
+      let hasConflict = openBody.map { saver.conflicts[$0] != nil } ?? false
+      guard saver.status == .idle, !hasConflict else { return }
       do {
-        if let snapshot = try await model.autosaver.takeManualSnapshot(skipIfUnchanged: true) {
+        if let snapshot = try await saver.takeManualSnapshot(skipIfUnchanged: true) {
           toasts.show("스냅샷 저장됨", action: memoAction(for: snapshot))
         } else {
           toasts.show("저장했어요")
@@ -655,10 +682,10 @@ struct WorkspaceView: View {
 
   /// Finish saving first, snapshot, then show the toast. The memo field appears only when "메모 달기" is pressed (to interrupt writing less).
   private func takeSnapshot() {
-    guard let model else { return }
+    guard let saver else { return }
     Task {
       do {
-        guard let snapshot = try await model.autosaver.takeManualSnapshot() else { return }
+        guard let snapshot = try await saver.takeManualSnapshot() else { return }
         toasts.show("스냅샷을 찍었어요", action: memoAction(for: snapshot))
       } catch {
         alertMessage = "스냅샷을 찍지 못했어요. \((error as? ProjectError)?.userMessage ?? error.localizedDescription)"
@@ -668,7 +695,7 @@ struct WorkspaceView: View {
 
   /// Before opening the panel, end editor composition and release focus. The current body is copied once here.
   private func showSnapshots(preferring preferredID: String? = nil) {
-    guard let model, let id = openBody, snapshotBrowser == nil, let editor = model.autosaver.beginPanel() else { return }
+    guard let model, let id = openBody, snapshotBrowser == nil, let editor = saver?.beginPanel() else { return }
     editorHadFocus = editor.hadFocus
     let browser = SnapshotBrowser(
       store: model.store, episodeID: id, currentText: editor.text, currentTitle: model.bodyTitle(id),
@@ -762,7 +789,7 @@ struct WorkspaceView: View {
   private func episodeShown(_ id: EpisodeID) {
     if focusEditorWhenShown == id, openBody == id {
       focusEditorWhenShown = nil
-      model?.autosaver.regainFocus()
+      saver?.regainFocus()
     }
     guard let request = snapshotRequest, request.episodeID == id, openBody == id else { return }
     snapshotRequest = nil
@@ -773,14 +800,14 @@ struct WorkspaceView: View {
     guard let browser = snapshotBrowser else { return }
     browser.cancel()
     snapshotBrowser = nil
-    model?.autosaver.endPanel(hadFocus: editorHadFocus)
+    saver?.endPanel(hadFocus: editorHadFocus)
   }
 
   /// Restore to the chosen snapshot and close the panel. The caret returns to the editor and "취소" appears in the status bar.
   private func restoreSnapshot() {
-    guard let model, let browser = snapshotBrowser else { return }
+    guard let model, let saver, let browser = snapshotBrowser else { return }
     Task {
-      let restored = await browser.restoreSelected(with: model.autosaver) { title in
+      let restored = await browser.restoreSelected(with: saver) { title in
         await model.renameEpisodes([browser.episodeID: title], reason: .restore, undoManager: undoManager)
         toasts.show("제목도 되돌렸어요", systemImage: "arrow.uturn.backward")
       }
@@ -790,8 +817,14 @@ struct WorkspaceView: View {
       search?.refresh()
       browser.cancel()
       snapshotBrowser = nil
-      model.autosaver.endPanel(hadFocus: true)
+      saver.endPanel(hadFocus: true)
     }
+  }
+
+  private var designTitle: String {
+    guard let openDocument, let model else { return "설계" }
+    let title = model.bodyTitle(openDocument.bodyID)
+    return title.isEmpty ? "제목 없음" : title
   }
 
   private var selectedEpisodeLabel: String {
@@ -914,11 +947,12 @@ struct WorkspaceView: View {
 
   /// Finish pending saves on window close. Ask if a manuscript or the episode list ultimately couldn't be written.
   static func finishClosing(
-    _ model: ProjectModel, retryProjectSave: @MainActor () -> Bool = SystemDialogs.retryProjectSaveOnClose
+    _ model: ProjectModel, saver: EpisodeAutosaver,
+    retryProjectSave: @MainActor () -> Bool = SystemDialogs.retryProjectSaveOnClose
   ) async {
-    await model.autosaver.finish()
+    await saver.finish()
     await model.saveCountsNow()
-    rescueUnsaved(model)
+    rescueUnsaved(model, saver: saver)
     // If the episode list (project.json) ultimately failed, ask whether to retry as at quit. Closing without asking would silently lose list changes.
     while model.autosaver.hasProjectWork(), retryProjectSave() {
       await model.finishProjectSaves()
@@ -927,12 +961,14 @@ struct WorkspaceView: View {
 
   /// If unsaved manuscripts remain after closing the window, ask whether to export elsewhere.
   /// If not exported, retain the saver so quit can ask again (if it vanished with the window, the manuscript would vanish too).
-  private static func rescueUnsaved(_ model: ProjectModel) {
-    let autosaver = model.autosaver
+  private static func rescueUnsaved(_ model: ProjectModel, saver autosaver: EpisodeAutosaver) {
     // Episodes intact in a conflict snapshot aren't manuscripts to export (same criterion as quit).
     guard autosaver.hasUnprotectedChanges else { return }
     // The project model vanishes with the window, so grab the title now.
-    let titles = Dictionary(model.episodes.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+    let documents = DocumentTree.documents(in: model.project.lore + model.project.plots)
+    let titles = Dictionary(
+      model.episodes.map { ($0.id, $0.title) } + documents.map { ($0.id.bodyID, $0.title) },
+      uniquingKeysWith: { first, _ in first })
     autosaver.episodeTitle = { titles[$0] ?? "" }
     if SystemDialogs.offerRescueOnClose(autosaver.unsavedManuscripts()) {
       autosaver.markRescued()
@@ -987,7 +1023,7 @@ struct WorkspaceView: View {
 
   /// One conflict to ask the user about, fully snapshotted.
   private var readyConflict: EpisodeAutosaver.Conflict? {
-    model?.autosaver.conflicts.values.first { $0.isReady }
+    saver?.conflicts.values.first { $0.isReady }
   }
 
   private var conflictTitle: String {

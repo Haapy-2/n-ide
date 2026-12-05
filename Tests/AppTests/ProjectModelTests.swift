@@ -420,7 +420,7 @@ final class ProjectModelTests: XCTestCase {
     await model.renameEpisodes([id: "바꾼 제목"], reason: .single)
 
     var asked = 0
-    await WorkspaceView.finishClosing(model) {
+    await WorkspaceView.finishClosing(model, saver: model.autosaver) {
       asked += 1
       // At the first prompt the user fixes the problem and chooses retry.
       try? FileManager.default.removeItem(at: projectFile)

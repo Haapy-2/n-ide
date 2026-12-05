@@ -31,7 +31,7 @@ final class WorkspaceSidebarTests: XCTestCase {
       window.close()
     }
     windows = []
-    for model in workspaces { await WorkspaceView.finishClosing(model) { false } }
+    for model in workspaces { await WorkspaceView.finishClosing(model, saver: model.autosaver) { false } }
     workspaces = []
     UserDefaults.standard.set(savedCollapsed, forKey: AppSettingKey.collapsedEpisodeGroups)
     try? FileManager.default.removeItem(at: folder)
