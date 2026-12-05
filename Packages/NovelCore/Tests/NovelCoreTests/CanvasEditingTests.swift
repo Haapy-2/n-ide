@@ -1,0 +1,124 @@
+import Foundation
+import Testing
+@testable import NovelCore
+
+/// Canvas editing (PLAN ch.20 #4, C9, C10) and where connectors are drawn.
+struct CanvasEditingTests {
+  private let a = CanvasObject(kind: .card, frame: CanvasRect(x: 0, y: 0, width: 100, height: 50), text: "가")
+  private let b = CanvasObject(kind: .card, frame: CanvasRect(x: 300, y: 0, width: 100, height: 50), text: "나")
+  private let c = CanvasObject(kind: .textBox, frame: CanvasRect(x: 0, y: 200, width: 100, height: 30), text: "다")
+
+  private func canvas() -> CanvasFile { CanvasFile(title: "x", objects: [a, b, c]) }
+
+  @Test func addPutsOnTopAndRefusesARepeatedID() {
+    var canvas = canvas()
+    let d = CanvasObject(kind: .card)
+    canvas.add(d)
+    canvas.add(d)
+    #expect(canvas.objects.map(\.id) == [a.id, b.id, c.id, d.id])
+  }
+
+  @Test func removingTakesAttachedConnectorsInOneStep() throws {
+    var canvas = canvas()
+    let abMade = canvas.connect(a.id, to: b.id)
+    let ab = try #require(abMade)
+    let bcMade = canvas.connect(b.id, to: c.id)
+    let bc = try #require(bcMade)
+    let free = CanvasObject(kind: .connector, start: .object(ab), end: .point(x: 5, y: 5))
+    canvas.add(free)
+    let before = canvas
+
+    let removed = canvas.remove([a.id])
+    #expect(removed == [a.id, ab, free.id], "선에 붙은 선까지 함께")
+    #expect(canvas.objects.map(\.id) == [b.id, c.id, bc])
+    canvas = before
+    #expect(canvas.object(free.id) != nil, "되돌리기는 이전 값 하나로")
+  }
+
+  @Test func connectRefusesSelfAndMissing() {
+    var canvas = canvas()
+    #expect(canvas.connect(a.id, to: a.id) == nil)
+    #expect(canvas.connect(a.id, to: .make()) == nil)
+    #expect(canvas.objects.count == 3)
+  }
+
+  @Test func moveFollowsGroupsAndMovesFreeEnds() {
+    var canvas = canvas()
+    canvas.group([a.id, c.id])
+    let picked = canvas.withGroups([a.id])
+    #expect(picked == [a.id, c.id])
+    let line = CanvasObject(kind: .connector, start: .object(b.id), end: .point(x: 10, y: 10))
+    canvas.add(line)
+    canvas.move(picked.union([line.id]), dx: 5, dy: -5)
+    #expect(canvas.object(a.id)?.frame.x == 5)
+    #expect(canvas.object(c.id)?.frame.y == 195)
+    #expect(canvas.object(b.id)?.frame.x == 300)
+    #expect(canvas.object(line.id)?.end == .point(x: 15, y: 5))
+    #expect(canvas.object(line.id)?.start == .object(b.id), "붙은 끝은 물체를 따라갈 뿐 그대로")
+
+    canvas.ungroup([c.id])
+    #expect(canvas.withGroups([a.id]) == [a.id])
+  }
+
+  @Test func moveAndResizeStayInRange() {
+    var canvas = canvas()
+    canvas.move([a.id], dx: 1e9, dy: 0)
+    #expect(canvas.object(a.id)?.frame.x == CanvasFile.coordinateLimit)
+    canvas.resize(b.id, to: CanvasRect(x: 0, y: 0, width: -10, height: 1e9))
+    #expect(canvas.object(b.id)?.frame.width == CanvasFile.minimumSize)
+    #expect(canvas.object(b.id)?.frame.height == CanvasFile.sizeLimit)
+  }
+
+  @Test func orderChangesKeepRelativeOrder() {
+    var canvas = canvas()
+    canvas.bringToFront([a.id, b.id])
+    #expect(canvas.objects.map(\.id) == [c.id, a.id, b.id])
+    canvas.sendToBack([b.id])
+    #expect(canvas.objects.map(\.id) == [b.id, c.id, a.id])
+  }
+
+  @Test func textEditKeepsEverythingElse() {
+    var canvas = canvas()
+    canvas.setText("한서윤이 돌아온다", of: a.id)
+    #expect(canvas.object(a.id)?.text == "한서윤이 돌아온다")
+    #expect(canvas.object(a.id)?.frame == a.frame)
+  }
+
+  // MARK: - Connector geometry
+
+  @Test func connectorEndsSitOnCardEdges() throws {
+    var canvas = canvas()
+    let abMade = canvas.connect(a.id, to: b.id)
+    let ab = try #require(abMade)
+    let line = try #require(canvas.object(ab))
+    let ends = try #require(canvas.endpoints(of: line))
+    #expect(ends.start == CanvasPoint(x: 100, y: 25))
+    #expect(ends.end == CanvasPoint(x: 300, y: 25))
+  }
+
+  @Test func rotatedCardEdgeIsFoundInItsOwnSpace() throws {
+    var rotated = a
+    rotated.rotation = 90
+    rotated.frame = CanvasRect(x: 0, y: 0, width: 100, height: 20)
+    let line = CanvasObject(kind: .connector, start: .object(rotated.id), end: .point(x: 50, y: 200))
+    let canvas = CanvasFile(objects: [rotated, line])
+    let ends = try #require(canvas.endpoints(of: line))
+    // Turned upright, the card reaches 50 below its center (10), so the line leaves it at y = 60.
+    #expect(abs(ends.start.x - 50) < 1e-9)
+    #expect(abs(ends.start.y - 60) < 1e-9)
+    #expect(ends.end == CanvasPoint(x: 50, y: 200))
+  }
+
+  @Test func connectorToAConnectorUsesItsMiddleAndAMissingEndHasNoLine() throws {
+    var canvas = canvas()
+    let abMade = canvas.connect(a.id, to: b.id)
+    let ab = try #require(abMade)
+    let toLine = CanvasObject(kind: .connector, start: .object(ab), end: .point(x: 200, y: 300))
+    canvas.add(toLine)
+    let ends = try #require(canvas.endpoints(of: toLine))
+    #expect(ends.start == CanvasPoint(x: 200, y: 25))
+
+    let dangling = CanvasObject(kind: .connector, start: .object(.make()), end: .point(x: 0, y: 0))
+    #expect(canvas.endpoints(of: dangling) == nil)
+  }
+}
