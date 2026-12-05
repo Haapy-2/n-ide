@@ -50,4 +50,12 @@ public struct ProjectLayout: Sendable {
   public func plotMemoFile(_ id: DocumentID) -> URL {
     plotFolder.appending(path: "\(id.rawValue).md", directoryHint: .notDirectory)
   }
+
+  public func canvasFile(_ id: DocumentID) -> URL {
+    plotFolder.appending(path: "\(id.rawValue).canvas.json", directoryHint: .notDirectory)
+  }
+
+  public func canvasBackupFile(_ id: DocumentID) -> URL {
+    plotFolder.appending(path: "\(id.rawValue).canvas.json.bak", directoryHint: .notDirectory)
+  }
 }

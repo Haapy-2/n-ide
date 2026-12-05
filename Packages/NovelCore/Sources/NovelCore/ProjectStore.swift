@@ -135,7 +135,7 @@ public struct ProjectStore: Sendable {
     return text
   }
 
-  private struct VersionHeader: Decodable {
+  struct VersionHeader: Decodable {
     let schemaVersion: Int
   }
 }

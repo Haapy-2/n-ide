@@ -14,6 +14,10 @@ extension ProjectError {
       "작품 정보(project.json)를 열 수 없어요. 파일 권한이나 iCloud 내려받기를 확인해 주세요. 아무것도 바꾸지 않았어요."
     case .newerSchemaVersion(let found, let supported):
       "더 새 버전의 앱으로 만든 작품이라 열 수 없어요(형식 \(found), 이 앱은 \(supported)까지). 파일은 그대로 두었어요."
+    case .corruptCanvas:
+      "캔버스 파일과 그 백업을 모두 읽을 수 없어 읽기 전용으로 열었어요. 파일은 그대로 두었어요."
+    case .unreadableCanvas:
+      "캔버스 파일을 열 수 없어요. 파일 권한이나 iCloud 내려받기를 확인해 주세요. 아무것도 바꾸지 않았어요."
     case .missingTextFile(let url):
       "본문 파일을 찾을 수 없어요: \(url.lastPathComponent)"
     case .notUTF8(let url):

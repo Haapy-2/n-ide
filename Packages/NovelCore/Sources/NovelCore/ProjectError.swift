@@ -11,6 +11,10 @@ public enum ProjectError: Error, Equatable, Sendable {
   case unreadableProjectFile(URL)
   /// Newer format than the app knows. Refuses to open without modifying it.
   case newerSchemaVersion(found: Int, supported: Int)
+  /// A canvas file and its backup are both broken. Nothing is written; the app shows it read-only (PLAN ch.20 C3).
+  case corruptCanvas(URL)
+  /// A canvas file is there but can't be opened (permissions, a cloud file not downloaded, L8). Nothing is changed.
+  case unreadableCanvas(URL)
   /// An episode or note body file is missing.
   case missingTextFile(URL)
   case notUTF8(URL)
