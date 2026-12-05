@@ -111,8 +111,6 @@ struct WorkspaceView: View {
     NavigationSplitView(columnVisibility: $columnVisibility) {
       sidebar
         .modifier(SidebarCardBackground(style: sidebarStyle))
-        .navigationSplitViewColumnWidth(min: Self.sidebarMinWidth, ideal: sidebarIdealWidth, max: 340)
-        .background(SidebarColumnWidth(minimum: Self.sidebarMinWidth, ideal: sidebarIdealWidth))
         .toolbar(removing: sidebarStyle == .card ? .sidebarToggle : nil)
         .toolbar {
           if sidebarStyle == .card {
@@ -121,6 +119,8 @@ struct WorkspaceView: View {
             SidebarToggleItem(isSidebarVisible: columnVisibility != .detailOnly, toggle: toggleSidebar)
           }
         }
+        // Must stay the last modifier of the column: `.background` or `.toolbar` outside it silently drops the limits.
+        .navigationSplitViewColumnWidth(min: Self.sidebarMinWidth, ideal: sidebarIdealWidth, max: 340)
     } detail: {
       detail
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -162,9 +162,6 @@ struct WorkspaceView: View {
           columnVisibility == .detailOnly, folder: model.store.layout.root, role: role)
       }
     }
-    .background(
-      TrafficLightDrop(
-        drop: sidebarStyle == .card && columnVisibility != .detailOnly ? SidebarCardBackground.topRowDrop : 0))
     // Making the window background a translucent material lets other apps and the desktop show through the floating glass sidebar.
     // The paper (editor area) is opaque paper color, so nothing shows through on the body side.
     .modifier(SeeThroughWindowBackground(isEnabled: sidebarSeesThroughWindow))

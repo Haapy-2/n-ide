@@ -17,8 +17,6 @@ struct SidebarToggleItem: ToolbarContent {
           .frame(width: 16, height: 16)
           .frame(width: 28, height: 28)
           .contentShape(Circle())
-          // Stays level with the lowered traffic lights. Padding, not offset, so the click area moves with the icon.
-          .padding(.top, isSidebarVisible ? SidebarCardBackground.topRowDrop * 2 : 0)
       }
       .buttonStyle(.plain)
       .foregroundStyle(Color.chromeText)

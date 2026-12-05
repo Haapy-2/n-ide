@@ -8,15 +8,20 @@ import XCTest
 @MainActor
 final class SidebarDividerTests: XCTestCase {
   func testCardSidebarHidesTheSplitDivider() throws {
-    XCTAssertEqual(try dividerAlphas(style: .card), [0, 0])
+    XCTAssertEqual(try dividers(style: .card).map { $0.layer?.mask != nil }, [true, true])
   }
 
   func testEdgeSidebarKeepsTheSplitDivider() throws {
-    XCTAssertEqual(try dividerAlphas(style: .edge), [1, 1])
+    XCTAssertEqual(try dividers(style: .edge).map { $0.layer?.mask != nil }, [false, false])
   }
 
-  /// Alpha of the divider and shadow views of a workspace window. Uses a throwaway defaults suite for the sidebar style.
-  private func dividerAlphas(style: SidebarStyle) throws -> [CGFloat] {
+  /// A fully transparent divider loses the resize cursor, so hiding must leave the alpha alone.
+  func testHiddenDividerKeepsItsAlpha() throws {
+    XCTAssertEqual(try dividers(style: .card).map(\.alphaValue), [1, 1])
+  }
+
+  /// Divider and shadow views of a workspace window once settled. Uses a throwaway defaults suite for the sidebar style.
+  private func dividers(style: SidebarStyle) throws -> [NSView] {
     let suite = "SidebarDividerTests.\(style.rawValue)"
     let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
     defaults.set(style.rawValue, forKey: AppSettingKey.sidebarStyle)
@@ -31,18 +36,18 @@ final class SidebarDividerTests: XCTestCase {
     window.contentView = NSHostingView(rootView: view)
     window.orderFront(nil)
 
-    let expected: CGFloat = style == .card ? 0 : 1
+    let hidden = style == .card
     let deadline = Date().addingTimeInterval(5)
-    var alphas: [CGFloat] = []
+    var found: [NSView] = []
     repeat {
       RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-      alphas = dividers(in: try XCTUnwrap(window.contentView)).map(\.alphaValue)
-    } while (alphas.isEmpty || alphas.contains { $0 != expected }) && Date() < deadline
-    return alphas
+      found = allDividers(in: try XCTUnwrap(window.contentView))
+    } while (found.isEmpty || found.contains { ($0.layer?.mask != nil) != hidden }) && Date() < deadline
+    return found
   }
 
-  private func dividers(in view: NSView) -> [NSView] {
+  private func allDividers(in view: NSView) -> [NSView] {
     let own = SplitDividerVisibility.dividerClassNames.contains(view.className) ? [view] : []
-    return own + view.subviews.flatMap { dividers(in: $0) }
+    return own + view.subviews.flatMap { allDividers(in: $0) }
   }
 }

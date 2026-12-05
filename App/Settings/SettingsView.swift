@@ -53,10 +53,10 @@ struct SettingsView: View {
       .background(TrafficLightOffsetReader { offset in
         layout = RowLayout(buttonOffset: TrafficLightOffsetReader.contentInset(for: offset))
       })
-      .navigationSplitViewColumnWidth(Self.sidebarWidth)
-      .background(SidebarColumnWidth(minimum: Self.sidebarWidth, ideal: Self.sidebarWidth))
       // The window has a fixed size, so the list never needs collapsing.
       .toolbar(removing: .sidebarToggle)
+      // Must stay the last modifier of the column: `.background` or `.toolbar` outside it silently drops the width.
+      .navigationSplitViewColumnWidth(Self.sidebarWidth)
     } detail: {
       switch section {
       case .general: GeneralSettingsPane()

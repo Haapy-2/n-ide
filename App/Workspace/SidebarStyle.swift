@@ -25,8 +25,6 @@ struct SidebarCardBackground: ViewModifier {
   private static let insets = EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 0)
   private static let cornerRadius: CGFloat = 12
   // Spacing measured from the mockup's `.sidebar`.
-  /// How far the traffic lights and the sidebar toggle sit below the toolbar centre
-  static let topRowDrop: CGFloat = 7
   /// Between the toolbar and the first section
   private static let contentTop: CGFloat = 10
   /// Under the last section: card inset 8 + inner padding 10

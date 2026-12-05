@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 /// Makes the split view's divider line next to the sidebar invisible (card style). SwiftUI has no setting for it, so the
-/// system's divider views are faded out. Transparent rather than removed: dragging the sidebar edge still resizes it.
+/// system's divider views are masked away. Not removed, and not `alphaValue = 0`: a fully transparent divider still drags
+/// but no longer shows the resize cursor.
 /// They are private classes matched by name; if a macOS update renames them the line only comes back (SidebarDividerTests).
 struct SplitDividerVisibility: NSViewRepresentable {
   let isHidden: Bool
@@ -48,9 +49,11 @@ struct SplitDividerVisibility: NSViewRepresentable {
 
     private func apply() {
       guard let splitView else { return }
-      let alpha: CGFloat = hidesDivider ? 0 : 1
       for view in splitView.subviews where SplitDividerVisibility.dividerClassNames.contains(view.className) {
-        if view.alphaValue != alpha { view.alphaValue = alpha }
+        view.wantsLayer = true
+        guard (view.layer?.mask != nil) != hidesDivider else { continue }
+        // An empty mask layer draws nothing of the view.
+        view.layer?.mask = hidesDivider ? CALayer() : nil
       }
     }
   }

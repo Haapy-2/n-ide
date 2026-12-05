@@ -15,8 +15,30 @@ final class SidebarWidthTests: XCTestCase {
     XCTAssertEqual(try sidebarWidth(style: .edge), 240)
   }
 
+  /// The limits are what stop a drag; they are lost when another modifier wraps the column width.
+  func testSidebarKeepsItsWidthLimits() throws {
+    for style in SidebarStyle.allCases {
+      XCTAssertEqual(try widths(style: style, draggingTo: [100, 900]), [WorkspaceView.sidebarMinWidth, 340], "\(style)")
+    }
+  }
+
   /// Width of the split view's first pane in a new workspace window with no saved split position.
   private func sidebarWidth(style: SidebarStyle) throws -> CGFloat {
+    try withSplitView(style: style) { $0.arrangedSubviews[0].frame.width }
+  }
+
+  /// Sidebar width after putting the divider at each position, as a drag would.
+  private func widths(style: SidebarStyle, draggingTo positions: [CGFloat]) throws -> [CGFloat] {
+    try withSplitView(style: style) { split in
+      positions.map { position in
+        split.setPosition(position, ofDividerAt: 0)
+        RunLoop.current.run(until: Date().addingTimeInterval(0.3))
+        return split.arrangedSubviews[0].frame.width
+      }
+    }
+  }
+
+  private func withSplitView<T>(style: SidebarStyle, _ body: (NSSplitView) -> T) throws -> T {
     let suite = "SidebarWidthTests.\(style.rawValue)"
     let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
     defaults.set(style.rawValue, forKey: AppSettingKey.sidebarStyle)
@@ -32,12 +54,12 @@ final class SidebarWidthTests: XCTestCase {
     window.orderFront(nil)
 
     let deadline = Date().addingTimeInterval(5)
-    var width: CGFloat = 0
+    var split: NSSplitView?
     repeat {
       RunLoop.current.run(until: Date().addingTimeInterval(0.05))
-      width = splitView(in: try XCTUnwrap(window.contentView))?.arrangedSubviews.first?.frame.width ?? 0
-    } while width < WorkspaceView.sidebarMinWidth && Date() < deadline
-    return width
+      split = splitView(in: try XCTUnwrap(window.contentView))
+    } while (split?.arrangedSubviews.first?.frame.width ?? 0) < WorkspaceView.sidebarMinWidth && Date() < deadline
+    return body(try XCTUnwrap(split))
   }
 
   private func splitView(in view: NSView) -> NSSplitView? {
