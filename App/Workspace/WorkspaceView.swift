@@ -313,20 +313,32 @@ struct WorkspaceView: View {
         action: .init(title: "그 전과 비교") { if openBody == reload.episodeID { showSnapshots(preferring: snapshot.id) } },
         duration: .seconds(6))
     }
-    .onChange(of: appearsActive, initial: true) {
-      if appearsActive, role == .writing, let model {
-        ActiveWorkspace.shared.activate(model, undoManager: undoManager)
-        // Bodies or pictures may have changed outside the app meanwhile (no-op while the picture panel is closed).
-        model.imageUsage.rescan(texts: model.autosaver.searchTexts())
-      }
+    .onChange(of: appearsActive, initial: true) { becameActive() }
+    .onDisappear { windowClosed() }
+  }
+
+  private func becameActive() {
+    guard appearsActive, let model else { return }
+    switch role {
+    case .writing:
+      ActiveWorkspace.shared.activate(model, undoManager: undoManager)
+      // Bodies or pictures may have changed outside the app meanwhile (no-op while the picture panel is closed).
+      model.imageUsage.rescan(texts: model.autosaver.searchTexts())
+    case .design:
+      // The canvas may have been changed on another device meanwhile (C5).
+      Task { await model.canvasSaver.checkDisk() }
     }
-    .onDisappear {
-      if let model, let saver {
-        if role == .writing { ActiveWorkspace.shared.deactivate(model) }
-        // Leave snapshot and save start now while the editor still exists; only waiting for completion is in the Task.
-        saver.startFinishing()
-        Task { await Self.finishClosing(model, saver: saver) }
-      }
+  }
+
+  private func windowClosed() {
+    guard let model, let saver else { return }
+    if role == .writing { ActiveWorkspace.shared.deactivate(model) }
+    // Leave snapshot and save start now while the editor still exists; only waiting for completion is in the Task.
+    saver.startFinishing()
+    let role = role
+    Task {
+      if role == .design { await model.canvasSaver.close() }
+      await Self.finishClosing(model, saver: saver)
     }
   }
 

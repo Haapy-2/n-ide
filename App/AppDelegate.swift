@@ -55,11 +55,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
   func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
     let autosavers = AutosaverRegistry.shared.all
-    guard autosavers.contains(where: \.hasWorkBeforeQuit) else { return .terminateNow }
+    let canvases = CanvasAutosaverRegistry.shared.all
+    guard autosavers.contains(where: \.hasWorkBeforeQuit) || canvases.contains(where: \.hasWorkBeforeQuit) else {
+      return .terminateNow
+    }
     Task { @MainActor in
+      guard await finishCanvasesBeforeQuit(canvases) else {
+        sender.reply(toApplicationShouldTerminate: false)
+        return
+      }
       sender.reply(toApplicationShouldTerminate: await finishBeforeQuit(autosavers))
     }
     return .terminateLater
+  }
+
+  /// Save and snapshot open canvases (decision 60). If one still couldn't be saved, ask: retry / quit anyway / cancel.
+  private func finishCanvasesBeforeQuit(_ canvases: [CanvasAutosaver]) async -> Bool {
+    while true {
+      for canvas in canvases { await canvas.leave() }
+      guard canvases.contains(where: \.hasUnsavedChanges) else { return true }
+      let alert = NSAlert()
+      alert.alertStyle = .critical
+      alert.messageText = "플롯 캔버스를 저장하지 못했어요"
+      alert.informativeText = "지금 끄면 마지막으로 고친 카드·선이 사라질 수 있어요. 디스크 공간과 작품 폴더 권한을 확인한 뒤 다시 시도해 주세요."
+      alert.addButton(withTitle: "다시 시도")
+      alert.addButton(withTitle: "그래도 종료")
+      alert.addButton(withTitle: "취소")
+      switch alert.runModal() {
+      case .alertFirstButtonReturn: continue
+      case .alertSecondButtonReturn: return true
+      default: return false
+      }
+    }
   }
 
   /// Decide whether to finish pending saves and quit. If saving ultimately failed, ask: retry / export / quit anyway / cancel.

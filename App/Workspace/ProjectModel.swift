@@ -17,6 +17,8 @@ final class ProjectModel {
   /// Materials documents and plot memos open in the design window. A saver follows one editor, and the design window's
   /// editor lives beside the writing window's, so it gets its own saver on the same save queue (order kept).
   @ObservationIgnored let documentAutosaver: EpisodeAutosaver
+  /// The design window's open canvas (PLAN ch.20 #5).
+  @ObservationIgnored let canvasSaver: CanvasAutosaver
   @ObservationIgnored let counter: CharacterCounter
   /// Sidebar picture panel's "used in" index. Idle while the panel is closed.
   @ObservationIgnored let imageUsage: ImageUsageIndex
@@ -72,6 +74,7 @@ final class ProjectModel {
       project.episodes.map { ($0.id, EpisodeCountBox($0.characterCount)) }, uniquingKeysWith: { first, _ in first })
     autosaver = EpisodeAutosaver(store: store, queue: queue, delay: autosaveDelay)
     documentAutosaver = EpisodeAutosaver(store: store, queue: queue, delay: autosaveDelay)
+    canvasSaver = CanvasAutosaver(store: store, queue: queue)
     store.bodies.update(from: project)
     counter = CharacterCounter(interval: countDelay)
     imageUsage = ImageUsageIndex(store: store)

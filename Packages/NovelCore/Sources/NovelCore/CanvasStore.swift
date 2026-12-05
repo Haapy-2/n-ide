@@ -1,5 +1,19 @@
 import Foundation
 
+public enum CanvasWrite: Equatable, Sendable {
+  /// The bytes now on disk.
+  case written(Data)
+  /// The file isn't what the app last saw; nothing was written.
+  case changedOnDisk
+}
+
+public enum CanvasOnDisk: Equatable, Sendable {
+  case missing
+  case corrupt
+  /// Repaired for showing; the bytes are the file as it is.
+  case canvas(CanvasFile, Data)
+}
+
 /// How a canvas was read.
 public enum CanvasOpen: Equatable, Sendable {
   /// No file yet: a new, empty canvas. Nothing is written until the first save.
@@ -41,25 +55,49 @@ extension ProjectStore {
   /// Save a canvas atomically, keeping the current valid file as `.canvas.json.bak` first.
   /// Refuses to replace a newer-format or unreadable file, and keeps a broken one as `.broken-<time>` instead of replacing it.
   public func writeCanvas(_ canvas: CanvasFile, id: DocumentID) throws {
+    _ = try writeCanvas(canvas, id: id, ifDiskIs: nil, checkingDisk: false)
+  }
+
+  /// As `writeCanvas`, but writes only if the valid file on disk still has `baseline`'s bytes (what the app last read or wrote),
+  /// so a change made outside the app (iPad, iCloud, C5) is never overwritten unseen. A missing or broken file is no such change.
+  public func writeCanvas(_ canvas: CanvasFile, id: DocumentID, ifDiskIs baseline: Data?) throws -> CanvasWrite {
+    try writeCanvas(canvas, id: id, ifDiskIs: baseline, checkingDisk: true)
+  }
+
+  private func writeCanvas(_ canvas: CanvasFile, id: DocumentID, ifDiskIs baseline: Data?, checkingDisk: Bool) throws
+    -> CanvasWrite
+  {
     let file = layout.canvasFile(id)
     // Only the header is read: a save runs often, and the header parse already fails on broken JSON.
     switch try Self.readHeader(at: file) {
     case .valid(let data):
+      if checkingDisk, data != baseline { return .changedOnDisk }
       try? AtomicFile.write(data, to: layout.canvasBackupFile(id))
     case .missing:
       try createFolderInsideProject(layout.plotFolder)
     case .corrupt:
       try setAside(file)
     }
-    try writeCanvasFile(canvas, to: file)
+    return .written(try writeCanvasFile(canvas, to: file))
   }
 
-  private func writeCanvasFile(_ canvas: CanvasFile, to file: URL) throws {
-    let encoder = JSONEncoder()
-    // Fixed key order for clean diffs; not indented, since a large canvas is written often.
-    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+  /// The canvas on disk as it is, without repairing or writing anything (for checking outside changes).
+  public func canvasOnDisk(_ id: DocumentID) throws -> CanvasOnDisk {
+    switch try Self.readHeader(at: layout.canvasFile(id)) {
+    case .valid(let data):
+      guard let canvas = try? JSONDecoder().decode(CanvasFile.self, from: data) else { return .corrupt }
+      return .canvas(canvas.repaired().canvas, data)
+    case .missing: return .missing
+    case .corrupt: return .corrupt
+    }
+  }
+
+  @discardableResult
+  private func writeCanvasFile(_ canvas: CanvasFile, to file: URL) throws -> Data {
     do {
-      try AtomicFile.write(try encoder.encode(canvas), to: file)
+      let data = try canvas.diskData()
+      try AtomicFile.write(data, to: file)
+      return data
     } catch let error as ProjectError {
       throw error
     } catch {

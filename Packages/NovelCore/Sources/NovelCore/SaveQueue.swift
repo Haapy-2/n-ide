@@ -6,6 +6,7 @@ public enum SaveTarget: Hashable, Sendable {
   case episode(EpisodeID)
   case lore(DocumentID)
   case plotMemo(DocumentID)
+  case canvas(DocumentID)
 }
 
 public enum SaveOutcome: Equatable, Sendable {

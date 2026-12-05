@@ -59,7 +59,7 @@ NovelEditor.xcodeproj  Xcode 프로젝트
 App/                 앱 소스: 화면(SwiftUI)과 편집기(AppKit)
   Picker/            작품 선택 창
   Workspace/         작업 공간 창 (사이드바, 편집 영역)
-  Design/            설계 창 (자료·플롯, 작품마다 하나, ⌘2)
+  Design/            설계 창 (자료·플롯, 작품마다 하나, ⌘2), 캔버스 저장기
   Settings/          설정 창 (⌘,)
   Editor/            원고 편집기 (NSTextView)
   Images/            사이드바 그림 칸, 쓰인 회차 색인, 썸네일, 안 쓰는 그림 정리

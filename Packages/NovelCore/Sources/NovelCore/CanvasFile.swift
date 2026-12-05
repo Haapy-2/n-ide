@@ -38,6 +38,14 @@ public struct CanvasFile: Codable, Equatable, Sendable {
     try container.encode(objects, forKey: .objects)
   }
 
+  /// The bytes written to `.canvas.json` and to canvas snapshots: fixed key order for clean diffs, not indented since a large
+  /// canvas is written often.
+  public func diskData() throws -> Data {
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+    return try encoder.encode(self)
+  }
+
   public static func == (lhs: Self, rhs: Self) -> Bool {
     lhs.schemaVersion == rhs.schemaVersion && lhs.title == rhs.title && lhs.objects == rhs.objects
   }

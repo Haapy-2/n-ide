@@ -55,6 +55,11 @@ public struct ProjectLayout: Sendable {
     plotFolder.appending(path: "\(id.rawValue).canvas.json", directoryHint: .notDirectory)
   }
 
+  /// Canvas snapshots sit beside episode snapshots; plot IDs never equal episode IDs, and these aren't `.md`.
+  public func canvasSnapshotFolder(_ id: DocumentID) -> URL {
+    snapshotsFolder.appending(path: id.rawValue, directoryHint: .isDirectory)
+  }
+
   public func canvasBackupFile(_ id: DocumentID) -> URL {
     plotFolder.appending(path: "\(id.rawValue).canvas.json.bak", directoryHint: .notDirectory)
   }

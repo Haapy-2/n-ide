@@ -193,6 +193,7 @@ NovelEditor/                 저장소 루트 (Claude Code 프로젝트 폴더)
     <고유ID>.canvas.json  캔버스(따로 `schemaVersion`, 키 정렬, 물체 배열 순서 = 앞뒤 순서). 저장 전 정상 파일은 `.canvas.json.bak`, 깨진 파일은 `.broken-<시각>`으로 남김 (PLAN 20장 2·5번)
   notes/               형식 2까지의 설정 노트. 형식 3은 같은 ID의 자료 문서로 읽고, 처음 저장할 때 `lore/`에 쓴다(옛 파일은 지우지 않음)
   snapshots/
+    <플롯ID>/<시각>-<종류>.canvas.json  캔버스 스냅샷(떠날 때·충돌·바깥 내용, 캔버스 JSON 그대로. 결정 60)
     <회차ID>/<시각>-<종류>.md  회차별 버전 스냅샷. 시각은 세계 표준시(UTC) `yyyyMMdd-HHmmssZ`라 기기 시간대가 바뀌어도 순서가 그대로(옛 이름은 Z 없이 그 기기 시각)
 ```
 
