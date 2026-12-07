@@ -236,7 +236,7 @@ struct WorkspaceView: View {
             Task {
               switch await model.makeEditedCopy(of: request.fileName, edit: edit) {
               case .success(let copy): request.place(copy)
-              case .failure(let failure): toasts.show(failure.notice, systemImage: "exclamationmark.circle")
+              case .failure(let failure): toasts.show(failure.notice, systemImage: Toast.failureImage)
               }
             }
           })
@@ -303,7 +303,7 @@ struct WorkspaceView: View {
     .onChange(of: saver?.lastReload) { _, reload in
       guard let reload, reload.episodeID == openBody, snapshotBrowser == nil else { return }
       guard let snapshot = reload.snapshot else {
-        toasts.show("바깥에서 고친 글을 불러왔어요. 그 전 글은 스냅샷으로 남기지 못했어요", systemImage: "exclamationmark.circle")
+        toasts.show("바깥에서 고친 글을 불러왔어요. 그 전 글은 스냅샷으로 남기지 못했어요", systemImage: Toast.failureImage)
         return
       }
       toasts.show(
@@ -535,7 +535,7 @@ struct WorkspaceView: View {
         knownCount: { openDocument == nil ? model.countBox(for: id).value : nil },
         reveal: reveal,
         onShown: { episodeShown($0) },
-        onNotice: { toasts.show($0, systemImage: "exclamationmark.circle") },
+        onNotice: { toasts.show($0, systemImage: Toast.failureImage) },
         onImagesAdded: {
           model.addImageNames($0)
           model.imageUsage.refreshFiles()
@@ -637,7 +637,7 @@ struct WorkspaceView: View {
       do {
         plan = try await model.serialExportPlan(numbers: range)
       } catch {
-        toasts.show(error.localizedDescription, systemImage: "exclamationmark.circle")
+        toasts.show(error.localizedDescription, systemImage: Toast.failureImage)
         return
       }
       guard plan.missing.isEmpty || SystemDialogs.confirmMissingPictures(plan.missing.map(\.label)),
@@ -655,7 +655,7 @@ struct WorkspaceView: View {
           "연재용으로 내보냈어요", systemImage: "square.and.arrow.up",
           action: Toast.Action(title: "Finder에서 보기") { SystemDialogs.revealInFinder(url) })
       case .failure(let failure):
-        toasts.show(failure.notice, systemImage: "exclamationmark.circle")
+        toasts.show(failure.notice, systemImage: Toast.failureImage)
       }
     }
   }
@@ -665,7 +665,7 @@ struct WorkspaceView: View {
       let result = await model.trashImages(files, actionName: ImageCleanupSheet.actionName, undoManager: undoManager)
       // The editor keeps its own undo, so ⌘Z there never reaches this; the toast is the way back.
       toasts.show(
-        ImageCleanupSheet.notice(result), systemImage: result.moved > 0 ? "trash" : "exclamationmark.circle",
+        ImageCleanupSheet.notice(result), systemImage: result.moved > 0 ? "trash" : Toast.failureImage,
         action: result.moved == 0 ? nil : .init(title: "되돌리기") {
           if undoManager?.undoActionName == ImageCleanupSheet.actionName { undoManager?.undo() }
         })

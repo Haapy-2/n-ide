@@ -122,7 +122,7 @@ struct ImagePanelHost: View {
     trashing = nil
     // The menu was built from the panel's last look; a line may have appeared since (another window, an undo).
     guard model.imageUsage.uses(of: row.fileName).isEmpty else {
-      toasts.show("그 사이 원고에 쓰여서 옮기지 않았어요", systemImage: "exclamationmark.circle")
+      toasts.show("그 사이 원고에 쓰여서 옮기지 않았어요", systemImage: Toast.failureImage)
       return
     }
     Task {
@@ -130,11 +130,11 @@ struct ImagePanelHost: View {
         try await model.trashImage(fileName: row.fileName, undoManager: undoManager)
         toasts.show("휴지통으로 옮겼어요", systemImage: "trash")
       } catch let error as ImageInUse {
-        toasts.show(Self.keptNotice(error.place), systemImage: "exclamationmark.circle")
+        toasts.show(Self.keptNotice(error.place), systemImage: Toast.failureImage)
       } catch is ImageScanIncomplete {
-        toasts.show("읽지 못한 원고나 스냅샷이 있어서 옮기지 않았어요", systemImage: "exclamationmark.circle")
+        toasts.show("읽지 못한 원고나 스냅샷이 있어서 옮기지 않았어요", systemImage: Toast.failureImage)
       } catch {
-        toasts.show("휴지통으로 옮기지 못했어요. 파일은 그대로예요.", systemImage: "exclamationmark.circle")
+        toasts.show("휴지통으로 옮기지 못했어요. 파일은 그대로예요.", systemImage: Toast.failureImage)
       }
     }
   }
@@ -155,7 +155,7 @@ struct ImagePanelHost: View {
       let metas = results.compactMap { try? $0.get().meta }
       if !metas.isEmpty { model.addImageNames(metas) }
       model.imageUsage.refreshFiles()
-      if let notice = ImageImporter.failureNotice(results) { toasts.show(notice, systemImage: "exclamationmark.circle") }
+      if let notice = ImageImporter.failureNotice(results) { toasts.show(notice, systemImage: Toast.failureImage) }
     }
   }
 
@@ -171,7 +171,7 @@ struct ImagePanelHost: View {
         Result { () throws(ImageImporter.Failure) in try ImageImporter.write(.file(url), to: store) }
       }.value
       guard case .success(let imported) = result else {
-        if let notice = ImageImporter.failureNotice([result]) { toasts.show(notice, systemImage: "exclamationmark.circle") }
+        if let notice = ImageImporter.failureNotice([result]) { toasts.show(notice, systemImage: Toast.failureImage) }
         return
       }
       guard imported.fileName != row.fileName else { return }
@@ -198,7 +198,7 @@ struct ImagePanelHost: View {
       switch await model.makeEditedCopy(of: row.fileName, edit: edit) {
       case .success(let made): copy = made
       case .failure(let failure):
-        toasts.show(failure.notice, systemImage: "exclamationmark.circle")
+        toasts.show(failure.notice, systemImage: Toast.failureImage)
         return
       }
       let candidates = Array(Set(model.imageUsage.uses(of: row.fileName).map(\.episodeID)))
@@ -227,7 +227,7 @@ struct ImagePanelHost: View {
     // Episodes other than the open one were rewritten on disk, which the live index doesn't see.
     model.imageUsage.rescan(texts: model.autosaver.searchTexts())
     guard report.count > 0 else {
-      toasts.show(parts.joined(separator: " · "), systemImage: "exclamationmark.circle")
+      toasts.show(parts.joined(separator: " · "), systemImage: Toast.failureImage)
       return
     }
     if registers { registerSwap(name: name, from: new, to: old, lines: report.changed, undoing: true) }

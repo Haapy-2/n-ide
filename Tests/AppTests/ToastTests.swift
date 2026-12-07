@@ -60,4 +60,20 @@ final class ToastTests: XCTestCase {
     center.performAction()
     XCTAssertEqual(count, 1, "닫힌 뒤에는 다시 실행되지 않는다")
   }
+
+  /// Decision 61: a failure toast stays until clicked or replaced, even after the mouse leaves.
+  func testFailureToastStaysUntilClosed() async throws {
+    let center = ToastCenter(duration: short)
+    center.show("저장하지 못했어요", systemImage: Toast.failureImage)
+    center.setHovering(true)
+    center.setHovering(false)
+    try await Task.sleep(for: .milliseconds(600))
+    XCTAssertEqual(center.current?.message, "저장하지 못했어요", "실패 알림은 저절로 닫히지 않는다")
+    center.show("저장했어요")
+    try await Task.sleep(for: .milliseconds(600))
+    XCTAssertNil(center.current, "다음 알림이 오면 실패 알림은 바뀌고, 새 알림은 평소처럼 닫힌다")
+    center.show("저장하지 못했어요", systemImage: Toast.failureImage)
+    center.dismiss()
+    XCTAssertNil(center.current)
+  }
 }

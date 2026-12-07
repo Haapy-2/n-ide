@@ -9,6 +9,9 @@ struct Toast: Identifiable {
     let perform: () -> Void
   }
 
+  /// Failure icon. A failure toast doesn't close by itself: read too late, the writer wouldn't know what failed.
+  static let failureImage = "exclamationmark.circle"
+
   let id = UUID()
   let message: String
   /// Gray monochrome SF Symbol name.
@@ -18,10 +21,13 @@ struct Toast: Identifiable {
   var secondAction: Action?
   /// nil uses the toast duration setting. Big operations with an undo button stay longer.
   var duration: Duration?
+
+  var staysUntilClosed: Bool { systemImage == Self.failureImage }
 }
 
 /// One per window. Only one shows at a time; a new notice replaces the previous immediately (no stacking).
 /// Disappears after the "toast duration" setting (default 2 s); while hovered it waits, and restarts counting when the mouse leaves.
+/// A failure toast stays until clicked or replaced.
 @MainActor
 @Observable
 final class ToastCenter {
@@ -76,7 +82,8 @@ final class ToastCenter {
   private func scheduleDismiss() {
     dismissTask?.cancel()
     dismissTask = nil
-    guard !isHovering, let id = current?.id else { return }
+    guard !isHovering, let toast = current, !toast.staysUntilClosed else { return }
+    let id = toast.id
     let duration = fixedDuration ?? current?.duration ?? Self.storedDuration()
     dismissTask = Task {
       try? await Task.sleep(for: duration)
@@ -98,6 +105,8 @@ struct ToastOverlay: View {
         ToastView(
           toast: toast, onAction: { center.performAction() }, onSecondAction: { center.performAction(second: true) })
           .onHover { center.setHovering($0) }
+          .onTapGesture { if toast.staysUntilClosed { center.dismiss() } }
+          .accessibilityAction(named: "닫기") { center.dismiss() }
           .id(toast.id)
           .transition(.opacity.combined(with: .offset(y: -6)))
       }

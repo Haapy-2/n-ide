@@ -185,7 +185,9 @@ struct SearchPanel: View {
           onReplaced(report)
         }
       }
+      // Cancel is the default so a second ↩ carried over from the `바꿀 말` field doesn't replace hundreds of places at once.
       Button("취소", role: .cancel) { replace.cancel() }
+        .keyboardShortcut(.defaultAction)
     } message: { pending in
       Text(pending.message)
     }

@@ -203,7 +203,7 @@ struct DocumentShelfHost: View {
           UserDefaults.standard.set(true, forKey: expandedKey)
           selection = id
         } catch {
-          toasts.show("만들지 못했어요. \(error.localizedDescription)", systemImage: "exclamationmark.circle")
+          toasts.show("만들지 못했어요. \(error.localizedDescription)", systemImage: Toast.failureImage)
         }
       }
     }
@@ -223,7 +223,7 @@ struct DocumentShelfHost: View {
           },
           duration: .seconds(5))
       } catch {
-        toasts.show("휴지통으로 옮기지 못했어요. 아무것도 바꾸지 않았어요. \(error.localizedDescription)", systemImage: "exclamationmark.circle")
+        toasts.show("휴지통으로 옮기지 못했어요. 아무것도 바꾸지 않았어요. \(error.localizedDescription)", systemImage: Toast.failureImage)
       }
     }
   }
