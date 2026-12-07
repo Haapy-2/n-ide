@@ -17,7 +17,7 @@
 
 **14-3 접근성 보강 마무리 끝(2026-12-08)**: PR #5가 맥에서 빌드·테스트 통과(앱 431개·NovelCore 371개). 결정 61 실패 토스트(`Toast.failureImage`)는 누르거나 다음 토스트가 올 때까지 남음, 결정 62 `모두 바꾸기` 확인 창 기본 버튼 `취소`(실제 앱에서 ↩ 두 번 → 안 바뀜 확인). 남은 것은 사용자 손 확인 [checklist-manual.md](checklist-manual.md) "접근성 보강". 결정 63(빠른 이동 창)은 14단계 뒤, 64(키보드 길)는 15-2d에.
 
-**15-2d 설계 창 캔버스 칸 코드 끝(2026-12-08, 실제 앱 확인 남음)**: 플롯을 고르면 캔버스, 툴바 `캔버스 | 메모`(결정 77). 자리: `App/Design/CanvasPane.swift`(열린 상태·알림·충돌·메뉴 명령), `CanvasBoard.swift`(그리기·마우스·키보드, 임시), `CanvasObjectView.swift`, `CanvasEditSession.swift`(⌘Z: 편집 전 캔버스를 통째 보관, 끌기 한 번이 한 단계, 다른 플롯·바깥 다시 읽기면 기록 비움), `CanvasConnectSheet.swift`, `CanvasCommands.swift`(캔버스 메뉴), 카드 글 칸 `App/Editor/CardTextEditor.swift`(자기 실행 취소, 끝날 때만 모델에 씀). 열고 닫기는 `WorkspaceView.canvasPlot`·`canvasChain`(차례대로), 편집기에서 캔버스로 갈 때 `show(document:page:)`가 먼저 `leaveEpisode`. 색 토큰 `canvasCard`·`canvasLine`.
+**15-2d 설계 창 캔버스 칸 끝(2026-12-08, 실제 앱 확인함, ⌫만 안 됨)**: 플롯을 고르면 캔버스, 툴바 `캔버스 | 메모`(결정 77). 자리: `App/Design/CanvasPane.swift`(열린 상태·알림·충돌·메뉴 명령), `CanvasBoard.swift`(그리기·마우스·키보드, 임시), `CanvasObjectView.swift`, `CanvasEditSession.swift`(⌘Z: 편집 전 캔버스를 통째 보관, 끌기 한 번이 한 단계, 다른 플롯·바깥 다시 읽기면 기록 비움), `CanvasConnectSheet.swift`, `CanvasCommands.swift`(캔버스 메뉴), 카드 글 칸 `App/Editor/CardTextEditor.swift`(자기 실행 취소, 끝날 때만 모델에 씀). 열고 닫기는 `WorkspaceView.canvasPlot`·`canvasChain`(차례대로), 편집기에서 캔버스로 갈 때 `show(document:page:)`가 먼저 `leaveEpisode`. 색 토큰 `canvasCard`·`canvasLine`.
 
 14-1 ⑥ 끝(2026-11-30): 삽화(14-1)는 ① ~ ⑥ 모두 끝. 지금은 **버그 가능성 더 찾아 고치기**(사용자 "알아서 버그 가능성 찾아서 고쳐"): 그림 바꾸기 대소문자, 읽을 수 없는 `project.json`, 휴지통으로 옮기는 사이 자동 저장이 파일을 다시 만들던 것(`EpisodeAutosaver.seal`), 열린 작품 폴더 이름을 바꾸면 옛 경로에 빈 작품 폴더가 다시 생기던 것은 고침. 저장·검색·외부 변경·그림 색인·스냅샷 정리는 읽었고 새로 찾은 것 없음. 남은 추정은 PLAN 18장 1번. 버그 찾기는 여기서 멈추고 **15-1 진행 중**(사용자 "플롯 만드는 작업도 해", 결정 58). 15-1a(형식 3)·15-1b(사이드바 자료·플롯 칸)·15-1c(자료 문서·플롯 메모를 회차와 같은 편집기·자동 저장기로 열어 쓰기, 파일 자리는 NovelCore `BodyLocations.swift`의 `ProjectStore.bodies`, 화면은 `WorkspaceView.openDocument`/`openBody`) 끝. **결정 59(2026-12-05): 자료·플롯은 집필 창과 따로 뜨는 "설계 창"으로**(PLAN 20장 0번, 시안 `docs/mockups/jieum.html` "나란히 보기"·"설계 창 · 자료 문서"). 그래서 칸 순서 설정(결정 31)은 필요 없어졌다. **14-2 지음 디자인 맞추기 끝**(2026-12-05, [mockups/jieum-gaps.md](mockups/jieum-gaps.md) A·B 모두 지움, 남은 C는 설계 창·집중 모드 단계 몫). **15-1d d1 끝**(2026-12-05: 빈 설계 창 `App/Design/DesignWindow.swift`, 윈도우 메뉴 ⌘1/⌘2 `App/WindowCommands.swift`, 집필 창이 닫히면 설계 창도 닫힘 `App/Workspace/OpenProjects.swift`). **d2 끝**(2026-12-05: 자료·플롯은 설계 창에서만, `WorkspaceView` 역할 `.design`, 자료 저장기 `ProjectModel.documentAutosaver`). **d3 끝**(2026-12-05: 창 위치·크기·사이드바 닫힘을 작품 폴더별로 기억 `App/Workspace/ProjectWindowMemory.swift`, `설계 창을 옆에 놓기` ⌥⌘2와 되돌리기 `ProjectWindowPlacement.swift`). **d4 끝**(2026-12-05: 설계 창 자료·플롯 트리를 끌어 순서 바꾸기·폴더 안팎으로, `DocumentTreeList.dropPlace`, NovelCore `DocumentTree.moving(_:to:in:)`). **15-1 끝.** **15-2a 끝**(2026-12-05: 캔버스 형식 NovelCore `CanvasFile.swift`·`CanvasObject.swift`, 읽기·쓰기·깨짐 처리 `CanvasStore.swift`, 기록은 결정 60 ⌘Z + 떠날 때 스냅샷). **15-2b 끝**(편집 연산 `CanvasEditing.swift`, 연결선 끝점 `CanvasGeometry.swift`). **15-2c 끝**(저장기 `App/Design/CanvasAutosaver.swift`: `open`·`edit`·`beginDrag/endDrag`·`leave`·`close`·`checkDisk`·충돌 고르기, `ProjectModel.canvasSaver`, 설계 창 닫힘·종료 때 저장과 떠날 때 스냅샷, NovelCore 조건부 쓰기 `writeCanvas(_:id:ifDiskIs:)`·`canvasOnDisk`·`CanvasSnapshots.swift`). 다음은 15-2d(PLAN 20장 8번 ② 나눔). (지난 순서: d1 빈 창·⌘1/⌘2·창 생애 → d2 자료·플롯 옮기기 → d3 위치 기억·옆에 놓기·사이드바 여닫기 → d4 끌어 옮기기, PLAN 20장 8번)(자료·플롯 칸과 자료 문서 편집을 설계 창으로 옮기기, ⌘1/⌘2, 창 생애·저장 대기·위치 기억, `설계 창을 옆에 놓기`). 자료 끌어 옮기기는 15-1d에서 함께. 그다음 큰 단계 **15-2**: 캔버스 데이터·카드·글 상자·연결선(PLAN 20장 8번 ②, `plot/<ID>.canvas.json`), 그 전에 캔버스 기록 방식(⌘Z+떠날 때 스냅샷, 결정 58에서 미룸)을 묻는다.
 
@@ -29,7 +29,7 @@
 
 결정 30의 순서 중 남은 것:
 
-1. 15-2d 실제 앱 확인: 코드·테스트는 끝(2026-12-08), 화면이 잠겨 검증 스킬로 못 봤다(두 번째 시도에선 설계 창에서 플롯을 고르면 캔버스와 툴바 `캔버스 | 메모`가 뜨고 캔버스 메뉴 네 항목이 있는 것까지 확인, 그 뒤 다시 잠김). `verify.sh launch --with-lore`(이제 플롯 "검증 플롯"도 넣음) → 윈도우 › 설계 창 → 플롯 고르기 → 빈 곳 두 번 클릭·카드 글 한글(keys)·끌기·⌘Z·`캔버스 › 선 잇기…`·⌫, 디스크 `plot/<ID>.canvas.json`. 손 확인 목록 "15-2d 캔버스 칸". 그다음 15-3(무한 캔버스·확대, 그리기 방식 실험 미결정 42).
+1. 15-3: 무한 캔버스·확대·성능. 먼저 그리기 방식 실험(미결정 42, SwiftUI `Canvas` vs AppKit 층)을 묻고, 캔버스 ⌫(PLAN 18장 1번)도 그 결정에서 같이 본다. 캔버스 성능 측정(PLAN 20장 7번)을 perf.sh에 넣는다.
 
 아래 남은 일은 위 순서 어디에 넣을지 사용자가 정한다(정하기 전에 알아서 진행할 때는 위 1번부터):
 
@@ -49,6 +49,8 @@
 - 설계 창(기본 900×700)에서 자료를 처음 열면 창이 1100×760으로 커진다(2026-12-05 실제 앱에서 두 번 재현, 편집기 이상 크기로 보임. 설정에 `NSWindow Frame design-AppWindow-1` = 1100×760이 저장돼 있었음). 나란히 놓기(반 화면 855pt)는 그대로 지켜진다. 원인은 아직 안 봄.
 - 작품 폴더를 옮기거나 이름을 바꾸면 옛 경로의 창 기억(`projectWindows.<경로>`)이 설정에 남는다(동작 문제는 없음, 코드 검토 2026-12-05).
 - 글자 수가 없는 옛 작품의 회차는 열기 전까지 사이드바 숫자가 비어 있다.
+- 캔버스에서 ⌫로 지울 수 없다(메뉴 `캔버스 › 지우기`는 됨). PLAN 18장 1번.
+- 확인 필요(2026-12-08, 검증 중 한 번): 캔버스에서 ⌫·⌘Z를 보낸 뒤 설계 창이 집필 창 자리로 옮겨져 있었다. 원인 모름, 다시 나오지 않음.
 
 ## 최근 끝낸 일
 
@@ -56,7 +58,7 @@
 
 | 날짜 | 한 일 |
 |---|---|
-| 2026-12-08 | 15-2d: 설계 창 캔버스 칸(카드·글 상자 만들기·끌기·글 쓰기·선 잇기·지우기, ⌘Z, 키보드 길, 캔버스 메뉴, 플롯은 캔버스 먼저·툴바로 메모). 실제 앱 확인은 화면 잠김으로 남음. [log26-12-08](log/log26-12-08.md) |
+| 2026-12-08 | 15-2d: 설계 창 캔버스 칸(카드·글 상자 만들기·끌기·글 쓰기·선 잇기·지우기, ⌘Z, 키보드 길, 캔버스 메뉴, 플롯은 캔버스 먼저·툴바로 메모). 실제 앱에서 확인하며 글 쓰는 중 ↩·화살표를 캔버스가 가로채던 것, 클릭으로 글 쓰기가 안 끝나던 것, 고른 테두리 잘림을 고침. ⌫는 안 됨(18장). [log26-12-08](log/log26-12-08.md) |
 | 2026-12-08 | 14-3 접근성 보강 마무리: PR #5 맥에서 빌드·테스트 통과, 실패 토스트는 누를 때까지 남음(결정 61), `모두 바꾸기` 확인 창 기본 버튼 `취소`(결정 62). 성능 측정은 큰 단계 끝에만으로 규칙 바꿈. [log26-12-08](log/log26-12-08.md) |
 | 2026-12-05 | 사이드바 버그 고침: 폭 제한(200~340) 무시, 폭 조절 커서 없음, 끄는 동안 초록 신호등 튐(신호등 내리기 없앰). 실제 앱으로 주요 기능 확인. [log26-12-05](log/log26-12-05.md) |
 | 2026-12-05 | 캔버스 저장기 버그 고침: 열고 닫는 사이 편집이 사라지던 것, 제 저장을 바깥 변경으로 보고 되돌리던 것, 충돌 뒤 상태가 "저장 중"에 멈추던 것, 같은 초 스냅샷 순서, 종료 때 충돌만 남으면 다른 안내, 종료 직전 창 위치. [log26-12-05](log/log26-12-05.md) |

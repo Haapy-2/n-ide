@@ -21,12 +21,13 @@ struct CanvasObjectView: View {
           RoundedRectangle(cornerRadius: 6).strokeBorder(Color.rule, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
         }
       }
+      .clipShape(.rect(cornerRadius: 6))
+      // After the clip: the ring sits outside the card.
       .overlay {
         if isSelected {
-          RoundedRectangle(cornerRadius: 6).strokeBorder(Color.accent, lineWidth: 2).padding(-2)
+          RoundedRectangle(cornerRadius: 8).strokeBorder(Color.accent, lineWidth: 2).padding(-2)
         }
       }
-      .clipShape(.rect(cornerRadius: 6))
       .rotationEffect(.degrees(object.rotation))
   }
 

@@ -4,7 +4,7 @@ import SwiftUI
 /// The canvas itself: dot paper, connectors, cards and text boxes (PLAN ch.20 #4, 15-2d). Drawing is provisional until the
 /// rendering experiment (15-3); there is no zoom yet, the paper moves by dragging empty space.
 /// Mouse: double-click empty space for a card, drag to move, double-click a card to write. Keyboard (decision 64): ⇥/⇧⇥
-/// pick, arrows move 8pt (⇧ 40pt), ↩ write, ⌫ delete, esc deselect.
+/// pick, arrows move 8pt (⇧ 40pt), ↩ write, esc deselect. Deleting is the 캔버스 menu's: ⌫ doesn't reach this view (PLAN ch.18).
 struct CanvasBoard: View {
   static let cardSize = CGSize(width: 180, height: 100)
   static let textBoxSize = CGSize(width: 220, height: 44)
@@ -32,10 +32,12 @@ struct CanvasBoard: View {
           .contentShape(Rectangle())
           .gesture(panGesture)
           .onTapGesture(count: 2, coordinateSpace: .local) { location in
+            editing = nil
             guard editable else { return }
             onAdd(.card, CGPoint(x: location.x - origin.x, y: location.y - origin.y))
           }
           .onTapGesture {
+            editing = nil
             selection = []
             focused = true
           }
@@ -51,21 +53,22 @@ struct CanvasBoard: View {
     .focusable(editing == nil)
     .focusEffectDisabled()
     .focused($focused)
+    // These see keys typed into the card text field too, so each one stands aside while writing.
     .onKeyPress(.tab, phases: .down) { press in
+      guard editing == nil else { return .ignored }
       pick(step: press.modifiers.contains(.shift) ? -1 : 1)
       return .handled
     }
     .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow], phases: [.down, .repeat]) { press in
-      nudge(press.key, by: press.modifiers.contains(.shift) ? 40 : 8)
+      guard editing == nil else { return .ignored }
+      return nudge(press.key, by: press.modifiers.contains(.shift) ? 40 : 8)
     }
-    .onKeyPress(.return) { beginWriting() ? .handled : .ignored }
-    .onKeyPress(keys: [.delete, .deleteForward]) { _ in
-      guard !selection.isEmpty, editable else { return .ignored }
-      onRemove()
-      return .handled
+    .onKeyPress(.return) {
+      guard editing == nil else { return .ignored }
+      return beginWriting() ? .handled : .ignored
     }
     .onKeyPress(.escape) {
-      guard !selection.isEmpty else { return .ignored }
+      guard editing == nil, !selection.isEmpty else { return .ignored }
       selection = []
       return .handled
     }
@@ -148,6 +151,7 @@ struct CanvasBoard: View {
           }
         )
         .onTapGesture {
+          editing = nil
           if !selection.contains(object.id) { selection = [object.id] }
           focused = true
         }
@@ -177,6 +181,7 @@ struct CanvasBoard: View {
     DragGesture(minimumDistance: 3)
       .onChanged { value in
         if dragLast == nil {
+          editing = nil
           if !selection.contains(id) { selection = [id] }
           focused = true
           session.beginGesture()

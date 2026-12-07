@@ -38,8 +38,9 @@ struct CardTextEditor: NSViewRepresentable {
     view.onFinish = onFinish
   }
 
+  /// Removed by a click elsewhere (the board closes writing): keep the text, but hand it over after this view update.
   static func dismantleNSView(_ view: CardTextView, coordinator: ()) {
-    view.finish()
+    view.finish(deferred: true)
   }
 }
 
@@ -73,10 +74,15 @@ final class CardTextView: NSTextView, NSTextViewDelegate {
   }
 
   /// Once only. A syllable still being composed is committed first, so it isn't lost.
-  func finish() {
+  func finish(deferred: Bool = false) {
     guard !finished else { return }
     finished = true
     if hasMarkedText() { unmarkText() }
-    onFinish?(string)
+    let text = string
+    guard deferred, let onFinish else {
+      onFinish?(text)
+      return
+    }
+    DispatchQueue.main.async { onFinish(text) }
   }
 }
