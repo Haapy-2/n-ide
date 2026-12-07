@@ -15,6 +15,7 @@ final class ColorContrastTests: XCTestCase {
       ("error", "paper"), ("error", "sidebar"), ("accent", "paper"),
       ("inkMutedOnTint", "diffRemoved"), ("inkMutedOnTint", "diffAdded"),
       ("ink", "diffRemoved"), ("ink", "diffAdded"), ("ink", "diffRemovedStrong"), ("ink", "diffAddedStrong"),
+      ("ink", "canvasCard"), ("inkMutedOnTint", "canvasCard"),
     ]
     assertContrast(pairs, atLeast: 4.5)
   }
@@ -24,6 +25,7 @@ final class ColorContrastTests: XCTestCase {
     let pairs = [
       ("chromeText", "paper"), ("diffAddedMark", "diffAdded"), ("error", "diffRemoved"),
       ("caretRed", "paper"), ("caretGreen", "paper"), ("caretOrange", "paper"),
+      ("canvasLine", "paper"), ("accent", "canvasCard"),
     ]
     assertContrast(pairs, atLeast: 3)
   }

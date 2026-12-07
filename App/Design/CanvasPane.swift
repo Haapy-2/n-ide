@@ -1,0 +1,173 @@
+import NovelCore
+import SwiftUI
+
+/// The design window's canvas area for the open plot (15-2d): the board, notices about how the file was read, the
+/// read-only and conflict states, and the commands the 캔버스 menu sends. Opening and closing the file is the window's job
+/// (`WorkspaceView`), so leaving through any path goes through the saver's leave snapshot.
+struct CanvasPane: View {
+  let saver: CanvasAutosaver
+  let plotTitle: String
+  let toasts: ToastCenter
+
+  @Environment(\.undoManager) private var undoManager
+  @State private var session: CanvasEditSession?
+  @State private var selection: Set<CanvasObjectID> = []
+  @State private var editing: CanvasObjectID?
+  @State private var origin = CGPoint(x: CanvasBoard.margin, y: CanvasBoard.margin)
+  @State private var visibleSize: CGSize = .zero
+  @State private var connecting = false
+
+  private var editable: Bool { session?.canEdit ?? false }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      if let reason = saver.readOnlyReason {
+        notice("읽기 전용: \(reason)")
+      } else if case .failed(let message) = saver.status {
+        notice("저장하지 못했어요: \(message)")
+      }
+      if let session {
+        CanvasBoard(
+          canvas: saver.canvas, editable: editable, session: session, selection: $selection, editing: $editing,
+          origin: $origin, visibleSize: $visibleSize, onAdd: { add($0, at: $1) }, onRemove: removeSelection)
+      } else {
+        Color.paper
+      }
+    }
+    .onAppear {
+      let session = CanvasEditSession(saver: saver)
+      session.undoManager = undoManager
+      self.session = session
+    }
+    .onChange(of: undoManager) { session?.undoManager = undoManager }
+    .onChange(of: plotTitle, initial: true) {
+      let title = plotTitle
+      session?.title = { title }
+    }
+    .onChange(of: saver.plot) { reset() }
+    .onChange(of: saver.reloadCount) { reset() }
+    .onChange(of: saver.opened) { announceOpened() }
+    .onChange(of: saver.canvas.objects.map(\.id)) {
+      let ids = Set(saver.canvas.objects.map(\.id))
+      selection.formIntersection(ids)
+      if let editing, !ids.contains(editing) { self.editing = nil }
+    }
+    .alert("캔버스가 바깥에서 바뀌었어요", isPresented: isShowingConflict) {
+      Button("이 앱의 내용 쓰기") { Task { await saver.keepAppVersion() } }
+      Button("바깥에서 바뀐 내용 쓰기") { saver.useDiskVersion() }
+    } message: {
+      Text("다른 기기나 앱에서 이 플롯의 캔버스를 고쳤어요. 이 앱의 내용은 스냅샷으로 남겨 두었어요.")
+    }
+    .sheet(isPresented: $connecting) {
+      CanvasConnectSheet(canvas: saver.canvas, from: connectSource) { target in
+        connecting = false
+        guard let target, let from = connectSource else { return }
+        var made: CanvasObjectID?
+        session?.perform("선 잇기") { made = $0.connect(from, to: target) }
+        if let made { selection = [made] }
+      }
+    }
+    .focusedSceneValue(\.canvasActions, actions)
+  }
+
+  private func notice(_ text: String) -> some View {
+    Text(text)
+      .font(.system(size: 11))
+      .foregroundStyle(.mutedInk)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .padding(.horizontal, 16)
+      .padding(.vertical, 6)
+      .background(Color.paper)
+  }
+
+  // MARK: - State
+
+  /// Another canvas, or this one reloaded from outside: old selection, writing and ⌘Z history don't apply any more.
+  private func reset() {
+    selection = []
+    editing = nil
+    connecting = false
+    session?.clearHistory()
+    origin = CanvasBoard.startOrigin(for: saver.canvas)
+  }
+
+  private func announceOpened() {
+    switch saver.opened {
+    case .fromBackup:
+      toasts.show("캔버스 파일이 깨져서 백업으로 열었어요. 깨진 파일은 옆에 남겨 두었어요.", systemImage: Toast.failureImage)
+    case .loaded(repaired: true):
+      toasts.show("캔버스에서 읽을 수 없는 물체를 빼고 열었어요. 저장하기 전까지 파일은 그대로예요.", systemImage: Toast.failureImage)
+    default:
+      break
+    }
+    origin = CanvasBoard.startOrigin(for: saver.canvas)
+  }
+
+  private var isShowingConflict: Binding<Bool> {
+    Binding(get: { saver.conflict != nil }, set: { _ in })
+  }
+
+  // MARK: - Commands
+
+  private var visibleCenter: CGPoint {
+    CGPoint(x: visibleSize.width / 2 - origin.x, y: visibleSize.height / 2 - origin.y)
+  }
+
+  private func add(_ kind: CanvasObject.Kind, at point: CGPoint) {
+    let size = kind == .card ? CanvasBoard.cardSize : CanvasBoard.textBoxSize
+    let object = CanvasObject(
+      kind: kind,
+      frame: CanvasRect(
+        x: (point.x - size.width / 2).rounded(), y: (point.y - size.height / 2).rounded(), width: size.width,
+        height: size.height
+      ).clamped())
+    guard session?.perform(kind == .card ? "새 카드" : "새 글 상자", { $0.add(object) }) == true else { return }
+    selection = [object.id]
+    editing = object.id
+  }
+
+  private func removeSelection() {
+    let ids = selection
+    guard session?.perform("지우기", { $0.remove(ids) }) == true else { return }
+    selection = []
+  }
+
+  /// The one picked card or text box a connector starts from.
+  private var connectSource: CanvasObjectID? {
+    guard selection.count == 1, let id = selection.first, saver.canvas.object(id)?.kind != .connector else { return nil }
+    return id
+  }
+
+  private var actions: CanvasActions? {
+    guard session != nil else { return nil }
+    let canEdit = editable && editing == nil
+    let pickedTwo = selection.count == 2 && selection.allSatisfy { saver.canvas.object($0)?.kind != .connector }
+    return CanvasActions(
+      newCard: canEdit ? { add(.card, at: visibleCenter) } : nil,
+      newTextBox: canEdit ? { add(.textBox, at: visibleCenter) } : nil,
+      connect: canEdit && (pickedTwo || connectSource != nil)
+        ? {
+          if pickedTwo {
+            let pair = saver.canvas.objects.map(\.id).filter(selection.contains)
+            var made: CanvasObjectID?
+            session?.perform("선 잇기") { made = $0.connect(pair[0], to: pair[1]) }
+            if let made { selection = [made] }
+          } else {
+            connecting = true
+          }
+        } : nil,
+      remove: canEdit && !selection.isEmpty ? { removeSelection() } : nil)
+  }
+}
+
+/// Commands of the 캔버스 menu for the front design window's canvas. nil members dim their items.
+struct CanvasActions {
+  var newCard: (() -> Void)?
+  var newTextBox: (() -> Void)?
+  var connect: (() -> Void)?
+  var remove: (() -> Void)?
+}
+
+extension FocusedValues {
+  @Entry var canvasActions: CanvasActions?
+}

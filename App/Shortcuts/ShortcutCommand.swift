@@ -26,6 +26,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
   case writingWindow, designWindow
   /// Writing window left half, design window right half; choosing it again puts them back.
   case sideBySide
+  case newCard, newTextBox, connectObjects
 
   var id: Self { self }
 
@@ -58,6 +59,9 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .writingWindow: "집필 창"
     case .designWindow: "설계 창"
     case .sideBySide: "설계 창을 옆에 놓기"
+    case .newCard: "새 카드"
+    case .newTextBox: "새 글 상자"
+    case .connectObjects: "선 잇기…"
     }
   }
 
@@ -70,6 +74,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
       .groupEpisodes, .ungroupEpisodes:
       .episode
     case .writingWindow, .designWindow, .sideBySide: .window
+    case .newCard, .newTextBox, .connectObjects: .canvas
     }
   }
 
@@ -97,12 +102,14 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .writingWindow: KeyCombo("1", [.command])
     case .designWindow: KeyCombo("2", [.command])
     case .sideBySide: KeyCombo("2", [.command, .option])
-    case .episodeGoal, .groupEpisodes, .ungroupEpisodes, .insertImage, .cleanUpImages, .serialExport: nil
+    case .episodeGoal, .groupEpisodes, .ungroupEpisodes, .insertImage, .cleanUpImages, .serialExport, .newCard, .newTextBox,
+      .connectObjects:
+      nil
     }
   }
 
   enum Category: CaseIterable {
-    case file, edit, snapshot, episode, window
+    case file, edit, snapshot, episode, window, canvas
 
     var title: String {
       switch self {
@@ -111,6 +118,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
       case .snapshot: "스냅샷"
       case .episode: "회차"
       case .window: "윈도우"
+      case .canvas: "캔버스"
       }
     }
 

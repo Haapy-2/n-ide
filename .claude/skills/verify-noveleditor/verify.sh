@@ -50,13 +50,13 @@ launch() {
   swift run -c release --package-path "$ROOT/Packages/NovelCore" --scratch-path "$ROOT/build/spm" \
     make-dummy-novel "$PROJECT" 3 0 300 >"$RUN/dummy.log" 2>&1 \
     || { echo "✗ 검증 작품 생성 실패 · $RUN/dummy.log"; exit 1; }
-  # --with-lore: 인물 자료 "검증 인물" 하나(빈 문서)를 미리 넣는다. 설계 창 확인용, `+` 메뉴는 백그라운드로 못 연다
+  # --with-lore: 인물 자료 "검증 인물"과 플롯 "검증 플롯"(빈 메모, 캔버스 없음)을 미리 넣는다. 설계 창 확인용, `+` 메뉴는 백그라운드로 못 연다
   if [ "${1:-}" = "--with-lore" ]; then
-    local lore_id; lore_id=$(uuidgen | tr 'A-Z' 'a-z')
-    mkdir -p "$PROJECT/lore" && : >"$PROJECT/lore/$lore_id.md"
-    /usr/bin/python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["lore"]=[{"id":sys.argv[2],"title":"검증 인물","kind":"character"}]; json.dump(d,open(p,"w"),ensure_ascii=False,indent=2,sort_keys=True)' \
-      "$PROJECT/project.json" "$lore_id"
-    echo "✓ 인물 자료 넣음 lore/$lore_id.md"
+    local lore_id plot_id; lore_id=$(uuidgen | tr 'A-Z' 'a-z'); plot_id=$(uuidgen | tr 'A-Z' 'a-z')
+    mkdir -p "$PROJECT/lore" "$PROJECT/plot" && : >"$PROJECT/lore/$lore_id.md" && : >"$PROJECT/plot/$plot_id.md"
+    /usr/bin/python3 -I -c 'import json,sys; p=sys.argv[1]; d=json.load(open(p)); d["lore"]=[{"id":sys.argv[2],"title":"검증 인물","kind":"character"}]; d["plots"]=[{"id":sys.argv[3],"title":"검증 플롯","kind":"plot"}]; json.dump(d,open(p,"w"),ensure_ascii=False,indent=2,sort_keys=True)' \
+      "$PROJECT/project.json" "$lore_id" "$plot_id"
+    echo "✓ 인물 자료·플롯 넣음 lore/$lore_id.md plot/$plot_id.md"
   fi
   # NOVEL_PERF_OPEN: 작품 선택 창을 건너뛰고 이 작품을 바로 연다(App/Perf/LaunchProbe.swift)
   # 창 복원을 끈다: perf.sh 등이 연 다른 작품(더미 500화) 창이 macOS 창 복원으로 대신 뜬 일이 있다(2026-11-20).

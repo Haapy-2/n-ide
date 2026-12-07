@@ -18,6 +18,7 @@ struct NovelEditorApp: App {
       SearchCommands()
       ViewCommands()
       ImageCommands()
+      CanvasCommands()
       WindowCommands()
     }
 

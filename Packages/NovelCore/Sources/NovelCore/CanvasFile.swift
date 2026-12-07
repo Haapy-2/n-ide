@@ -138,7 +138,7 @@ public struct CanvasRect: Codable, Equatable, Sendable {
     self.height = height
   }
 
-  func clamped() -> CanvasRect {
+  public func clamped() -> CanvasRect {
     let limit = CanvasFile.coordinateLimit
     let size = CanvasFile.sizeLimit
     return CanvasRect(

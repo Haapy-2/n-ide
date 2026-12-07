@@ -21,6 +21,10 @@ struct WorkspaceView: View {
   /// Materials document or plot memo shown in the editor instead of an episode (decision 58). Opening one clears `selection`,
   /// and picking an episode closes it.
   @State private var openDocument: DocumentID?
+  /// Which side of each plot the design window shows; a plot opens on its canvas.
+  @State private var plotPages: [DocumentID: PlotPage] = [:]
+  /// Opening and closing canvases run one after another, so a quick canvas → memo → canvas can't interleave.
+  @State private var canvasChain: Task<Void, Never>?
   /// Multiple selected episodes (⌘-click, ⇧-click). Used for grouping.
   @State private var marked: Set<EpisodeID> = []
   /// Shared by the View menu (⌥⌘S) and the sidebar button (system one, or SidebarToggleItem in card style).
@@ -106,7 +110,27 @@ struct WorkspaceView: View {
   private var saver: EpisodeAutosaver? { model.map { role == .design ? $0.documentAutosaver : $0.autosaver } }
 
   /// What the editor shows: the open document's body, or the selected episode. Snapshots follow this.
-  private var openBody: EpisodeID? { openDocument?.bodyID ?? selection }
+  private var openBody: EpisodeID? { canvasPlot == nil ? openDocument?.bodyID ?? selection : nil }
+
+  /// The plot whose canvas the design window shows, if any.
+  private var canvasPlot: DocumentID? {
+    guard role == .design, let openDocument, isPlot(openDocument), plotPages[openDocument] != .memo else { return nil }
+    return openDocument
+  }
+
+  private func isPlot(_ id: DocumentID) -> Bool { model?.shelf(of: id) == .plots }
+
+  /// The editor is about to give way to a canvas: copy its body and start saving now, while it still exists.
+  private func show(document id: DocumentID?, page: PlotPage? = nil) {
+    if let id, let page { plotPages[id] = page }
+    let showsCanvas = id.map { isPlot($0) && plotPages[$0] != .memo } ?? false
+    if showsCanvas, openBody != nil { saver?.leaveEpisode() }
+    openDocument = id
+  }
+
+  private func plotPage(_ id: DocumentID) -> Binding<PlotPage> {
+    Binding(get: { plotPages[id] ?? .canvas }, set: { show(document: id, page: $0) })
+  }
 
   var body: some View {
     NavigationSplitView(columnVisibility: $columnVisibility) {
@@ -131,6 +155,15 @@ struct WorkspaceView: View {
         .navigationTitle(role == .design ? designTitle : project.title)
         .navigationSubtitle(role == .design ? "설계 · \(project.title)" : selectedEpisodeLabel)
         .toolbar {
+          if role == .design, let openDocument, isPlot(openDocument) {
+            ToolbarItem {
+              Picker("플롯 보기", selection: plotPage(openDocument)) {
+                Text("캔버스").tag(PlotPage.canvas)
+                Text("메모").tag(PlotPage.memo)
+              }
+              .pickerStyle(.segmented)
+            }
+          }
           if role == .writing {
             ToolbarItem {
               Button("새 회차", systemImage: "square.and.pencil") { addEpisode(after: selection) }
@@ -288,6 +321,14 @@ struct WorkspaceView: View {
       if snapshotBrowser?.episodeID != openBody { closeSnapshots() }
       if snapshotRequest?.episodeID != openBody { snapshotRequest = nil }
     }
+    .onChange(of: canvasPlot, initial: true) { _, plot in
+      guard role == .design, let saver = model?.canvasSaver else { return }
+      let previous = canvasChain
+      canvasChain = Task {
+        await previous?.value
+        if let plot { await saver.open(plot) } else { await saver.close() }
+      }
+    }
     // A trashed (or ⌘Z-removed) document closes.
     .onChange(of: model.map { [$0.project.lore, $0.project.plots] }) {
       guard let openDocument, model?.shelf(of: openDocument) == nil else { return }
@@ -407,7 +448,7 @@ struct WorkspaceView: View {
       openDocument: openDocument,
       onOpen: { id in
         guard openDocument != id else { return }
-        openDocument = id
+        show(document: id)
         focusEditorWhenShown = id.bodyID
       },
       onUndoCommand: { requestUndo(isRedo: $0) })
@@ -527,7 +568,9 @@ struct WorkspaceView: View {
   /// copies the old body from the still-attached editor. Separate branches would build a new editor and drop the old one first.
   @ViewBuilder
   private var detail: some View {
-    if let model, let id = openBody {
+    if let model, canvasPlot != nil {
+      CanvasPane(saver: model.canvasSaver, plotTitle: designTitle, toasts: toasts)
+    } else if let model, let id = openBody {
       EpisodeEditorPane(
         autosaver: role == .design ? model.documentAutosaver : model.autosaver, counter: model.counter, episodeID: id,
         goal: project.episodes.first { $0.id == id }?.goal ?? 0,
@@ -1186,4 +1229,8 @@ private struct UndoConfirmationDialog: ViewModifier {
       }
       .dialogSuppressionToggle("다시 묻지 않기", isSuppressed: $stopAsking)
   }
+}
+
+enum PlotPage {
+  case canvas, memo
 }
