@@ -70,7 +70,7 @@ When structure changes, update `README.md` and this folder map in the same commi
   - Exception: only with ⌘D multi-cursor, all sites are edited during composition. The composition range is held by `App/Editor/MultiCursorEditing.swift`, not `NSTextView`, so no inner state can drift (PLAN ch.16 #3, decision 22). With one cursor the rule above applies
 - `NSTextView`'s text storage is the source of truth. Don't copy the whole body or push it into SwiftUI state per keystroke
 - Opening a project reads only `project.json`; body text only for the selected episode. Save, search, char count, snapshots never block the main thread
-- Performance by measurement, not feel (`docs/SPEC.md` ch.8). On a miss, don't hide it: report cause and options, then stop
+- Performance by measurement, not feel (`docs/SPEC.md` ch.8). Run `Scripts/perf.sh` only at the end of a big stage (e.g. 15-2, not 15-2a~d) or when the user asks. On a miss, don't hide it: record it and keep working (launch-time miss → re-check with `--compare HEAD` first; report only a miss that survives)
 - Dummy project: first 10 episodes 5,000 chars, the rest 300 (user request). Never read dummy/generated file contents into the conversation (tokens)
 
 ## Never
@@ -87,8 +87,8 @@ When structure changes, update `README.md` and this folder map in the same commi
 
 - Work autonomously. State the plan in a line or two, then do it; no approval needed to create or modify files. Invoke skills yourself when they fit (`/wrap-up` at every step end, `verify-noveleditor` for real-app checks), never wait to be asked
 - Ask for permissions up front: at task start, request in one batch everything the task will need (computer-use apps, full-screen control, anything outward-facing), so work never stalls mid-task while the user is away
-- Each step ends with `/wrap-up` (`.claude/skills/wrap-up/`): build → test → perf → clean up → work log → PROGRESS → one commit → `git push origin main` (plain push) → short report → continue with the next step
-- When a rule says stop (perf miss, undecided matter, same approach failed twice), stop that step only: record it in PROGRESS and the log, then move on to work that doesn't depend on it
+- Each step ends with `/wrap-up` (`.claude/skills/wrap-up/`): build → test → (perf at big-stage end only) → clean up → work log → PROGRESS → one commit → `git push origin main` (plain push) → short report → continue with the next step
+- When a rule says stop (undecided matter, same approach failed twice), stop that step only: record it in PROGRESS and the log, then move on to work that doesn't depend on it
 - Small, frequent commits; message is one Korean line (what and why)
 - On a usage-limit warning, start nothing new: wrap up, commit, update PROGRESS, stop
 - Undecided matters: don't decide alone; add to PLAN "미결정 사항" and ask. Every question to the user carries your recommendation and its reason (one or two lines), so the user can just say "추천대로"

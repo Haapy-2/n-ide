@@ -1,6 +1,6 @@
 ---
 name: wrap-up
-description: Finish a NovelEditor work step — test, measure, clean up, write the day's work log and PROGRESS, commit once, push, report briefly, then continue with the next step. Use at the end of every step/fix/experiment (CLAUDE.md "Workflow"), when the user says 마무리/커밋/정리해줘, or before stopping on a usage-limit warning.
+description: Finish a NovelEditor work step — test, clean up (measure only at big-stage end), write the day's work log and PROGRESS, commit once, push, report briefly, then continue with the next step. Use at the end of every step/fix/experiment (CLAUDE.md "Workflow"), when the user says 마무리/커밋/정리해줘, or before stopping on a usage-limit warning.
 ---
 
 # Wrap up a step
@@ -18,7 +18,7 @@ All files you write here (log, PROGRESS, commit message) are in **Korean**. Keep
 - code: `Scripts/test.sh` (runs the comment check, NovelCore + app tests, iOS build of NovelCore). On failure: fix, don't delete tests or lower targets. Same approach failing twice → change approach or ask.
 - bug fix: the new test must first fail on the pre-fix code (run it before the fix, or `git stash` the fix and run `Scripts/test.sh <Name>`). Put that failure in the log's **근거**. If it passes before the fix, it doesn't reproduce the bug: say so in **에러** and change the test before claiming the fix.
 - A test that fails once and passes on rerun is flaky, not passing. Add or update a line in PROGRESS "알려진 문제": `흔들린 테스트: <Class/test> (<날짜>, N번)`, and look for a fixed-time wait (`Task.sleep`, timeouts) as the cause. Remove the line in the commit that fixes it.
-- code touching the keystroke path, saving, search, snapshots, episode switching, sidebar, launch: also `Scripts/perf.sh`. Any miss → report cause and options and **stop** (CLAUDE.md).
+- `Scripts/perf.sh` only when this step finishes a big stage (e.g. 15-2, not 15-2a~d) or the user asked. Small steps: build + test only, and say "성능 측정은 단계 끝에" in the report. A miss never stops work: launch-time miss → rerun `Scripts/perf.sh --compare HEAD` to rule out machine load; record what remains in perf-history and PROGRESS, report it in one line, and continue.
 - docs/scripts only: `Scripts/check-comments.sh` if scripts changed; otherwise nothing. Say in the report that tests were skipped and why.
 - Never run two builds/tests at once (8GB machine).
 
