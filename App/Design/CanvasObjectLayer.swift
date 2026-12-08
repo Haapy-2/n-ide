@@ -129,6 +129,21 @@ nonisolated final class CanvasObjectLayer: CALayer {
     return result
   }
 
+  /// Height that shows all of `text` at the object's width, as the mockup's cards grow with their text (gap D3).
+  /// nil when there is nothing to fit, so an empty card keeps its size.
+  static func fittedHeight(for object: CanvasObject, text: String) -> Double? {
+    guard object.kind == .card || object.kind == .textBox,
+      !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    else { return nil }
+    var sized = object
+    sized.text = text
+    let padding = object.kind == .card ? cardPadding : NSEdgeInsets()
+    let width = object.frame.width - padding.left - padding.right
+    let box = Self.text(for: sized).boundingRect(
+      with: CGSize(width: max(width, 1), height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin])
+    return (box.height + padding.top + padding.bottom).rounded(.up)
+  }
+
   /// First line is the title; the rest is the body.
   static func split(_ text: String) -> (first: String, rest: String) {
     guard let newline = text.firstIndex(of: "\n") else { return (text, "") }

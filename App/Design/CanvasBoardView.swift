@@ -655,7 +655,14 @@ final class CanvasBoardView: NSView {
 
   private func finishWriting(_ id: CanvasObjectID, text: String) {
     if editing == id { callbacks.setEditing(nil) }
-    session?.perform("글 쓰기") { $0.setText(text, of: id) }
+    let height = index.object(id).flatMap { CanvasObjectLayer.fittedHeight(for: $0, text: text) }
+    session?.perform("글 쓰기") { canvas in
+      canvas.setText(text, of: id)
+      if let height, var frame = canvas.object(id)?.frame, frame.height != height {
+        frame.height = height
+        canvas.resize(id, to: frame)
+      }
+    }
   }
 
   // MARK: - Accessibility

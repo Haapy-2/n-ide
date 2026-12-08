@@ -167,6 +167,22 @@ final class CanvasEditSessionTests: XCTestCase {
     XCTAssertEqual(saved, "돌아온 사람 도윤", "쓰던 글은 다른 플롯으로 가기 전에 들어가야 한다")
   }
 
+  func testCardHeightFollowsItsTextWhenWritingEnds() async throws {
+    let (session, undo) = await makeSession()
+    step(undo) { session.perform("새 카드") { $0.add(self.card) } }
+    let (board, window) = makeBoard(session, editing: card.id)
+    let text = try XCTUnwrap(window.firstResponder as? CardTextView)
+    text.string = "돌아온 사람\n삼 년 만에 동네로 돌아온 윤재. 아무도 마중 나오지 않는다. 골목은 그대로인데 사람만 바뀌었다. 문을 열자 낯선 냄새가 났다. 그래도 그는 집 안으로 들어갔다."
+    step(undo) { board.endWritingNow() }
+    let frame = try XCTUnwrap(session.saver.canvas.object(card.id)?.frame)
+    let expected = try XCTUnwrap(CanvasObjectLayer.fittedHeight(for: card, text: text.string))
+    XCTAssertEqual(frame.height, expected, "카드 높이는 글 길이에 맞춘다(시안 D3)")
+    XCTAssertGreaterThan(frame.height, card.frame.height, "여러 줄이면 기본 높이보다 커진다")
+    XCTAssertEqual(frame.width, card.frame.width, "폭은 그대로")
+    undo.undo()
+    XCTAssertEqual(session.saver.canvas.object(card.id)?.frame, card.frame, "⌘Z 한 번에 글과 높이가 함께 돌아간다")
+  }
+
   func testCommandArrowIsNotTakenByTheBoard() async throws {
     let (session, undo) = await makeSession()
     step(undo) { session.perform("새 카드") { $0.add(self.card) } }
