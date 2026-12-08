@@ -40,13 +40,10 @@ struct DocumentShelfHost: View {
   }
 
   var body: some View {
-    SidebarPanel(
+    DocumentShelfPanel(
       shelf == .lore ? "자료" : "플롯",
       systemImage: shelf == .lore ? "books.vertical" : "point.3.connected.trianglepath.dotted",
-      listEdge: .below,
-      expandedKey: expandedKey,
-      heightKey: shelf == .lore ? AppSettingKey.lorePanelHeight : AppSettingKey.plotPanelHeight,
-      defaultHeight: 180
+      expandedKey: expandedKey
     ) {
       if model != nil {
         Menu {

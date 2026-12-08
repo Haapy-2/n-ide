@@ -18,6 +18,8 @@ struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
   var onMove: ((DocumentID, DocumentTree.Place) -> Void)? = nil
 
   @FocusState private var isFocused: Bool
+  /// The list is only as tall as its rows, so the next panel follows right below it.
+  @State private var contentHeight: CGFloat?
 
   struct Row: Identifiable {
     let item: TreeItem
@@ -56,8 +58,8 @@ struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
           .font(.system(size: 12))
           .foregroundStyle(.mutedInk)
           .padding(.horizontal, inset)
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-          .padding(.top, 6)
+          .frame(maxWidth: .infinity, alignment: .topLeading)
+          .padding(.vertical, 6)
           .contentShape(Rectangle())
           .contextMenu { blankMenu() }
       } else {
@@ -87,6 +89,9 @@ struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
     }
     .environment(\.defaultMinListRowHeight, 0)
     .scrollContentBackground(.hidden)
+    .onScrollGeometryChange(for: CGFloat.self) { $0.contentSize.height + $0.contentInsets.top + $0.contentInsets.bottom }
+      action: { contentHeight = $1 }
+    .frame(maxHeight: contentHeight ?? .infinity)
     .contextMenu { blankMenu() }
     .focusable()
     .focused($isFocused)

@@ -16,8 +16,6 @@ struct SidebarPanel<Content: View, Accessory: View>: View {
   @ViewBuilder let content: Content
 
   @State private var dragStartHeight: Double?
-  /// Measured from this header's own left edge: it sits outside the list, whose rows start further in.
-  @State private var headerInset: CGFloat?
   /// Height while dragging; written to the setting once on release rather than every frame.
   @State private var dragHeight: Double?
   /// Height the panel actually got. Can be less than asked for when the window is short.
@@ -42,7 +40,7 @@ struct SidebarPanel<Content: View, Accessory: View>: View {
       if listEdge == .above {
         if expanded { resizeHandle } else { Divider().opacity(0.5) }
       }
-      header
+      SidebarPanelHeader(title: title, systemImage: systemImage, expanded: $expanded) { accessory }
       if expanded {
         content
           .frame(minHeight: Self.minHeight, maxHeight: max(dragHeight ?? height, Self.minHeight))
@@ -52,37 +50,6 @@ struct SidebarPanel<Content: View, Accessory: View>: View {
         if expanded { resizeHandle } else { Divider().opacity(0.5) }
       }
     }
-  }
-
-  private var header: some View {
-    HStack(spacing: 6) {
-      Button {
-        expanded.toggle()
-      } label: {
-        HStack(spacing: 6) {
-          Image(systemName: systemImage)
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(.mutedInk)
-            .frame(width: 14)
-          Text(title)
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(.mutedInk)
-          Spacer(minLength: 4)
-          Image(systemName: "chevron.right")
-            .font(.system(size: 9, weight: .semibold))
-            .foregroundStyle(.mutedInk)
-            .rotationEffect(.degrees(expanded ? 90 : 0))
-        }
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .accessibilityAddTraits(.isHeader)
-      .accessibilityValue(expanded ? "펼침" : "접힘")
-      accessory
-    }
-    .padding(.horizontal, TrafficLightOffsetReader.contentInset(for: headerInset))
-    .padding(.vertical, 7)
-    .background(TrafficLightOffsetReader { headerInset = $0 })
   }
 
   /// The line is the visible divider; the hit area is a few points taller.

@@ -423,7 +423,7 @@ struct WorkspaceView: View {
     } else if role == .design {
       VStack(spacing: 0) {
         documentShelf(.lore).layoutPriority(1)
-        documentShelf(.plots).layoutPriority(1)
+        documentShelf(.plots).padding(.top, 10).layoutPriority(1)
         Spacer(minLength: 0)
       }
     } else {
