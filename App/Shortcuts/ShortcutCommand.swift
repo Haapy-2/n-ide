@@ -27,6 +27,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
   /// Writing window left half, design window right half; choosing it again puts them back.
   case sideBySide
   case newCard, newTextBox, connectObjects
+  case zoomIn, zoomOut, actualSize, fitAll
 
   var id: Self { self }
 
@@ -62,6 +63,10 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .newCard: "새 카드"
     case .newTextBox: "새 글 상자"
     case .connectObjects: "선 잇기…"
+    case .zoomIn: "확대"
+    case .zoomOut: "축소"
+    case .actualSize: "실제 크기"
+    case .fitAll: "모두 보기"
     }
   }
 
@@ -74,7 +79,7 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
       .groupEpisodes, .ungroupEpisodes:
       .episode
     case .writingWindow, .designWindow, .sideBySide: .window
-    case .newCard, .newTextBox, .connectObjects: .canvas
+    case .newCard, .newTextBox, .connectObjects, .zoomIn, .zoomOut, .actualSize, .fitAll: .canvas
     }
   }
 
@@ -102,8 +107,11 @@ enum ShortcutCommand: String, CaseIterable, Identifiable {
     case .writingWindow: KeyCombo("1", [.command])
     case .designWindow: KeyCombo("2", [.command])
     case .sideBySide: KeyCombo("2", [.command, .option])
+    case .zoomIn: KeyCombo("=", [.command])
+    case .zoomOut: KeyCombo("-", [.command])
+    case .actualSize: KeyCombo("0", [.command])
     case .episodeGoal, .groupEpisodes, .ungroupEpisodes, .insertImage, .cleanUpImages, .serialExport, .newCard, .newTextBox,
-      .connectObjects:
+      .connectObjects, .fitAll:
       nil
     }
   }

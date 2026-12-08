@@ -13,7 +13,7 @@ struct CanvasPane: View {
   @State private var session: CanvasEditSession?
   @State private var selection: Set<CanvasObjectID> = []
   @State private var editing: CanvasObjectID?
-  @State private var origin = CGPoint(x: CanvasBoard.margin, y: CanvasBoard.margin)
+  @State private var viewport = CanvasViewport(originX: CanvasBoard.margin, originY: CanvasBoard.margin)
   @State private var visibleSize: CGSize = .zero
   @State private var connecting = false
 
@@ -29,7 +29,9 @@ struct CanvasPane: View {
       if let session {
         CanvasBoard(
           canvas: saver.canvas, editable: editable, session: session, selection: $selection, editing: $editing,
-          origin: $origin, visibleSize: $visibleSize, onAdd: { add($0, at: $1) }, onRemove: removeSelection)
+          viewport: $viewport, visibleSize: $visibleSize, onAdd: { add($0, at: $1) }, onRemove: removeSelection
+        )
+        .overlay(alignment: .bottomTrailing) { zoomLabel }
       } else {
         Color.paper
       }
@@ -88,7 +90,7 @@ struct CanvasPane: View {
     editing = nil
     connecting = false
     session?.clearHistory()
-    origin = CanvasBoard.startOrigin(for: saver.canvas)
+    viewport = CanvasBoard.startViewport(for: saver.canvas)
   }
 
   private func announceOpened() {
@@ -100,7 +102,7 @@ struct CanvasPane: View {
     default:
       break
     }
-    origin = CanvasBoard.startOrigin(for: saver.canvas)
+    viewport = CanvasBoard.startViewport(for: saver.canvas)
   }
 
   private var isShowingConflict: Binding<Bool> {
@@ -110,7 +112,27 @@ struct CanvasPane: View {
   // MARK: - Commands
 
   private var visibleCenter: CGPoint {
-    CGPoint(x: visibleSize.width / 2 - origin.x, y: visibleSize.height / 2 - origin.y)
+    let center = viewport.canvasPoint(CanvasPoint(x: visibleSize.width / 2, y: visibleSize.height / 2))
+    return CGPoint(x: center.x, y: center.y)
+  }
+
+  /// Shown only away from 100%, so the usual case stays clean.
+  @ViewBuilder
+  private var zoomLabel: some View {
+    if abs(viewport.scale - 1) > 0.001 {
+      Text("\(Int((viewport.scale * 100).rounded()))%")
+        .font(.system(size: 11).monospacedDigit())
+        .foregroundStyle(.mutedInk)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .background(Color.paper.opacity(0.9), in: .rect(cornerRadius: 4))
+        .padding(10)
+        .allowsHitTesting(false)
+    }
+  }
+
+  private func zoom(to scale: Double) {
+    viewport.zoom(to: scale, around: CanvasPoint(x: visibleSize.width / 2, y: visibleSize.height / 2))
   }
 
   private func add(_ kind: CanvasObject.Kind, at point: CGPoint) {
@@ -156,7 +178,16 @@ struct CanvasPane: View {
             connecting = true
           }
         } : nil,
-      remove: canEdit && !selection.isEmpty ? { removeSelection() } : nil)
+      remove: canEdit && !selection.isEmpty ? { removeSelection() } : nil,
+      zoomIn: editing == nil && viewport.scale < CanvasViewport.scaleRange.upperBound
+        ? { zoom(to: viewport.steppedScale(up: true)) } : nil,
+      zoomOut: editing == nil && viewport.scale > CanvasViewport.scaleRange.lowerBound
+        ? { zoom(to: viewport.steppedScale(up: false)) } : nil,
+      actualSize: editing == nil ? { zoom(to: 1) } : nil,
+      fitAll: editing != nil ? nil : {
+        viewport = CanvasViewport.fitting(
+          saver.canvas.contentBounds, width: visibleSize.width, height: visibleSize.height, margin: CanvasBoard.margin)
+      })
   }
 }
 
@@ -166,6 +197,10 @@ struct CanvasActions {
   var newTextBox: (() -> Void)?
   var connect: (() -> Void)?
   var remove: (() -> Void)?
+  var zoomIn: (() -> Void)?
+  var zoomOut: (() -> Void)?
+  var actualSize: (() -> Void)?
+  var fitAll: (() -> Void)?
 }
 
 extension FocusedValues {

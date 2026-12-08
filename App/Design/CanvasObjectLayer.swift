@@ -1,0 +1,150 @@
+import AppKit
+import NovelCore
+
+/// One card, text box or unknown object on the canvas board (mockup `docs/mockups/jieum.html` "설계 창"). The layer sits
+/// in canvas coordinates; the board's world layer scales it, and `contentsScale` follows the zoom so text stays sharp.
+/// Core Animation calls it on the main thread (no asynchronous drawing); it is nonisolated only because CALayer is.
+nonisolated final class CanvasObjectLayer: CALayer {
+  static let cardPadding = NSEdgeInsets(top: 10, left: 12, bottom: 9, right: 12)
+
+  private(set) var object: CanvasObject
+  private let ring = CALayer()
+  var isSelected = false {
+    didSet { if isSelected != oldValue { ring.isHidden = !isSelected } }
+  }
+  /// The floating text field covers the object while writing, so the text isn't drawn underneath.
+  var isWriting = false {
+    didSet { if isWriting != oldValue { setNeedsDisplay() } }
+  }
+
+  /// Off when zoomed far out: no text and no backing image, only the background color.
+  var detailed = true {
+    didSet {
+      // Turning detail back on is redrawn by the board, a few layers per frame.
+      if !detailed { contents = nil }
+    }
+  }
+
+  init(_ object: CanvasObject) {
+    self.object = object
+    super.init()
+    anchorPoint = .zero
+    cornerRadius = 6
+    masksToBounds = false
+    needsDisplayOnBoundsChange = true
+    ring.borderWidth = 2
+    ring.cornerRadius = 8
+    ring.isHidden = true
+    addSublayer(ring)
+    place()
+  }
+
+  override init(layer: Any) {
+    let other = layer as! CanvasObjectLayer
+    object = other.object
+    super.init(layer: layer)
+  }
+
+  required init?(coder: NSCoder) { fatalError() }
+
+  func update(_ object: CanvasObject) {
+    guard object != self.object else { return }
+    let redraw = object.text != self.object.text || object.kind != self.object.kind
+      || object.frame.width != self.object.frame.width || object.frame.height != self.object.frame.height
+    self.object = object
+    place()
+    if redraw { setNeedsDisplay() }
+  }
+
+  private func place() {
+    bounds = CGRect(x: 0, y: 0, width: object.frame.width, height: object.frame.height)
+    position = CGPoint(x: object.frame.x, y: object.frame.y)
+    setAffineTransform(object.rotation == 0 ? .identity : CGAffineTransform(rotationAngle: object.rotation * .pi / 180))
+    ring.frame = bounds.insetBy(dx: -2, dy: -2)
+  }
+
+  /// Colors are resolved for the board's appearance; called again when light/dark changes.
+  func applyColors() {
+    backgroundColor = object.kind == .card ? NSColor.canvasCard.cgColor : nil
+    borderColor = NSColor.ruleToken.cgColor
+    borderWidth = isKnown ? 0 : 1
+    ring.borderColor = NSColor.accentToken.cgColor
+    setNeedsDisplay()
+  }
+
+  private var isKnown: Bool { object.kind == .card || object.kind == .textBox }
+
+  override func display() {
+    guard detailed else { return }
+    super.display()
+  }
+
+  override func draw(in context: CGContext) {
+    guard !isWriting else { return }
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+    defer { NSGraphicsContext.restoreGraphicsState() }
+    guard isKnown else {
+      NSAttributedString(
+        string: "이 앱에서 아직 못 보여 주는 물체예요",
+        attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.inkMuted]
+      ).draw(in: bounds.insetBy(dx: 8, dy: 8))
+      return
+    }
+    let card = object.kind == .card
+    let padding = card ? Self.cardPadding : NSEdgeInsets()
+    let area = CGRect(
+      x: padding.left, y: padding.top, width: bounds.width - padding.left - padding.right,
+      height: bounds.height - padding.top - padding.bottom)
+    Self.text(for: object).draw(with: area, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+  }
+
+  /// First line semibold, the rest muted, as in the mockup.
+  static func text(for object: CanvasObject) -> NSAttributedString {
+    let card = object.kind == .card
+    let lines = split(object.text)
+    let result = NSMutableAttributedString()
+    let style = NSMutableParagraphStyle()
+    style.lineSpacing = card ? 4 : 2
+    style.paragraphSpacing = card ? 3 : 2
+    if !lines.first.isEmpty {
+      result.append(
+        NSAttributedString(
+          string: lines.first,
+          attributes: [
+            .font: NSFont.systemFont(ofSize: card ? 12 : 15, weight: .semibold), .foregroundColor: NSColor.ink,
+            .paragraphStyle: style,
+          ]))
+    }
+    if !lines.rest.isEmpty {
+      if result.length > 0 { result.append(NSAttributedString(string: "\n", attributes: [.paragraphStyle: style])) }
+      result.append(
+        NSAttributedString(
+          string: lines.rest,
+          attributes: [
+            .font: NSFont.systemFont(ofSize: card ? 12 : 11),
+            .foregroundColor: card ? NSColor.inkMutedOnTint : NSColor.inkMuted, .paragraphStyle: style,
+          ]))
+    }
+    return result
+  }
+
+  /// First line is the title; the rest is the body.
+  static func split(_ text: String) -> (first: String, rest: String) {
+    guard let newline = text.firstIndex(of: "\n") else { return (text, "") }
+    return (String(text[..<newline]), String(text[text.index(after: newline)...]))
+  }
+
+  /// What VoiceOver reads for one object: "카드 · 첫 줄" (decision 64).
+  static func accessibilityName(_ object: CanvasObject) -> String {
+    let kind =
+      switch object.kind {
+      case .card: "카드"
+      case .textBox: "글 상자"
+      case .connector: "선"
+      default: "모르는 물체"
+      }
+    let first = split(object.text).first
+    return first.isEmpty ? kind : "\(kind) · \(first)"
+  }
+}

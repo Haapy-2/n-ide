@@ -123,18 +123,68 @@ final class CanvasEditSessionTests: XCTestCase {
   }
 
   func testCardTextSplitsIntoTitleAndBody() {
-    XCTAssertTrue(CanvasObjectView.split("돌아온 사람\n삼 년 만에\n돌아왔다") == ("돌아온 사람", "삼 년 만에\n돌아왔다"))
-    XCTAssertTrue(CanvasObjectView.split("한 줄") == ("한 줄", ""))
-    XCTAssertEqual(CanvasObjectView.accessibilityName(card), "카드 · 돌아온 사람")
-    XCTAssertEqual(CanvasObjectView.accessibilityName(CanvasObject(kind: .textBox)), "글 상자")
+    XCTAssertTrue(CanvasObjectLayer.split("돌아온 사람\n삼 년 만에\n돌아왔다") == ("돌아온 사람", "삼 년 만에\n돌아왔다"))
+    XCTAssertTrue(CanvasObjectLayer.split("한 줄") == ("한 줄", ""))
+    XCTAssertEqual(CanvasObjectLayer.accessibilityName(card), "카드 · 돌아온 사람")
+    XCTAssertEqual(CanvasObjectLayer.accessibilityName(CanvasObject(kind: .textBox)), "글 상자")
   }
 
   func testPaperStartsAtTheTopLeftObject() {
-    XCTAssertEqual(CanvasBoard.startOrigin(for: CanvasFile()), CGPoint(x: 40, y: 40))
+    XCTAssertEqual(CanvasBoard.startViewport(for: CanvasFile()), CanvasViewport(originX: 40, originY: 40))
     let canvas = CanvasFile(objects: [
       CanvasObject(kind: .card, frame: CanvasRect(x: 500, y: -200, width: 180, height: 100)),
       CanvasObject(kind: .textBox, frame: CanvasRect(x: 300, y: 100, width: 220, height: 44)),
     ])
-    XCTAssertEqual(CanvasBoard.startOrigin(for: canvas), CGPoint(x: -260, y: 240))
+    XCTAssertEqual(CanvasBoard.startViewport(for: canvas), CanvasViewport(originX: -260, originY: 240))
+  }
+
+  /// A board showing the session's canvas in a window, with `editing` written back the way the SwiftUI wrapper does.
+  private func makeBoard(_ session: CanvasEditSession, editing: CanvasObjectID? = nil) -> (CanvasBoardView, NSWindow) {
+    let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 800, height: 600), styleMask: [.titled], backing: .buffered, defer: false)
+    window.isReleasedWhenClosed = false
+    let board = CanvasBoardView(frame: window.contentLayoutRect)
+    window.contentView = board
+    board.session = session
+    let viewport = CanvasBoard.startViewport(for: session.saver.canvas)
+    board.callbacks.setEditing = { [weak board, weak session] id in
+      guard let board, let session else { return }
+      board.apply(canvas: session.saver.canvas, editable: true, selection: [], editing: id, viewport: viewport)
+    }
+    board.apply(canvas: session.saver.canvas, editable: true, selection: [], editing: editing, viewport: viewport)
+    return (board, window)
+  }
+
+  func testTextBeingWrittenIsKeptWhenAnotherPlotOpens() async throws {
+    let (session, undo) = await makeSession()
+    step(undo) { session.perform("새 카드") { $0.add(self.card) } }
+    let (_, window) = makeBoard(session, editing: card.id)
+    let text = try XCTUnwrap(window.firstResponder as? CardTextView)
+    text.insertText(" 도윤", replacementRange: NSRange(location: text.string.utf16.count, length: 0))
+    undo.beginUndoGrouping()
+    await session.saver.open(DocumentID.make())
+    undo.endUndoGrouping()
+    let saved = try store.readCanvas(plot).canvas.object(card.id)?.text
+    XCTAssertEqual(saved, "돌아온 사람 도윤", "쓰던 글은 다른 플롯으로 가기 전에 들어가야 한다")
+  }
+
+  func testCommandArrowIsNotTakenByTheBoard() async throws {
+    let (session, undo) = await makeSession()
+    step(undo) { session.perform("새 카드") { $0.add(self.card) } }
+    let (board, window) = makeBoard(session)
+    board.apply(
+      canvas: session.saver.canvas, editable: true, selection: [card.id], editing: nil,
+      viewport: CanvasBoard.startViewport(for: session.saver.canvas))
+    func press(_ code: UInt16, _ flags: NSEvent.ModifierFlags) throws {
+      let event = try XCTUnwrap(NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: window.windowNumber,
+        context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code))
+      undo.beginUndoGrouping()
+      board.keyDown(with: event)
+      undo.endUndoGrouping()
+    }
+    for code: UInt16 in [123, 124, 125] { try press(code, .command) }
+    XCTAssertEqual(session.saver.canvas.object(card.id)?.frame, card.frame, "⌘화살표는 카드를 옮기지 않는다")
+    try press(124, [])
+    XCTAssertEqual(session.saver.canvas.object(card.id)?.frame.x, card.frame.x + 8, "→만 누르면 8pt 옮긴다")
   }
 }

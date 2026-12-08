@@ -40,6 +40,10 @@ final class CanvasAutosaver {
   private var switching = 0
   var isSwitching: Bool { switching > 0 }
 
+  /// Posted before the open canvas is left, replaced or put away, so a card still being written is written into it first
+  /// (edits are refused once switching starts).
+  static let willLeave = Notification.Name("CanvasAutosaver.willLeave")
+
   @ObservationIgnored private let store: ProjectStore
   @ObservationIgnored private let queue: SaveQueue
   @ObservationIgnored private let quietDelay: Duration
@@ -87,6 +91,7 @@ final class CanvasAutosaver {
 
   /// Leave the current canvas (save, snapshot) and open `id`. Reading runs off the main thread.
   func open(_ id: DocumentID) async {
+    NotificationCenter.default.post(name: Self.willLeave, object: self)
     switching += 1
     defer { switching -= 1 }
     await close()
@@ -113,6 +118,7 @@ final class CanvasAutosaver {
 
   /// Save and snapshot the open canvas, then show none.
   func close() async {
+    NotificationCenter.default.post(name: Self.willLeave, object: self)
     switching += 1
     defer { switching -= 1 }
     await leave()
@@ -127,6 +133,7 @@ final class CanvasAutosaver {
 
   /// Finish saving and take the leave snapshot if the canvas changed since the last one. Stays open.
   func leave() async {
+    NotificationCenter.default.post(name: Self.willLeave, object: self)
     await flush()
     guard let plot, readOnlyReason == nil, change != snapshotChange else { return }
     snapshotChange = change

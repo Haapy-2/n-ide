@@ -16,7 +16,7 @@ struct CanvasConnectSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text(from.flatMap { canvas.object($0) }.map { "\(CanvasObjectView.accessibilityName($0))에서 선 잇기" } ?? "선 잇기")
+      Text(from.flatMap { canvas.object($0) }.map { "\(CanvasObjectLayer.accessibilityName($0))에서 선 잇기" } ?? "선 잇기")
         .font(.system(size: 13, weight: .semibold))
       if targets.isEmpty {
         Text("이을 다른 카드나 글 상자가 없어요.")
@@ -24,7 +24,7 @@ struct CanvasConnectSheet: View {
           .foregroundStyle(.mutedInk)
       } else {
         List(targets, selection: $target) { object in
-          Text(CanvasObjectView.accessibilityName(object))
+          Text(CanvasObjectLayer.accessibilityName(object))
             .lineLimit(1)
             .tag(object.id)
         }

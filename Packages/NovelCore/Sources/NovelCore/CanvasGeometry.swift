@@ -18,30 +18,45 @@ extension CanvasFile {
   /// Where a connector is drawn: an attached end sits on the edge of its object, on the straight line toward the other end
   /// (rotation included), so lines meet card edges instead of disappearing under them. nil when an end's object is gone.
   public func endpoints(of connector: CanvasObject) -> (start: CanvasPoint, end: CanvasPoint)? {
+    endpoints(of: connector, lookup: object)
+  }
+
+  /// Same, finding objects through `lookup` (an `ObjectIndex` when many lines are drawn at once).
+  public func endpoints(
+    of connector: CanvasObject, lookup: (CanvasObjectID) -> CanvasObject?
+  ) -> (start: CanvasPoint, end: CanvasPoint)? {
     guard let start = connector.start, let end = connector.end,
-      let startAnchor = anchor(start), let endAnchor = anchor(end)
+      let startAnchor = anchor(start, lookup: lookup), let endAnchor = anchor(end, lookup: lookup)
     else { return nil }
-    return (edgePoint(start, toward: endAnchor) ?? startAnchor, edgePoint(end, toward: startAnchor) ?? endAnchor)
+    return (
+      edgePoint(start, toward: endAnchor, lookup: lookup) ?? startAnchor,
+      edgePoint(end, toward: startAnchor, lookup: lookup) ?? endAnchor
+    )
   }
 
   /// The middle of an end: an object's center, a free point, or the midpoint of a connector it's attached to.
   /// `visiting` stops connectors that point at each other (only a hand-edited file can have that) from looping.
-  private func anchor(_ end: CanvasEnd, visiting: Set<CanvasObjectID> = []) -> CanvasPoint? {
+  private func anchor(
+    _ end: CanvasEnd, lookup: (CanvasObjectID) -> CanvasObject?, visiting: Set<CanvasObjectID> = []
+  ) -> CanvasPoint? {
     switch end {
     case .point(let x, let y):
       return CanvasPoint(x: x, y: y)
     case .object(let id):
-      guard let object = object(id) else { return nil }
+      guard let object = lookup(id) else { return nil }
       guard object.kind == .connector else { return object.frame.center }
       guard !visiting.contains(id), let start = object.start, let end = object.end else { return nil }
       let visiting = visiting.union([id])
-      guard let a = anchor(start, visiting: visiting), let b = anchor(end, visiting: visiting) else { return nil }
+      guard let a = anchor(start, lookup: lookup, visiting: visiting),
+        let b = anchor(end, lookup: lookup, visiting: visiting) else { return nil }
       return CanvasPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2)
     }
   }
 
-  private func edgePoint(_ end: CanvasEnd, toward target: CanvasPoint) -> CanvasPoint? {
-    guard case .object(let id) = end, let object = object(id), object.kind != .connector else { return nil }
+  private func edgePoint(
+    _ end: CanvasEnd, toward target: CanvasPoint, lookup: (CanvasObjectID) -> CanvasObject?
+  ) -> CanvasPoint? {
+    guard case .object(let id) = end, let object = lookup(id), object.kind != .connector else { return nil }
     let center = object.frame.center
     let radians = object.rotation * .pi / 180
     // Into the object's own unrotated space, clip to its half size, and back.

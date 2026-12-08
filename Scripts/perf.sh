@@ -85,9 +85,9 @@ if ! NOVEL_PERF_PROJECT="$DUMMY" swift test -c release "${SPM[@]}" --filter Nove
   exit 1
 fi
 
-# 앱 쪽: 편집기 키 입력과 회차 전환 (릴리스 빌드, 테스트에서 앱 내부를 쓰려고 testability만 켠다)
+# 앱 쪽: 편집기 키 입력·회차 전환·캔버스 (릴리스 빌드, 테스트에서 앱 내부를 쓰려고 testability만 켠다)
 TEST_RUNNER_NOVEL_PERF_PROJECT="$DUMMY" xb perf-app "앱 성능 측정(릴리스)" -scheme NovelEditor -configuration Release \
-  -destination "platform=macOS" ENABLE_TESTABILITY=YES test -only-testing:AppTests/EditorPerformanceTests -only-testing:AppTests/MemoryGrowthTests >/dev/null \
+  -destination "platform=macOS" ENABLE_TESTABILITY=YES test -only-testing:AppTests/EditorPerformanceTests -only-testing:AppTests/MemoryGrowthTests -only-testing:AppTests/CanvasPerformanceTests >/dev/null \
   || { echo "✗ 앱 성능 측정 실패 · build/logs/perf-app.log"; exit 1; }
 
 # 앱 실행 시간: 6번 실행하고 첫 번째는 참고값으로만 쓴다(SPEC 8장: 한 번 실행한 적 있는 상태 기준).
@@ -198,6 +198,15 @@ row("여러 회차 이름 변경 500화 (스냅샷까지)", perf("batch_rename_5
 row("여러 회차 이름 변경 500화 중 화면 멈춤", perf("batch_rename_500_main_gap_ms", app), 100)
 # 스냅샷으로 되돌리기: 본문 통째 바꾸기(메인 스레드). 회차 전환과 같은 50ms 기준.
 row("되돌리기 본문 바꾸기 (10만 자)", perf("restore_100k_ms", app), 50)
+# 캔버스(PLAN 20장 7번): 물체 500(카드·글 상자)·선 600은 프레임 p95 8ms, 버티기 물체 5,000·선 6,000은 16ms.
+# 도형·그림·손그림은 아직 없어 빠져 있다. 한 프레임은 바꾼 뒤 Core Animation에 넘길 때까지의 메인 스레드 시간.
+row("캔버스 열기 (물체 500·선 600, 파일 해석부터)", perf("canvas_500_open_ms", app), 100)
+row("캔버스 끌어 옮기기 (물체 500)", perf("canvas_500_pan_ms", app), 8, stat="p95")
+row("캔버스 확대·축소 (물체 500)", perf("canvas_500_zoom_ms", app), 8, stat="p95")
+row("캔버스 물체 끌기 (물체 500)", perf("canvas_500_drag_ms", app), 8, stat="p95")
+row("캔버스 끌어 옮기기 (물체 5,000·선 6,000)", perf("canvas_5000_pan_ms", app), 16, stat="p95")
+row("캔버스 확대·축소 (물체 5,000·선 6,000)", perf("canvas_5000_zoom_ms", app), 16, stat="p95")
+row("캔버스 물체 끌기 (물체 5,000·선 6,000)", perf("canvas_5000_drag_ms", app), 16, stat="p95")
 row("연재용 내보내기 10화 + 그림 30장 (zip)", perf("serial_export_zip_ms", app), 1000)
 runs = [float(v) for v in re.findall(r"launch_ms ([0-9.]+)", launch)]
 hung = launch.count("launch_hung")

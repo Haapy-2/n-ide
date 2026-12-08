@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// 캔버스 menu: commands for the front design window's canvas (decision 64: every mouse path has a menu path).
-/// Everything dims unless a canvas is open there. No default shortcuts; they can be set in Settings → Shortcuts.
+/// Everything dims unless a canvas is open there. Only zoom has default shortcuts (the usual ⌘= ⌘- ⌘0); the rest can be
+/// set in Settings → Shortcuts. ⌫ deletes from the board itself.
 struct CanvasCommands: Commands {
   @FocusedValue(\.canvasActions) private var actions
 
@@ -22,6 +23,21 @@ struct CanvasCommands: Commands {
         .disabled(actions?.connect == nil)
       Button("지우기") { actions?.remove?() }
         .disabled(actions?.remove == nil)
+
+      Divider()
+
+      Button(ShortcutCommand.zoomIn.title) { actions?.zoomIn?() }
+        .keyboardShortcut(shortcuts.shortcut(.zoomIn))
+        .disabled(actions?.zoomIn == nil)
+      Button(ShortcutCommand.zoomOut.title) { actions?.zoomOut?() }
+        .keyboardShortcut(shortcuts.shortcut(.zoomOut))
+        .disabled(actions?.zoomOut == nil)
+      Button(ShortcutCommand.actualSize.title) { actions?.actualSize?() }
+        .keyboardShortcut(shortcuts.shortcut(.actualSize))
+        .disabled(actions?.actualSize == nil)
+      Button(ShortcutCommand.fitAll.title) { actions?.fitAll?() }
+        .keyboardShortcut(shortcuts.shortcut(.fitAll))
+        .disabled(actions?.fitAll == nil)
     }
   }
 }
