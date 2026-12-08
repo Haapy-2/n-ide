@@ -243,7 +243,7 @@ private struct SidebarHost: View {
   var body: some View {
     EpisodeList(
       episodes: box.episodes, groups: box.groups, selection: $box.selection, marked: $box.marked,
-      measuredInset: $inset)
+      measuredInset: $inset, naming: .constant(nil))
   }
 }
 

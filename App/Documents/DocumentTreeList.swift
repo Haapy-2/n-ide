@@ -1,14 +1,24 @@
 import NovelCore
 import SwiftUI
 
+/// A name being typed in the tree: a new item at a place, or a rename.
+enum DocumentNaming {
+  case new(TreeItem.Kind, DocumentTree.Place)
+  case rename(DocumentID)
+}
+
 /// Materials or plot tree in the sidebar (PLAN ch.20 #1). Folders show their contents indented and fold with the chevron or ←→.
 /// Click opens a document in the editor (like an episode) or folds a folder; ↑↓ only selects, ↩ opens.
+/// Names are typed in the row itself: a renamed row's title turns into a field, a new item shows a field row where it will go.
 struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
   let items: [TreeItem]
   let inset: CGFloat
   let emptyText: String
   @Binding var selection: DocumentID?
   @Binding var collapsed: Set<DocumentID>
+  @Binding var naming: DocumentNaming?
+  /// The typed name, trimmed. Not called on esc.
+  var onName: (DocumentNaming, String) -> Void = { _, _ in }
   let onOpen: (TreeItem) -> Void
   @ViewBuilder let menu: (TreeItem) -> RowMenu
   /// Right-click on the blank area below the rows
@@ -20,6 +30,15 @@ struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
   @FocusState private var isFocused: Bool
   /// The list is only as tall as its rows, so the next panel follows right below it.
   @State private var contentHeight: CGFloat?
+
+  /// The not-yet-made item's row while its name is typed. Never stored: it only lives in the shown rows.
+  static var draftID: DocumentID { DocumentID(rawValue: "draft") }
+
+  /// Items as shown: with the draft row put in where the new item will go.
+  static func shown(_ items: [TreeItem], naming: DocumentNaming?) -> [TreeItem] {
+    guard case .new(let kind, let place) = naming else { return items }
+    return DocumentTree.inserting(TreeItem(id: draftID, kind: kind), at: place, in: items)
+  }
 
   struct Row: Identifiable {
     let item: TreeItem
@@ -51,7 +70,7 @@ struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
   }
 
   var body: some View {
-    let rows = Self.rows(items, collapsed: collapsed)
+    let rows = Self.rows(Self.shown(items, naming: naming), collapsed: collapsed)
     Group {
       if rows.isEmpty {
         Text(emptyText)
@@ -71,12 +90,14 @@ struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
   private func list(_ rows: [Row]) -> some View {
     List {
       ForEach(rows) { row in
+        let field = nameField(for: row.item)
         DocumentRow(
-          item: row.item, depth: row.depth, isCollapsed: collapsed.contains(row.id), isSelected: selection == row.id,
-          inset: inset, onToggle: { toggle(row.item) })
+          item: row.item, depth: row.depth, isCollapsed: collapsed.contains(row.id),
+          isSelected: selection == row.id || field != nil, inset: inset, nameField: field, onToggle: { toggle(row.item) })
           .listRowInsets(EdgeInsets())
           .listRowBackground(Color.clear)
-          .onTapGesture { open(row.item) }
+          // Off while naming, so clicks place the caret in the field instead of opening the row.
+          .gesture(TapGesture().onEnded { open(row.item) }, including: field == nil ? .all : .subviews)
           .accessibilityAction { open(row.item) }
           .contextMenu { menu(row.item) }
       }
@@ -99,15 +120,36 @@ struct DocumentTreeList<RowMenu: View, BlankMenu: View>: View {
     // Window undo goes through the workspace's confirmation, as in the episode list.
     .onCommand(Selector(("undo:"))) { onUndoCommand(false) }
     .onCommand(Selector(("redo:"))) { onUndoCommand(true) }
-    .onKeyPress(.upArrow) { move(by: -1, in: rows) }
-    .onKeyPress(.downArrow) { move(by: 1, in: rows) }
-    .onKeyPress(.leftArrow) { fold(true, in: rows) }
-    .onKeyPress(.rightArrow) { fold(false, in: rows) }
+    // List key handlers run before the name field's own, so they step aside while a name is typed.
+    .onKeyPress(.upArrow) { naming == nil ? move(by: -1, in: rows) : .ignored }
+    .onKeyPress(.downArrow) { naming == nil ? move(by: 1, in: rows) : .ignored }
+    .onKeyPress(.leftArrow) { naming == nil ? fold(true, in: rows) : .ignored }
+    .onKeyPress(.rightArrow) { naming == nil ? fold(false, in: rows) : .ignored }
     .onKeyPress(.return) {
-      guard let row = rows.first(where: { $0.id == selection }) else { return .ignored }
+      guard naming == nil, let row = rows.first(where: { $0.id == selection }) else { return .ignored }
       open(row.item)
       return .handled
     }
+  }
+
+  private func nameField(for item: TreeItem) -> InlineNameField? {
+    guard let current = naming else { return nil }
+    switch current {
+    case .rename(let id) where id == item.id: break
+    case .new where item.id == Self.draftID: break
+    default: return nil
+    }
+    return InlineNameField(
+      initial: item.title,
+      onCommit: { title in
+        naming = nil
+        onName(current, title)
+        isFocused = true
+      },
+      onCancel: {
+        naming = nil
+        isFocused = true
+      })
   }
 
   private func choose(_ id: DocumentID) {
@@ -154,6 +196,7 @@ private struct DocumentRow: View {
   let isCollapsed: Bool
   let isSelected: Bool
   let inset: CGFloat
+  var nameField: InlineNameField?
   let onToggle: () -> Void
 
   var body: some View {
@@ -175,11 +218,15 @@ private struct DocumentRow: View {
         .font(.system(size: 11))
         .foregroundStyle(.mutedInk)
         .frame(width: 16)
-      Text(item.title.isEmpty ? "제목 없음" : item.title)
-        .font(.system(size: 13))
-        .foregroundStyle(item.title.isEmpty ? AnyShapeStyle(.mutedInk) : AnyShapeStyle(.primary))
-        .lineLimit(1)
-        .fullTitleHelp(item.title)
+      if let nameField {
+        nameField
+      } else {
+        Text(item.title.isEmpty ? "제목 없음" : item.title)
+          .font(.system(size: 13))
+          .foregroundStyle(item.title.isEmpty ? AnyShapeStyle(.mutedInk) : AnyShapeStyle(.primary))
+          .lineLimit(1)
+          .fullTitleHelp(item.title)
+      }
       Spacer(minLength: 4)
     }
     .padding(.leading, CGFloat(depth) * 14)

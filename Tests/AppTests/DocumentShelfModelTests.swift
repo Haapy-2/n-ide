@@ -185,6 +185,23 @@ final class DocumentShelfModelTests: XCTestCase {
     XCTAssertEqual(try store.loadProject().lore, start)
   }
 
+  /// A new item's name is typed in a row shown where it will go, inside an open folder too; nothing is stored for it.
+  func testNewItemNameRowSitsWhereTheItemWillGo() async throws {
+    let model = try makeModel()
+    let folderID = try await model.addDocument(.folder, title: "인물", in: .lore, at: .init(parent: nil, index: 0))
+    _ = try await model.addDocument(.character, title: "한서윤", in: .lore, at: .init(parent: folderID, index: 0))
+    typealias List = DocumentTreeList<EmptyView, EmptyView>
+    let items = model.documents(.lore)
+    func ids(_ naming: DocumentNaming?) -> [DocumentID] {
+      List.rows(List.shown(items, naming: naming), collapsed: []).map(\.id)
+    }
+
+    XCTAssertEqual(ids(.new(.character, .init(parent: folderID, index: 1)))[2], List.draftID)
+    XCTAssertEqual(ids(.new(.folder, .init(parent: nil, index: 0)))[0], List.draftID)
+    XCTAssertEqual(ids(.rename(folderID)).count, 2)
+    XCTAssertEqual(model.documents(.lore), items)
+  }
+
   /// Files missing from the tree (a list restored from backup) come back at the end; listed and empty ones don't.
   func testAdoptsUnlistedFilesOfBothShelves() async throws {
     let model = try makeModel()

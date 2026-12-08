@@ -17,14 +17,7 @@ struct DocumentShelfHost: View {
 
   @AppStorage(AppSettingKey.collapsedDocumentFolders) private var collapsedText = ""
   @State private var selection: DocumentID?
-  /// Name prompt: a new item of this kind, or renaming this one.
-  @State private var naming: Naming?
-  @State private var nameText = ""
-
-  private enum Naming {
-    case new(TreeItem.Kind)
-    case rename(DocumentID)
-  }
+  @State private var naming: DocumentNaming?
 
   private var items: [TreeItem] { model?.documents(shelf) ?? previewItems }
 
@@ -63,7 +56,7 @@ struct DocumentShelfHost: View {
         items: items, inset: inset,
         emptyText: shelf == .lore
           ? "인물·세계관 같은 설정을 모아 두는 곳이에요. +를 눌러 만들어요." : "이야기 흐름을 짜는 곳이에요. +를 눌러 만들어요.",
-        selection: $selection, collapsed: collapsed,
+        selection: $selection, collapsed: collapsed, naming: $naming, onName: commitName,
         onOpen: { onOpen($0.id) },
         menu: { rowMenu($0) },
         blankMenu: { if model != nil { newItems } },
@@ -71,11 +64,6 @@ struct DocumentShelfHost: View {
         onMove: model == nil ? nil : { id, place in
           model?.moveDocument(id, to: place, in: shelf, undoManager: undoManager)
         })
-    }
-    .alert(promptTitle, isPresented: isNaming) {
-      TextField("제목", text: $nameText)
-      Button(isRenaming ? "변경" : "만들기") { commitName() }
-      Button("취소", role: .cancel) { naming = nil }
     }
     // The highlight follows what the editor shows: opening an episode or a document of the other tree clears it here.
     .onChange(of: openDocument, initial: true) {
@@ -92,17 +80,17 @@ struct DocumentShelfHost: View {
 
   @ViewBuilder private var newItems: some View {
     ForEach(newKinds, id: \.kind) { entry in
-      Button(entry.title + "…") { beginNew(entry.kind) }
+      Button(entry.title) { beginNew(entry.kind) }
     }
     Divider()
-    Button("새 폴더…") { beginNew(.folder) }
+    Button("새 폴더") { beginNew(.folder) }
   }
 
   @ViewBuilder private func rowMenu(_ item: TreeItem) -> some View {
     if model != nil {
       newItems
       Divider()
-      Button("이름 바꾸기…") { beginRename(item) }
+      Button("이름 바꾸기") { naming = .rename(item.id) }
       Button("위로 옮기기") { moveSibling(item, by: -1) }
         .disabled(siblingPlace(item, by: -1) == nil)
       Button("아래로 옮기기") { moveSibling(item, by: 1) }
@@ -148,30 +136,12 @@ struct DocumentShelfHost: View {
       set: { collapsedText = $0.map(\.rawValue).sorted().joined(separator: ",") })
   }
 
-  private var isRenaming: Bool {
-    if case .rename = naming { true } else { false }
-  }
-
-  private var promptTitle: String {
-    switch naming {
-    case .new(let kind): newKinds.first { $0.kind == kind }?.title ?? "새 폴더"
-    case .rename: "이름 바꾸기"
-    case nil: ""
-    }
-  }
-
-  private var isNaming: Binding<Bool> {
-    Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })
-  }
-
   private func beginNew(_ kind: TreeItem.Kind) {
-    nameText = ""
-    naming = .new(kind)
-  }
-
-  private func beginRename(_ item: TreeItem) {
-    nameText = item.title
-    naming = .rename(item.id)
+    let place = newPlace
+    if let parent = place.parent { collapsed.wrappedValue.remove(parent) }
+    // Made from the `+` of a closed panel: open it so the field is seen. The panel's @AppStorage follows the default.
+    UserDefaults.standard.set(true, forKey: expandedKey)
+    naming = .new(kind, place)
   }
 
   /// A new item goes into the selected folder (at its end), or right after the selected document, or at the very end.
@@ -183,22 +153,17 @@ struct DocumentShelfHost: View {
     return .init(parent: place.parent, index: place.index + 1)
   }
 
-  private func commitName() {
-    guard let model, let naming else { return }
-    self.naming = nil
-    let title = nameText.trimmingCharacters(in: .whitespacesAndNewlines)
+  private func commitName(_ naming: DocumentNaming, _ title: String) {
+    // An empty name makes nothing and keeps the old name, as in a file tree.
+    guard let model, !title.isEmpty else { return }
     switch naming {
     case .rename(let id):
+      guard DocumentTree.item(id, in: items)?.title != title else { return }
       model.renameDocument(id, to: title, in: shelf, undoManager: undoManager)
-    case .new(let kind):
-      let place = newPlace
+    case .new(let kind, let place):
       Task {
         do {
-          let id = try await model.addDocument(kind, title: title, in: shelf, at: place, undoManager: undoManager)
-          if let parent = place.parent { collapsed.wrappedValue.remove(parent) }
-          // Made from the `+` of a closed panel: open it so the new item is seen. The panel's @AppStorage follows the default.
-          UserDefaults.standard.set(true, forKey: expandedKey)
-          selection = id
+          selection = try await model.addDocument(kind, title: title, in: shelf, at: place, undoManager: undoManager)
         } catch {
           toasts.show("만들지 못했어요. \(error.localizedDescription)", systemImage: Toast.failureImage)
         }

@@ -31,10 +31,8 @@ struct WorkspaceView: View {
   @State private var columnVisibility: NavigationSplitViewVisibility = .all
   /// Episodes to group (name prompt is up)
   @State private var grouping: Set<EpisodeID>?
-  @State private var renamingGroup: GroupID?
   @State private var groupTitle = ""
-  @State private var renaming: EpisodeID?
-  @State private var renameText = ""
+  @State private var naming: EpisodeNaming?
   @State private var batchRenaming: BatchRenameSheet.Request?
   @State private var trashing: EpisodeID?
   @State private var settingGoal: EpisodeID?
@@ -201,22 +199,12 @@ struct WorkspaceView: View {
     .modifier(SeeThroughWindowBackground(isEnabled: sidebarSeesThroughWindow))
     // Lets the episode menu (EpisodeCommands) send commands to the front window's workspace.
     .focusedSceneValue(\.workspaceActions, model == nil ? nil : actions)
-    .alert("회차 이름", isPresented: isRenaming) {
-      TextField("제목", text: $renameText)
-      Button("변경") { commitRename() }
-      Button("취소", role: .cancel) { renaming = nil }
-    } message: {
-      Text("비워 두면 \"제목 없음\"으로 보여요.")
-    }
-    .alert(groupingTitle, isPresented: isNamingGroup) {
+    .alert(groupingTitle, isPresented: isGrouping) {
       TextField("묶음 이름", text: $groupTitle)
-      Button(renamingGroup == nil ? "묶기" : "변경") { commitGroupTitle() }
-      Button("취소", role: .cancel) {
-        grouping = nil
-        renamingGroup = nil
-      }
+      Button("묶기") { commitGrouping() }
+      Button("취소", role: .cancel) { grouping = nil }
     } message: {
-      Text(renamingGroup == nil ? "떨어져 있는 회차는 맨 앞 회차 자리로 모여요. ⌘Z로 되돌릴 수 있어요." : "")
+      Text("떨어져 있는 회차는 맨 앞 회차 자리로 모여요. ⌘Z로 되돌릴 수 있어요.")
     }
     .alert("목표 글자 수", isPresented: isSettingGoal) {
       TextField("글자 수", text: $goalText)
@@ -470,6 +458,8 @@ struct WorkspaceView: View {
       selection: $selection,
       marked: $marked,
       measuredInset: $listInset,
+      naming: $naming,
+      onName: { finishNaming($0, $1) },
       onRename: model == nil ? nil : { beginRename($0) },
       onBatchRename: model == nil ? nil : { batchRenaming = .init(episodeIDs: $0) },
       onTrash: model == nil ? nil : { trashing = $0 },
@@ -510,34 +500,27 @@ struct WorkspaceView: View {
   private func beginGrouping(_ ids: Set<EpisodeID>) {
     guard !ids.isEmpty else { return }
     groupTitle = ""
-    renamingGroup = nil
     grouping = ids
   }
 
   private func beginRenamingGroup(_ group: GroupID) {
-    groupTitle = project.groups.first { $0.id == group }?.title ?? ""
-    grouping = nil
-    renamingGroup = group
+    naming = EpisodeNaming(target: .group(group))
   }
 
   private var groupingTitle: String {
-    if renamingGroup != nil { return "묶음 이름" }
-    return (grouping?.count ?? 0) > 1 ? "\(grouping?.count ?? 0)개 회차 묶기" : "묶기"
+    (grouping?.count ?? 0) > 1 ? "\(grouping?.count ?? 0)개 회차 묶기" : "묶기"
   }
 
-  private var isNamingGroup: Binding<Bool> {
-    Binding(get: { grouping != nil || renamingGroup != nil }, set: { if !$0 { grouping = nil; renamingGroup = nil } })
+  private var isGrouping: Binding<Bool> {
+    Binding(get: { grouping != nil }, set: { if !$0 { grouping = nil } })
   }
 
-  private func commitGroupTitle() {
+  private func commitGrouping() {
     let title = groupTitle
-    if let group = renamingGroup {
-      Task { await model?.renameGroup(group, to: title, undoManager: undoManager) }
-    } else if let ids = grouping {
+    if let ids = grouping {
       Task { await model?.groupEpisodes(ids, title: title, undoManager: undoManager) }
     }
     grouping = nil
-    renamingGroup = nil
   }
 
   private func openSearch() {
@@ -719,7 +702,10 @@ struct WorkspaceView: View {
     guard let model else { return }
     Task {
       do {
-        selection = try await model.addEpisode(after: id, undoManager: undoManager)
+        let new = try await model.addEpisode(after: id, undoManager: undoManager)
+        selection = new
+        // Name it right away in its row (PLAN ch.18 #13); ↩ or esc goes on to writing in the editor.
+        if columnVisibility != .detailOnly { beginRename(new, thenEditor: true) }
       } catch {
         alertMessage = "새 회차를 만들지 못했어요. \((error as? ProjectError)?.userMessage ?? error.localizedDescription)"
       }
@@ -942,9 +928,8 @@ struct WorkspaceView: View {
     }
   }
 
-  private func beginRename(_ id: EpisodeID) {
-    renameText = model?.episode(id)?.title ?? ""
-    renaming = id
+  private func beginRename(_ id: EpisodeID, thenEditor: Bool = false) {
+    naming = EpisodeNaming(target: .episode(id), thenEditor: thenEditor)
   }
 
   private func renameBatch(_ ids: Set<EpisodeID>, by rule: EpisodeTitleBatch.Rule) {
@@ -964,10 +949,18 @@ struct WorkspaceView: View {
     }
   }
 
-  private func commitRename() {
-    guard let model, let id = renaming else { return }
-    renaming = nil
-    Task { await model.renameEpisodes([id: renameText], reason: .single, undoManager: undoManager) }
+  /// `title` nil = esc. An unchanged name leaves no undo step.
+  private func finishNaming(_ naming: EpisodeNaming, _ title: String?) {
+    defer { if naming.thenEditor { saver?.regainFocus() } }
+    guard let model, let title else { return }
+    switch naming.target {
+    case .episode(let id):
+      guard model.episode(id)?.title != title else { return }
+      Task { await model.renameEpisodes([id: title], reason: .single, undoManager: undoManager) }
+    case .group(let group):
+      guard project.groups.first(where: { $0.id == group })?.title != title, !title.isEmpty else { return }
+      Task { await model.renameGroup(group, to: title, undoManager: undoManager) }
+    }
   }
 
   private func beginSetGoal(_ id: EpisodeID) {
@@ -1143,9 +1136,6 @@ struct WorkspaceView: View {
     Binding(get: { memoTarget != nil }, set: { if !$0 { memoTarget = nil } })
   }
 
-  private var isRenaming: Binding<Bool> {
-    Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })
-  }
 
   private var isSettingGoal: Binding<Bool> {
     Binding(get: { settingGoal != nil }, set: { if !$0 { settingGoal = nil } })

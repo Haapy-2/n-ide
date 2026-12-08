@@ -1,6 +1,17 @@
 import NovelCore
 import SwiftUI
 
+/// An episode or group name typed in its row.
+struct EpisodeNaming: Equatable {
+  enum Target: Equatable {
+    case episode(EpisodeID)
+    case group(GroupID)
+  }
+  let target: Target
+  /// A just-made episode: after naming (or esc), writing continues in the editor, so the list doesn't take focus back.
+  var thenEditor = false
+}
+
 /// Sidebar episode list. One row: `number  title  count`. The count uses the goal basis (setting) and can be hidden in Settings.
 ///
 /// The system selection isn't used; a single subtle gray background is drawn by hand.
@@ -17,6 +28,9 @@ struct EpisodeList: View {
   /// Measured at runtime (nil = not yet) and held by the workspace: re-measuring every time the list swaps with the search panel
   /// would draw once with the default until the value arrives, making text jump sideways.
   @Binding var measuredInset: CGFloat?
+  @Binding var naming: EpisodeNaming?
+  /// The typed name, trimmed; nil on esc.
+  var onName: (EpisodeNaming, String?) -> Void = { _, _ in }
   /// nil (preview) = no menus or dragging.
   var onRename: ((EpisodeID) -> Void)? = nil
   /// Right-click `N개 회차 이름 변경…` on multiple selected episodes
@@ -94,10 +108,11 @@ struct EpisodeList: View {
     .focused($isFocused)
     // No focus ring (blue outline). The selected episode's gray rect is enough.
     .focusEffectDisabled()
-    .onKeyPress(.upArrow) { move(by: -1) }
-    .onKeyPress(.downArrow) { move(by: 1) }
+    // List key handlers run before the name field's own, so they step aside while a name is typed.
+    .onKeyPress(.upArrow) { naming == nil ? move(by: -1) : .ignored }
+    .onKeyPress(.downArrow) { naming == nil ? move(by: 1) : .ignored }
     .onKeyPress(.return) {
-      guard let selection, let onRename else { return .ignored }
+      guard naming == nil, let selection, let onRename else { return .ignored }
       onRename(selection)
       return .handled
     }
@@ -132,10 +147,14 @@ struct EpisodeList: View {
         .foregroundStyle(.mutedInk)
         .rotationEffect(.degrees(collapsed ? 0 : 90))
         .frame(width: 12)
-      Text(group.title)
-        .font(.system(size: 12, weight: .semibold))
-        .foregroundStyle(Color.ink)
-        .lineLimit(1)
+      if let field = nameField(.group(group.id), initial: group.title, font: .system(size: 12, weight: .semibold)) {
+        field
+      } else {
+        Text(group.title)
+          .font(.system(size: 12, weight: .semibold))
+          .foregroundStyle(Color.ink)
+          .lineLimit(1)
+      }
       Spacer(minLength: 4)
       Text("\(count)")
         .font(.system(size: 11).monospacedDigit())
@@ -147,11 +166,12 @@ struct EpisodeList: View {
     .padding(.bottom, 4)
     .frame(maxWidth: .infinity, alignment: .leading)
     .contentShape(Rectangle())
-    .onTapGesture(count: 2) { onRenameGroup?(group.id) }
-    .simultaneousGesture(TapGesture().onEnded { toggleCollapsed(group.id) })
+    // Off while naming, so clicks place the caret in the field.
+    .gesture(TapGesture(count: 2).onEnded { onRenameGroup?(group.id) }, including: gestureMask(.group(group.id)))
+    .simultaneousGesture(TapGesture().onEnded { toggleCollapsed(group.id) }, including: gestureMask(.group(group.id)))
     .contextMenu {
       if let onRenameGroup, let onUngroup {
-        Button("묶음 이름 변경…") { onRenameGroup(group.id) }
+        Button("묶음 이름 변경") { onRenameGroup(group.id) }
         Button("묶음 풀기") { onUngroup(group.id) }
       }
     }
@@ -170,9 +190,10 @@ struct EpisodeList: View {
       box: countBox?(episode.id), fallbackCount: episode.characterCount,
       basis: showsCount ? basis : nil,
       isSelected: episode.id == selection || marked.contains(episode.id), inset: contentInset,
-      indent: inGroup ? Self.groupIndent : 0)
+      indent: inGroup ? Self.groupIndent : 0,
+      nameField: nameField(.episode(episode.id), initial: episode.title))
       // Double-click renames. Single-click selection happens immediately without waiting for double-click detection.
-      .onTapGesture(count: 2) { onRename?(episode.id) }
+      .gesture(TapGesture(count: 2).onEnded { onRename?(episode.id) }, including: gestureMask(.episode(episode.id)))
       // ⌘-click: toggle in the selection. ⇧-click: from the current episode to here. Plain click: just this episode.
       .simultaneousGesture(
         TapGesture().modifiers(.command).onEnded { toggleMarked(episode.id) }
@@ -181,7 +202,8 @@ struct EpisodeList: View {
             selection = episode.id
             marked = [episode.id]
             isFocused = true
-          }))
+          }),
+        including: gestureMask(.episode(episode.id)))
       .contextMenu { episodeMenu(episode) }
       .padding(Self.rowOutset)
       .listRowInsets(Self.rowInsets)
@@ -195,7 +217,7 @@ struct EpisodeList: View {
     if let onAddAfter, let onRename, let onTrash, let onSetGoal {
       let targets = marked.contains(episode.id) ? marked : [episode.id]
       Button("아래에 새 회차") { onAddAfter(episode.id) }
-      Button("이름 변경…") { onRename(episode.id) }
+      Button("이름 변경") { onRename(episode.id) }
       if let onBatchRename, targets.count > 1 {
         Button("\(targets.count)개 회차 이름 변경…") { onBatchRename(targets) }
       }
@@ -218,6 +240,26 @@ struct EpisodeList: View {
       // Trash works one episode at a time (undo too), so on a multi-selection it says it applies to this row only.
       Button(targets.count > 1 ? "이 회차만 휴지통으로 이동…" : "휴지통으로 이동…") { onTrash(episode.id) }
     }
+  }
+
+  private func nameField(_ target: EpisodeNaming.Target, initial: String, font: Font = .system(size: 13))
+    -> InlineNameField?
+  {
+    guard let current = naming, current.target == target else { return nil }
+    return InlineNameField(
+      initial: initial, font: font,
+      onCommit: { finishNaming(current, $0) },
+      onCancel: { finishNaming(current, nil) })
+  }
+
+  private func finishNaming(_ current: EpisodeNaming, _ title: String?) {
+    naming = nil
+    onName(current, title)
+    if !current.thenEditor { isFocused = true }
+  }
+
+  private func gestureMask(_ target: EpisodeNaming.Target) -> GestureMask {
+    naming?.target == target ? .subviews : .all
   }
 
   private func toggleMarked(_ id: EpisodeID) {
@@ -271,6 +313,7 @@ private struct EpisodeRowCell: View {
   let inset: CGFloat
   /// Episodes in a group are slightly indented (before the number column).
   var indent: CGFloat = 0
+  var nameField: InlineNameField?
   /// The mockup's `.row` right padding, independent of the leading inset that follows the traffic lights.
   private static let trailingPadding: CGFloat = 8
 
@@ -282,7 +325,7 @@ private struct EpisodeRowCell: View {
   var body: some View {
     // Hit area = the whole gray selection rect. Row insets are 0 and padding goes inside the rect,
     // so clicking the rect's blank area selects, not just the text.
-    EpisodeRow(number: number, title: title, count: count)
+    EpisodeRow(number: number, title: title, count: count, nameField: nameField)
       .padding(.leading, indent + inset)
       .padding(.trailing, Self.trailingPadding)
       .padding(.vertical, 6)
@@ -298,6 +341,7 @@ private struct EpisodeRow: View {
   let title: String
   /// nil (left blank) for episodes never counted.
   let count: Int?
+  var nameField: InlineNameField?
 
   var body: some View {
     HStack(spacing: 8) {
@@ -306,12 +350,16 @@ private struct EpisodeRow: View {
         .foregroundStyle(.mutedInk)
         // Left-aligned: whether 1 or 100, it starts on the same line under the "회차" header, and titles all start on one line too.
         .frame(minWidth: 26, alignment: .leading)
-      Text(title.isEmpty ? "제목 없음" : title)
-        .font(.system(size: 13))
-        // ink, not .primary: on the sidebar material .primary turns stark white, the mockup's titles are the manuscript's warm ink.
-        .foregroundStyle(title.isEmpty ? AnyShapeStyle(.mutedInk) : AnyShapeStyle(Color.ink))
-        .lineLimit(1)
-        .fullTitleHelp(title)
+      if let nameField {
+        nameField
+      } else {
+        Text(title.isEmpty ? "제목 없음" : title)
+          .font(.system(size: 13))
+          // ink, not .primary: on the sidebar material .primary turns stark white, the mockup's titles are the manuscript's warm ink.
+          .foregroundStyle(title.isEmpty ? AnyShapeStyle(.mutedInk) : AnyShapeStyle(Color.ink))
+          .lineLimit(1)
+          .fullTitleHelp(title)
+      }
       Spacer(minLength: 4)
       if let count {
         Text(count.formatted())
