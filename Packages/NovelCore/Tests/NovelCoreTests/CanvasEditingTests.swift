@@ -164,4 +164,40 @@ struct CanvasEditingTests {
     let read = try JSONDecoder().decode(CanvasFile.self, from: data)
     #expect(read.objects.first?.color == "mauve")
   }
+
+  @Test func lineStyleChangesConnectorsOnlyAndDropsTheDefaultWidth() throws {
+    var canvas = canvas()
+    let made = canvas.connect(a.id, to: b.id, style: CanvasLineStyle(dashed: true, width: 2))
+    let line = try #require(made)
+    #expect(canvas.object(line)?.lineStyle == CanvasLineStyle(dashed: true, arrow: true, width: 2))
+    canvas.setLineStyle(of: [line, a.id]) {
+      $0.arrow = false
+      $0.width = CanvasLineStyle.defaultWidth
+    }
+    #expect(canvas.object(line)?.lineStyle == CanvasLineStyle(dashed: true, arrow: false, width: nil))
+    #expect(canvas.object(a.id)?.lineStyle == CanvasLineStyle(), "카드는 그대로")
+  }
+
+  @Test func lineStyleIsWrittenOnlyWhenNotDefault() throws {
+    var canvas = canvas()
+    let plainMade = canvas.connect(a.id, to: b.id)
+    let plain = try #require(plainMade)
+    let styledMade = canvas.connect(b.id, to: c.id, style: CanvasLineStyle(dashed: true, arrow: false, width: 2.5))
+    let styled = try #require(styledMade)
+    let data = try canvas.diskData()
+    let json = try #require(String(data: data, encoding: .utf8))
+    #expect(json.components(separatedBy: "\"dashed\"").count == 2, "점선인 선 하나만")
+    #expect(json.components(separatedBy: "\"arrow\"").count == 2)
+    #expect(json.components(separatedBy: "\"lineWidth\"").count == 2)
+    let read = try JSONDecoder().decode(CanvasFile.self, from: data)
+    #expect(read.object(plain)?.lineStyle == CanvasLineStyle())
+    #expect(read.object(styled)?.lineStyle == CanvasLineStyle(dashed: true, arrow: false, width: 2.5))
+    #expect(read.object(styled)?.extra.isEmpty == true, "알려진 키는 extra에 들어가지 않음")
+  }
+
+  @Test func drawnWidthStaysUnderThreePoints() {
+    #expect(CanvasLineStyle().drawnWidth == CanvasLineStyle.defaultWidth)
+    #expect(CanvasLineStyle(width: 9).drawnWidth == 2.5)
+    #expect(CanvasLineStyle(width: 0).drawnWidth == 0.5)
+  }
 }

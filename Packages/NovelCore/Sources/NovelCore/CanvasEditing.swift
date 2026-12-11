@@ -70,11 +70,13 @@ extension CanvasFile {
     objects[index].text = text
   }
 
-  /// A connector from one object to another, on top. nil (and no change) for a missing object or the same object twice.
+  /// A connector from one object to another, on top, drawn in `style`. nil (and no change) for a missing object or the same object twice.
   @discardableResult
-  public mutating func connect(_ from: CanvasObjectID, to: CanvasObjectID) -> CanvasObjectID? {
+  public mutating func connect(
+    _ from: CanvasObjectID, to: CanvasObjectID, style: CanvasLineStyle = CanvasLineStyle()
+  ) -> CanvasObjectID? {
     guard from != to, object(from) != nil, object(to) != nil else { return nil }
-    let connector = CanvasObject(kind: .connector, start: .object(from), end: .object(to))
+    let connector = CanvasObject(kind: .connector, start: .object(from), end: .object(to), lineStyle: style)
     objects.append(connector)
     return connector.id
   }

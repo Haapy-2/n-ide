@@ -174,3 +174,70 @@ nonisolated final class CanvasObjectLayer: CALayer {
     return NSColor(named: "canvasCard" + token.prefix(1).uppercased() + token.dropFirst()) ?? .canvasCard
   }
 }
+
+/// One connector (decision 70, 73): the shaft, dashed when asked, and a solid arrowhead that grows with the width.
+/// The shaft stops at the arrowhead's base so a wide line doesn't poke out past the tip.
+nonisolated final class CanvasLineLayer: CAShapeLayer {
+  private let head = CAShapeLayer()
+  private var drawn: (start: CanvasPoint, end: CanvasPoint, style: CanvasLineStyle)?
+  var isSelected = false
+
+  override init() {
+    super.init()
+    fillColor = nil
+    lineCap = .butt
+    head.lineJoin = .miter
+    addSublayer(head)
+  }
+
+  override init(layer: Any) {
+    super.init(layer: layer)
+  }
+
+  required init?(coder: NSCoder) { fatalError() }
+
+  /// Redraws only when the ends or the style changed.
+  func shape(_ ends: (start: CanvasPoint, end: CanvasPoint), _ style: CanvasLineStyle) {
+    if let drawn, drawn.start == ends.start, drawn.end == ends.end, drawn.style == style { return }
+    drawn = (ends.start, ends.end, style)
+    let width = style.drawnWidth
+    let start = CGPoint(x: ends.start.x, y: ends.start.y)
+    let end = CGPoint(x: ends.end.x, y: ends.end.y)
+    let angle = atan2(end.y - start.y, end.x - start.x)
+    let length = 5 + 1.5 * width
+    let spread: CGFloat = .pi / 7
+    let distance = hypot(end.x - start.x, end.y - start.y)
+    let back = style.arrow ? min(length * cos(spread), distance) : 0
+    let shaft = CGMutablePath()
+    shaft.move(to: start)
+    shaft.addLine(to: CGPoint(x: end.x - back * cos(angle), y: end.y - back * sin(angle)))
+    path = shaft
+    lineDashPattern = style.dashed ? [NSNumber(value: 2.3 * width), NSNumber(value: 3 * width)] : nil
+    if style.arrow {
+      let tip = CGMutablePath()
+      tip.move(to: end)
+      tip.addLine(to: CGPoint(x: end.x - length * cos(angle - spread), y: end.y - length * sin(angle - spread)))
+      tip.addLine(to: CGPoint(x: end.x - length * cos(angle + spread), y: end.y - length * sin(angle + spread)))
+      tip.closeSubpath()
+      head.path = tip
+    } else {
+      head.path = nil
+    }
+    applyWidth()
+  }
+
+  /// Colors are resolved for the board's appearance; called again when light/dark or the selection changes.
+  func applyColors() {
+    let color = (isSelected ? NSColor.accentToken : NSColor.canvasLine).cgColor
+    strokeColor = color
+    head.fillColor = color
+    head.strokeColor = color
+    applyWidth()
+  }
+
+  private func applyWidth() {
+    let width = drawn?.style.drawnWidth ?? CanvasLineStyle.defaultWidth
+    lineWidth = isSelected ? max(width, 2) : width
+    head.lineWidth = 1
+  }
+}

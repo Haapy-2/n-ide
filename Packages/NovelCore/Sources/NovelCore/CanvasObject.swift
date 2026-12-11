@@ -20,13 +20,15 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
   /// Connector ends. nil for other kinds.
   public var start: CanvasEnd?
   public var end: CanvasEnd?
+  /// Connectors only; default for other kinds and not written for them.
+  public var lineStyle: CanvasLineStyle
   public var extra: [String: JSONValue]
 
   public init(
     id: CanvasObjectID = .make(), kind: Kind, frame: CanvasRect = CanvasRect(x: 0, y: 0, width: 0, height: 0),
     rotation: Double = 0, text: String = "", color: String? = nil, group: String? = nil,
     episodes: [EpisodeID] = [], lore: [DocumentID] = [], start: CanvasEnd? = nil, end: CanvasEnd? = nil,
-    extra: [String: JSONValue] = [:]
+    lineStyle: CanvasLineStyle = CanvasLineStyle(), extra: [String: JSONValue] = [:]
   ) {
     self.id = id
     self.kind = kind
@@ -39,6 +41,7 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
     self.lore = lore
     self.start = start
     self.end = end
+    self.lineStyle = lineStyle
     self.extra = extra
   }
 
@@ -62,6 +65,7 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
 
   private static let knownKeys: Set<String> = [
     "id", "kind", "x", "y", "width", "height", "rotation", "text", "color", "group", "episodes", "lore", "start", "end",
+    "dashed", "arrow", "lineWidth",
   ]
 
   private struct Key: CodingKey {
@@ -88,6 +92,9 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
     lore = try value("lore", [DocumentID].self) ?? []
     start = try value("start", CanvasEnd.self)
     end = try value("end", CanvasEnd.self)
+    lineStyle = CanvasLineStyle(
+      dashed: try value("dashed", Bool.self) ?? false, arrow: try value("arrow", Bool.self) ?? true,
+      width: try value("lineWidth", Double.self))
     var extra: [String: JSONValue] = [:]
     for key in container.allKeys where !Self.knownKeys.contains(key.stringValue) {
       extra[key.stringValue] = try container.decode(JSONValue.self, forKey: key)
@@ -115,6 +122,11 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
     if !lore.isEmpty { try container.encode(lore, forKey: Key("lore")) }
     try container.encodeIfPresent(start, forKey: Key("start"))
     try container.encodeIfPresent(end, forKey: Key("end"))
+    if kind == .connector {
+      if lineStyle.dashed { try container.encode(true, forKey: Key("dashed")) }
+      if !lineStyle.arrow { try container.encode(false, forKey: Key("arrow")) }
+      try container.encodeIfPresent(lineStyle.width, forKey: Key("lineWidth"))
+    }
   }
 }
 

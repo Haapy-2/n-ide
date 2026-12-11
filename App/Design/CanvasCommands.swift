@@ -32,6 +32,26 @@ struct CanvasCommands: Commands {
         }
       }
       .disabled(actions?.setColor == nil)
+      Menu("선") {
+        let choices = actions?.lineChoices
+        Toggle(
+          "점선",
+          isOn: Binding(
+            get: { choices?.dashed == true },
+            set: { on in actions?.setLineStyle? { $0.dashed = on } }))
+        Toggle(
+          "화살표",
+          isOn: Binding(
+            get: { choices?.arrow == true },
+            set: { on in actions?.setLineStyle? { $0.arrow = on } }))
+        Divider()
+        ForEach(CanvasLineStyle.widths, id: \.self) { width in
+          Toggle(
+            CanvasLineChoices.widthName(width),
+            isOn: Binding(get: { choices?.width == width }, set: { _ in actions?.setLineStyle? { $0.width = width } }))
+        }
+      }
+      .disabled(actions?.setLineStyle == nil)
 
       Divider()
 

@@ -16,6 +16,9 @@ struct CanvasPane: View {
   @State private var viewport = CanvasViewport(originX: CanvasBoard.margin, originY: CanvasBoard.margin)
   @State private var visibleSize: CGSize = .zero
   @State private var connecting = false
+  @AppStorage(AppSettingKey.canvasLineDashed) private var lastDashed = false
+  @AppStorage(AppSettingKey.canvasLineArrow) private var lastArrow = true
+  @AppStorage(AppSettingKey.canvasLineWidth) private var lastWidth = CanvasLineStyle.defaultWidth
 
   private var editable: Bool { session?.canEdit ?? false }
 
@@ -30,7 +33,7 @@ struct CanvasPane: View {
         CanvasBoard(
           canvas: saver.canvas, editable: editable, session: session, selection: $selection, editing: $editing,
           viewport: $viewport, visibleSize: $visibleSize, onAdd: { add($0, at: $1) }, onRemove: removeSelection,
-          onColor: setColor
+          onColor: setColor, onLineStyle: setLineStyle
         )
         .overlay(alignment: .bottomTrailing) { zoomLabel }
       } else {
@@ -66,7 +69,8 @@ struct CanvasPane: View {
         connecting = false
         guard let target, let from = connectSource else { return }
         var made: CanvasObjectID?
-        session?.perform("선 잇기") { made = $0.connect(from, to: target) }
+        let style = newLineStyle
+        session?.perform("선 잇기") { made = $0.connect(from, to: target, style: style) }
         if let made { selection = [made] }
       }
     }
@@ -160,6 +164,21 @@ struct CanvasPane: View {
     session?.perform("색 바꾸기") { $0.setColor(token, of: ids) }
   }
 
+  /// New lines look like the last line styled (PLAN ch.21 #7).
+  private var newLineStyle: CanvasLineStyle {
+    CanvasLineStyle(dashed: lastDashed, arrow: lastArrow, width: lastWidth == CanvasLineStyle.defaultWidth ? nil : lastWidth)
+  }
+
+  private func setLineStyle(_ change: (inout CanvasLineStyle) -> Void) {
+    let ids = selection
+    guard session?.perform("선 모양 바꾸기", { $0.setLineStyle(of: ids, change) }) == true,
+      let style = saver.canvas.objects.first(where: { ids.contains($0.id) && $0.kind == .connector })?.lineStyle
+    else { return }
+    lastDashed = style.dashed
+    lastArrow = style.arrow
+    lastWidth = style.drawnWidth
+  }
+
   private var colorable: Bool {
     selection.contains { saver.canvas.object($0).map { CanvasFile.colorableKinds.contains($0.kind) } == true }
   }
@@ -169,6 +188,8 @@ struct CanvasPane: View {
     guard selection.count == 1, let id = selection.first, saver.canvas.object(id)?.kind != .connector else { return nil }
     return id
   }
+
+  private var lineChoices: CanvasLineChoices? { CanvasLineChoices(saver.canvas, selection) }
 
   private var actions: CanvasActions? {
     guard session != nil else { return nil }
@@ -182,7 +203,8 @@ struct CanvasPane: View {
           if pickedTwo {
             let pair = saver.canvas.objects.map(\.id).filter(selection.contains)
             var made: CanvasObjectID?
-            session?.perform("선 잇기") { made = $0.connect(pair[0], to: pair[1]) }
+            let style = newLineStyle
+            session?.perform("선 잇기") { made = $0.connect(pair[0], to: pair[1], style: style) }
             if let made { selection = [made] }
           } else {
             connecting = true
@@ -191,6 +213,8 @@ struct CanvasPane: View {
       remove: canEdit && !selection.isEmpty ? { removeSelection() } : nil,
       setColor: canEdit && colorable ? { setColor($0) } : nil,
       currentColor: CanvasColors.shared(in: saver.canvas, selection),
+      setLineStyle: canEdit && lineChoices != nil ? { setLineStyle($0) } : nil,
+      lineChoices: lineChoices,
       zoomIn: editing == nil && viewport.scale < CanvasViewport.scaleRange.upperBound
         ? { zoom(to: viewport.steppedScale(up: true)) } : nil,
       zoomOut: editing == nil && viewport.scale > CanvasViewport.scaleRange.lowerBound
@@ -211,6 +235,8 @@ struct CanvasActions {
   var remove: (() -> Void)?
   var setColor: ((String) -> Void)?
   var currentColor: String?
+  var setLineStyle: (((inout CanvasLineStyle) -> Void) -> Void)?
+  var lineChoices: CanvasLineChoices?
   var zoomIn: (() -> Void)?
   var zoomOut: (() -> Void)?
   var actualSize: (() -> Void)?

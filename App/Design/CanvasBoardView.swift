@@ -14,6 +14,7 @@ final class CanvasBoardView: NSView {
     var add: (CanvasObject.Kind, CGPoint) -> Void = { _, _ in }
     var remove: () -> Void = {}
     var setColor: (String) -> Void = { _ in }
+    var setLineStyle: ((inout CanvasLineStyle) -> Void) -> Void = { _ in }
   }
 
   var callbacks = Callbacks()
@@ -30,13 +31,12 @@ final class CanvasBoardView: NSView {
   private let lines = CALayer()
   private let objects = CALayer()
   private var objectLayers: [CanvasObjectID: CanvasObjectLayer] = [:]
-  private var lineLayers: [CanvasObjectID: CAShapeLayer] = [:]
+  private var lineLayers: [CanvasObjectID: CanvasLineLayer] = [:]
   private var index = ObjectIndex(CanvasFile())
   private var order: [CanvasObjectID: Int] = [:]
   /// Canvas-space box of every line, worked out once per canvas change so panning only compares rects.
   private var lineBounds: [CanvasObjectID: CanvasRect] = [:]
   private var lineEnds: [CanvasObjectID: (start: CanvasPoint, end: CanvasPoint)] = [:]
-  private var drawnEnds: [CanvasObjectID: (start: CanvasPoint, end: CanvasPoint)] = [:]
   private var linesByEnd: [CanvasObjectID: [CanvasObjectID]] = [:]
   /// Layers are made inside `near` and dropped outside `keep`, so a small pan back and forth doesn't churn them.
   private var near = CanvasRect(x: 0, y: 0, width: 0, height: 0)
@@ -218,9 +218,8 @@ final class CanvasBoardView: NSView {
   }
 
   private func redraw(line id: CanvasObjectID) {
-    guard let layer = lineLayers[id], let ends = lineEnds[id], drawnEnds[id].map({ $0 != ends }) ?? true else { return }
-    layer.path = Self.linePath(ends)
-    drawnEnds[id] = ends
+    guard let layer = lineLayers[id], let ends = lineEnds[id], let line = index.object(id) else { return }
+    layer.shape(ends, line.lineStyle)
   }
 
   // MARK: - Layers
@@ -271,13 +270,13 @@ final class CanvasBoardView: NSView {
   }
 
   private func makeLine(_ id: CanvasObjectID) {
-    guard let ends = lineEnds[id] else { return }
-    let layer = CAShapeLayer()
+    guard let ends = lineEnds[id], let line = index.object(id) else { return }
+    let layer = CanvasLineLayer()
     layer.zPosition = CGFloat(order[id] ?? 0)
-    layer.path = Self.linePath(ends)
-    drawnEnds[id] = ends
+    layer.isSelected = selection.contains(id)
+    layer.shape(ends, line.lineStyle)
     lineLayers[id] = layer
-    effectiveAppearance.performAsCurrentDrawingAppearance { color(line: layer, selected: selection.contains(id)) }
+    effectiveAppearance.performAsCurrentDrawingAppearance { layer.applyColors() }
     lines.addSublayer(layer)
   }
 
@@ -287,7 +286,6 @@ final class CanvasBoardView: NSView {
 
   private func drop(line id: CanvasObjectID) {
     lineLayers.removeValue(forKey: id)?.removeFromSuperlayer()
-    drawnEnds[id] = nil
   }
 
   private func reorder() {
@@ -295,17 +293,13 @@ final class CanvasBoardView: NSView {
     for (id, layer) in lineLayers { layer.zPosition = CGFloat(order[id] ?? 0) }
   }
 
-  private func color(line: CAShapeLayer, selected: Bool) {
-    let color = (selected ? NSColor.accentToken : NSColor.canvasLine).cgColor
-    line.strokeColor = color
-    line.fillColor = color
-    line.lineWidth = selected ? 2 : 1.3
-  }
-
   private func refreshSelection() {
     for (id, layer) in objectLayers { layer.isSelected = selection.contains(id) }
     effectiveAppearance.performAsCurrentDrawingAppearance {
-      for (id, layer) in lineLayers { color(line: layer, selected: selection.contains(id)) }
+      for (id, layer) in lineLayers {
+        layer.isSelected = selection.contains(id)
+        layer.applyColors()
+      }
     }
     invalidateAccessibility()
   }
@@ -315,24 +309,8 @@ final class CanvasBoardView: NSView {
       layer?.backgroundColor = NSColor.paper.cgColor
       paper.fillColor = NSColor.ruleToken.cgColor
       for layer in objectLayers.values { layer.applyColors() }
-      for (id, layer) in lineLayers { color(line: layer, selected: selection.contains(id)) }
+      for layer in lineLayers.values { layer.applyColors() }
     }
-  }
-
-  static func linePath(_ ends: (start: CanvasPoint, end: CanvasPoint)) -> CGPath {
-    let start = CGPoint(x: ends.start.x, y: ends.start.y)
-    let end = CGPoint(x: ends.end.x, y: ends.end.y)
-    let path = CGMutablePath()
-    path.move(to: start)
-    path.addLine(to: end)
-    let angle = atan2(end.y - start.y, end.x - start.x)
-    let length: CGFloat = 7
-    let spread: CGFloat = .pi / 7
-    path.move(to: end)
-    path.addLine(to: CGPoint(x: end.x - length * cos(angle - spread), y: end.y - length * sin(angle - spread)))
-    path.addLine(to: CGPoint(x: end.x - length * cos(angle + spread), y: end.y - length * sin(angle + spread)))
-    path.closeSubpath()
-    return path
   }
 
   // MARK: - Viewport
@@ -536,6 +514,26 @@ final class CanvasBoardView: NSView {
       let colorItem = NSMenuItem(title: "색", action: nil, keyEquivalent: "")
       colorItem.submenu = colors
       menu.addItem(colorItem)
+      menu.addItem(.separator())
+    }
+    if let choices = CanvasLineChoices(canvas, picked) {
+      let dashed = menuItem("점선") { [weak self] in self?.callbacks.setLineStyle { $0.dashed = !choices.dashed } }
+      dashed.state = choices.dashed ? .on : .off
+      menu.addItem(dashed)
+      let arrow = menuItem("화살표") { [weak self] in self?.callbacks.setLineStyle { $0.arrow = !choices.arrow } }
+      arrow.state = choices.arrow ? .on : .off
+      menu.addItem(arrow)
+      let widths = NSMenu()
+      for width in CanvasLineStyle.widths {
+        let item = menuItem(CanvasLineChoices.widthName(width)) { [weak self] in
+          self?.callbacks.setLineStyle { $0.width = width }
+        }
+        item.state = choices.width == width ? .on : .off
+        widths.addItem(item)
+      }
+      let widthItem = NSMenuItem(title: "굵기", action: nil, keyEquivalent: "")
+      widthItem.submenu = widths
+      menu.addItem(widthItem)
       menu.addItem(.separator())
     }
     menu.addItem(menuItem("지우기") { [weak self] in self?.callbacks.remove() })

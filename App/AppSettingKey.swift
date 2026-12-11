@@ -73,4 +73,9 @@ enum AppSettingKey {
   static let serialExportFormat = "serialExportFormat"
   /// Per-episode last caret / top-of-screen character and open time (`EpisodeViewStates`). Remembered on this Mac only.
   static let episodeViewStates = "episodeViewStates"
+  /// Look of the last line styled on a canvas, used for new lines (PLAN ch.21 #7): dashed (default off), arrow (default
+  /// on), width in pt (default `CanvasLineStyle.defaultWidth`)
+  static let canvasLineDashed = "canvasLineDashed"
+  static let canvasLineArrow = "canvasLineArrow"
+  static let canvasLineWidth = "canvasLineWidth"
 }
