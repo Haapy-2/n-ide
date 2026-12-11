@@ -6,6 +6,15 @@ public enum CanvasSide: String, Codable, Sendable, CaseIterable {
 }
 
 extension CanvasObject {
+  /// The unit step straight out of a side, rotation included.
+  public func outward(_ side: CanvasSide) -> CanvasPoint {
+    let center = frame.center
+    let spot = sidePoint(side)
+    let length = hypot(spot.x - center.x, spot.y - center.y)
+    guard length > 0 else { return CanvasFile.axis(from: center, toward: spot) }
+    return CanvasPoint(x: (spot.x - center.x) / length, y: (spot.y - center.y) / length)
+  }
+
   /// Middle of one side, rotation included.
   public func sidePoint(_ side: CanvasSide) -> CanvasPoint {
     let center = frame.center

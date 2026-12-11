@@ -19,6 +19,7 @@ struct CanvasPane: View {
   @AppStorage(AppSettingKey.canvasLineDashed) private var lastDashed = false
   @AppStorage(AppSettingKey.canvasLineArrow) private var lastArrow = true
   @AppStorage(AppSettingKey.canvasLineWidth) private var lastWidth = CanvasLineStyle.defaultWidth
+  @AppStorage(AppSettingKey.canvasLineRoute) private var lastRoute = CanvasLineRoute.straight.rawValue
 
   private var editable: Bool { session?.canEdit ?? false }
 
@@ -33,7 +34,7 @@ struct CanvasPane: View {
         CanvasBoard(
           canvas: saver.canvas, editable: editable, session: session, selection: $selection, editing: $editing,
           viewport: $viewport, visibleSize: $visibleSize, onAdd: { add($0, at: $1) }, onRemove: removeSelection,
-          onColor: setColor, onLineStyle: setLineStyle, onConnect: connectSides, newLineStyle: newLineStyle
+          onColor: setColor, onLineStyle: setLineStyle, onConnect: connectSides, onResetShape: resetShape, newLineStyle: newLineStyle
         )
         .overlay(alignment: .bottomTrailing) { zoomLabel }
       } else {
@@ -166,7 +167,9 @@ struct CanvasPane: View {
 
   /// New lines look like the last line styled (PLAN ch.21 #7).
   private var newLineStyle: CanvasLineStyle {
-    CanvasLineStyle(dashed: lastDashed, arrow: lastArrow, width: lastWidth == CanvasLineStyle.defaultWidth ? nil : lastWidth)
+    CanvasLineStyle(
+      dashed: lastDashed, arrow: lastArrow, width: lastWidth == CanvasLineStyle.defaultWidth ? nil : lastWidth,
+      route: CanvasLineRoute(rawValue: lastRoute) ?? .straight)
   }
 
   private func connectSides(_ from: CanvasObjectID, _ fromSide: CanvasSide, _ to: CanvasObjectID, _ toSide: CanvasSide) {
@@ -184,6 +187,12 @@ struct CanvasPane: View {
     lastDashed = style.dashed
     lastArrow = style.arrow
     lastWidth = style.drawnWidth
+    lastRoute = style.route.rawValue
+  }
+
+  private func resetShape() {
+    let ids = selection
+    session?.perform("모양 되돌리기") { $0.resetShape(of: ids) }
   }
 
   private var colorable: Bool {
@@ -222,6 +231,7 @@ struct CanvasPane: View {
       currentColor: CanvasColors.shared(in: saver.canvas, selection),
       setLineStyle: canEdit && lineChoices != nil ? { setLineStyle($0) } : nil,
       lineChoices: lineChoices,
+      resetShape: canEdit && lineChoices?.adjusted == true ? { resetShape() } : nil,
       zoomIn: editing == nil && viewport.scale < CanvasViewport.scaleRange.upperBound
         ? { zoom(to: viewport.steppedScale(up: true)) } : nil,
       zoomOut: editing == nil && viewport.scale > CanvasViewport.scaleRange.lowerBound
@@ -244,6 +254,7 @@ struct CanvasActions {
   var currentColor: String?
   var setLineStyle: (((inout CanvasLineStyle) -> Void) -> Void)?
   var lineChoices: CanvasLineChoices?
+  var resetShape: (() -> Void)?
   var zoomIn: (() -> Void)?
   var zoomOut: (() -> Void)?
   var actualSize: (() -> Void)?

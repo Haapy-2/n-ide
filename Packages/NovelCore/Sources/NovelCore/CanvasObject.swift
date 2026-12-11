@@ -25,6 +25,9 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
   /// Connectors only: the side an attached end sits on (decision 70). nil = where the straight line meets the edge.
   public var startSide: CanvasSide? { didSet { extra["startSide"] = nil } }
   public var endSide: CanvasSide? { didSet { extra["endSide"] = nil } }
+  /// Connectors only: how far the user dragged an elbow's middle run or a curve's middle from where it falls by itself
+  /// (decision 70). Kept relative so the shape stays when cards move; nil = not adjusted.
+  public var bend: CanvasPoint?
   public var extra: [String: JSONValue]
 
   public init(
@@ -47,6 +50,7 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
     self.lineStyle = lineStyle
     startSide = nil
     endSide = nil
+    bend = nil
     self.extra = extra
   }
 
@@ -70,7 +74,7 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
 
   private static let knownKeys: Set<String> = [
     "id", "kind", "x", "y", "width", "height", "rotation", "text", "color", "group", "episodes", "lore", "start", "end",
-    "dashed", "arrow", "lineWidth", "startSide", "endSide",
+    "dashed", "arrow", "lineWidth", "startSide", "endSide", "route", "bend",
   ]
 
   private struct Key: CodingKey {
@@ -99,7 +103,9 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
     end = try value("end", CanvasEnd.self)
     lineStyle = CanvasLineStyle(
       dashed: try value("dashed", Bool.self) ?? false, arrow: try value("arrow", Bool.self) ?? true,
-      width: try value("lineWidth", Double.self))
+      width: try value("lineWidth", Double.self),
+      route: ((try? value("route", String.self)) ?? nil).flatMap(CanvasLineRoute.init) ?? .straight)
+    bend = (try? value("bend", CanvasPoint.self)) ?? nil
     startSide = ((try? value("startSide", String.self)) ?? nil).flatMap(CanvasSide.init)
     endSide = ((try? value("endSide", String.self)) ?? nil).flatMap(CanvasSide.init)
     var extra: [String: JSONValue] = [:]
@@ -109,6 +115,9 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
     // A side this app doesn't know (newer app) draws as no side and is written back unchanged (F2).
     for (key, side) in [("startSide", startSide), ("endSide", endSide)] where side == nil {
       if let raw = try value(key, JSONValue.self) { extra[key] = raw }
+    }
+    if lineStyle.route == .straight, let raw = try value("route", JSONValue.self), raw != .string("straight") {
+      extra["route"] = raw
     }
     self.extra = extra
   }
@@ -137,6 +146,12 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
       if lineStyle.dashed { try container.encode(true, forKey: Key("dashed")) }
       if !lineStyle.arrow { try container.encode(false, forKey: Key("arrow")) }
       try container.encodeIfPresent(lineStyle.width, forKey: Key("lineWidth"))
+      if lineStyle.route != .straight {
+        try container.encode(lineStyle.route.rawValue, forKey: Key("route"))
+      } else if let raw = extra["route"] {
+        try container.encode(raw, forKey: Key("route"))
+      }
+      try container.encodeIfPresent(bend, forKey: Key("bend"))
       for (key, side) in [("startSide", startSide), ("endSide", endSide)] {
         if let side {
           try container.encode(side, forKey: Key(key))

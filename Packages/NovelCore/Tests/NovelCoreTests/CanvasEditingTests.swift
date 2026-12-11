@@ -269,3 +269,92 @@ struct CanvasSideTests {
     #expect(written.contains("\"endSide\" : 7") || written.contains("\"endSide\":7"))
   }
 }
+
+/// Elbow and curve lines and their handles (decision 70, 21장 7번).
+struct CanvasRouteTests {
+  private let a = CanvasObject(kind: .card, frame: CanvasRect(x: 0, y: 0, width: 100, height: 50))
+  private let b = CanvasObject(kind: .card, frame: CanvasRect(x: 300, y: 200, width: 100, height: 50))
+
+  private func joined(_ route: CanvasLineRoute, _ from: CanvasSide, _ to: CanvasSide) -> (CanvasFile, CanvasObjectID) {
+    var canvas = CanvasFile(title: "x", objects: [a, b])
+    let line = canvas.connect(a.id, side: from, to: b.id, side: to, style: CanvasLineStyle(route: route))!
+    return (canvas, line)
+  }
+
+  @Test func elbowRunsSidewaysThenDownThenSideways() throws {
+    let (canvas, line) = joined(.elbow, .right, .left)
+    let path = try #require(canvas.object(line).flatMap { canvas.path(of: $0) })
+    #expect(
+      path
+        == .polyline([
+          CanvasPoint(x: 100, y: 25), CanvasPoint(x: 200, y: 25), CanvasPoint(x: 200, y: 225), CanvasPoint(x: 300, y: 225),
+        ]))
+    #expect(path.arrival == CanvasPoint(x: 1, y: 0))
+    let (down, downLine) = joined(.elbow, .bottom, .top)
+    #expect(
+      down.object(downLine).flatMap { down.path(of: $0) }
+        == .polyline([
+          CanvasPoint(x: 50, y: 50), CanvasPoint(x: 50, y: 125), CanvasPoint(x: 350, y: 125), CanvasPoint(x: 350, y: 200),
+        ]))
+    let (corner, cornerLine) = joined(.elbow, .right, .top)
+    #expect(
+      corner.object(cornerLine).flatMap { corner.path(of: $0) }
+        == .polyline([CanvasPoint(x: 100, y: 25), CanvasPoint(x: 350, y: 25), CanvasPoint(x: 350, y: 200)]))
+    #expect(corner.object(cornerLine).map { corner.handles(of: $0, lookup: corner.object) } == [], "한 번 꺾인 선은 조절점 없음")
+  }
+
+  @Test func draggingAnElbowHandleSlidesItsMiddleRunOnOneAxis() throws {
+    var (canvas, line) = joined(.elbow, .right, .left)
+    #expect(canvas.object(line).map { canvas.handles(of: $0, lookup: canvas.object) }?.count == 3)
+    canvas.bend(line, through: CanvasPoint(x: 260, y: 999))
+    #expect(canvas.object(line)?.bend == CanvasPoint(x: 60, y: 0))
+    let points = try #require(canvas.object(line).flatMap { canvas.path(of: $0) }?.samples)
+    #expect(points[1] == CanvasPoint(x: 260, y: 25) && points[2] == CanvasPoint(x: 260, y: 225))
+    // The bend is relative: moving the far card keeps the run 60pt right of the middle.
+    canvas.move([b.id], dx: 100, dy: 0)
+    #expect(canvas.object(line).flatMap { canvas.path(of: $0) }?.samples[1].x == 310)
+    canvas.resetShape(of: [line])
+    #expect(canvas.object(line)?.bend == nil)
+  }
+
+  @Test func aBentCurvePassesThroughTheDraggedPoint() throws {
+    var (canvas, line) = joined(.curve, .bottom, .top)
+    let target = CanvasPoint(x: 120, y: 180)
+    canvas.bend(line, through: target)
+    let middle = try #require(canvas.object(line).map { canvas.handles(of: $0, lookup: canvas.object) }?.first)
+    #expect(abs(middle.x - target.x) < 0.0001 && abs(middle.y - target.y) < 0.0001)
+    let path = try #require(canvas.object(line).flatMap { canvas.path(of: $0) })
+    #expect(path.arrival == CanvasPoint(x: 0, y: 1), "휘어도 위 면으로 곧게 들어감")
+    if case .curve(let points) = path {
+      #expect(points[1].x == 50 && points[1].y > 50, "아래 면에서 곧게 나감")
+    } else {
+      Issue.record("곡선이 아님")
+    }
+    #expect(canvas.hit(target, tolerance: 2) == line, "휜 선도 눌러 고를 수 있음")
+  }
+
+  @Test func changingTheRouteDropsTheBendAndRoutesAreWrittenOnlyWhenNotStraight() throws {
+    var (canvas, line) = joined(.curve, .bottom, .top)
+    canvas.bend(line, through: CanvasPoint(x: 120, y: 180))
+    let written = try #require(String(data: canvas.diskData(), encoding: .utf8))
+    #expect(written.contains("\"route\":\"curve\"") && written.contains("\"bend\""))
+    let read = try JSONDecoder().decode(CanvasFile.self, from: canvas.diskData())
+    #expect(read.object(line) == canvas.object(line))
+    canvas.setLineStyle(of: [line]) { $0.route = .elbow }
+    #expect(canvas.object(line)?.bend == nil)
+    canvas.setLineStyle(of: [line]) { $0.route = .straight }
+    #expect(try !#require(String(data: canvas.diskData(), encoding: .utf8)).contains("route"))
+    canvas.bend(line, through: CanvasPoint(x: 0, y: 0))
+    #expect(canvas.object(line)?.bend == nil, "직선은 조절 없음")
+  }
+
+  @Test func anUnknownRouteDrawsStraightAndStays() throws {
+    let json = #"{"schemaVersion":1,"title":"x","objects":[{"id":"l","kind":"connector","start":{"x":0,"y":0},"end":{"x":1,"y":2},"route":"zigzag"}]}"#
+    var read = try JSONDecoder().decode(CanvasFile.self, from: Data(json.utf8))
+    #expect(read.objects[0].lineStyle.route == .straight)
+    #expect(try #require(String(data: read.diskData(), encoding: .utf8)).contains("zigzag"))
+    read.setLineStyle(of: [read.objects[0].id]) { $0.route = .curve }
+    let written = try #require(String(data: read.diskData(), encoding: .utf8))
+    #expect(written.contains("\"curve\"") && !written.contains("zigzag"))
+  }
+}

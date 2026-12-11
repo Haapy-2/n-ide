@@ -16,6 +16,7 @@ final class CanvasBoardView: NSView {
     var setColor: (String) -> Void = { _ in }
     var setLineStyle: ((inout CanvasLineStyle) -> Void) -> Void = { _ in }
     var connect: (CanvasObjectID, CanvasSide, CanvasObjectID, CanvasSide) -> Void = { _, _, _, _ in }
+    var resetShape: () -> Void = {}
   }
 
   var callbacks = Callbacks()
@@ -39,7 +40,7 @@ final class CanvasBoardView: NSView {
   private var order: [CanvasObjectID: Int] = [:]
   /// Canvas-space box of every line, worked out once per canvas change so panning only compares rects.
   private var lineBounds: [CanvasObjectID: CanvasRect] = [:]
-  private var lineEnds: [CanvasObjectID: (start: CanvasPoint, end: CanvasPoint)] = [:]
+  private var linePaths: [CanvasObjectID: CanvasLinePath] = [:]
   private var linesByEnd: [CanvasObjectID: [CanvasObjectID]] = [:]
   /// Layers are made inside `near` and dropped outside `keep`, so a small pan back and forth doesn't churn them.
   private var near = CanvasRect(x: 0, y: 0, width: 0, height: 0)
@@ -68,6 +69,8 @@ final class CanvasBoardView: NSView {
     case pan(start: CGPoint, origin: CanvasViewport)
     case objects(last: CGPoint, ids: Set<CanvasObjectID>, started: Bool)
     case pending(at: CGPoint, id: CanvasObjectID?)
+    /// Dragging a selected line's handle (21장 7번).
+    case bending(id: CanvasObjectID, started: Bool)
   }
 
   override init(frame: NSRect) {
@@ -151,7 +154,7 @@ final class CanvasBoardView: NSView {
             drop(object: id)
           }
         }
-        for id in lineLayers.keys where lineEnds[id] == nil { drop(line: id) }
+        for id in lineLayers.keys where linePaths[id] == nil { drop(line: id) }
         for id in lineLayers.keys { redraw(line: id) }
         reorder()
         needsCull = true
@@ -182,7 +185,7 @@ final class CanvasBoardView: NSView {
     index = ObjectIndex(canvas)
     order = Dictionary(canvas.objects.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
     lineBounds = [:]
-    lineEnds = [:]
+    linePaths = [:]
     linesByEnd = [:]
     for object in canvas.objects where object.kind == .connector {
       for end in [object.start, object.end] {
@@ -193,16 +196,13 @@ final class CanvasBoardView: NSView {
   }
 
   private func measure(line: CanvasObject) {
-    guard let ends = canvas.endpoints(of: line, lookup: index.object) else {
-      lineEnds[line.id] = nil
+    guard let path = canvas.path(of: line, lookup: index.object) else {
+      linePaths[line.id] = nil
       lineBounds[line.id] = nil
       return
     }
-    lineEnds[line.id] = ends
-    lineBounds[line.id] = CanvasRect(
-      x: min(ends.start.x, ends.end.x), y: min(ends.start.y, ends.end.y), width: abs(ends.end.x - ends.start.x),
-      height: abs(ends.end.y - ends.start.y)
-    ).insetBy(8)
+    linePaths[line.id] = path
+    lineBounds[line.id] = path.bounds.insetBy(8)
   }
 
   /// Positions of the objects that differ, when the list is otherwise the same objects in the same order (a drag, a
@@ -236,7 +236,7 @@ final class CanvasBoardView: NSView {
       guard let object = index.object(id) else { continue }
       if object.kind == .connector {
         measure(line: object)
-        if lineEnds[id] == nil { drop(line: id) } else { redraw(line: id) }
+        if linePaths[id] == nil { drop(line: id) } else { redraw(line: id) }
         cull(line: object)
       } else {
         if let layer = objectLayers[id], layer.update(object) {
@@ -248,8 +248,8 @@ final class CanvasBoardView: NSView {
   }
 
   private func redraw(line id: CanvasObjectID) {
-    guard let layer = lineLayers[id], let ends = lineEnds[id], let line = index.object(id) else { return }
-    layer.shape(ends, line.lineStyle)
+    guard let layer = lineLayers[id], let path = linePaths[id], let line = index.object(id) else { return }
+    layer.shape(path, line.lineStyle)
   }
 
   // MARK: - Layers
@@ -300,11 +300,11 @@ final class CanvasBoardView: NSView {
   }
 
   private func makeLine(_ id: CanvasObjectID) {
-    guard let ends = lineEnds[id], let line = index.object(id) else { return }
+    guard let path = linePaths[id], let line = index.object(id) else { return }
     let layer = CanvasLineLayer()
     layer.zPosition = CGFloat(order[id] ?? 0)
     layer.isSelected = selection.contains(id)
-    layer.shape(ends, line.lineStyle)
+    layer.shape(path, line.lineStyle)
     lineLayers[id] = layer
     effectiveAppearance.performAsCurrentDrawingAppearance { layer.applyColors() }
     lines.addSublayer(layer)
@@ -492,13 +492,20 @@ final class CanvasBoardView: NSView {
     // Taking focus ends writing: the text field hands its text over as it resigns.
     window?.makeFirstResponder(self)
     let (point, spot) = canvasPoint(event)
-    if let connecting {
+    if var connecting {
       drag = nil
+      // The click itself decides where the line lands, even when no move came before it.
+      connecting.target = canvas.attachTarget(
+        near: spot, excluding: connecting.from, snap: CanvasFile.snapDistance / viewport.scale)
       if let target = connecting.target {
         finishConnecting(connecting, to: target)
       } else {
         cancelConnecting()
       }
+      return
+    }
+    if event.clickCount == 1, let id = handle(at: point) {
+      drag = .bending(id: id, started: false)
       return
     }
     // A click can come without a move first (after scrolling or a key), so hover is settled here too.
@@ -564,6 +571,15 @@ final class CanvasBoardView: NSView {
       menu.addItem(.separator())
     }
     if let choices = CanvasLineChoices(canvas, picked) {
+      for (route, name) in CanvasLineChoices.routes {
+        let item = menuItem(name) { [weak self] in self?.callbacks.setLineStyle { $0.route = route } }
+        item.state = choices.route == route ? .on : .off
+        menu.addItem(item)
+      }
+      if choices.adjusted {
+        menu.addItem(menuItem("모양 되돌리기") { [weak self] in self?.callbacks.resetShape() })
+      }
+      menu.addItem(.separator())
       let dashed = menuItem("점선") { [weak self] in self?.callbacks.setLineStyle { $0.dashed = !choices.dashed } }
       dashed.state = choices.dashed ? .on : .off
       menu.addItem(dashed)
@@ -627,6 +643,11 @@ final class CanvasBoardView: NSView {
       var next = origin
       next.pan(dx: point.x - start.x, dy: point.y - start.y)
       setViewport(next)
+    case .bending(let id, let started):
+      if !started { session?.beginGesture() }
+      let spot = viewport.canvasPoint(CanvasPoint(x: point.x, y: point.y))
+      session?.updateGesture { $0.bend(id, through: spot) }
+      drag = .bending(id: id, started: true)
     case .objects(let last, let ids, let started):
       if !started { session?.beginGesture() }
       let dx = (point.x - last.x) / viewport.scale
@@ -640,6 +661,7 @@ final class CanvasBoardView: NSView {
 
   override func mouseUp(with event: NSEvent) {
     if case .objects(_, _, true) = drag { session?.endGesture("옮기기") }
+    if case .bending(_, true) = drag { session?.endGesture("선 모양 조절") }
     drag = nil
     // Press, drag, release also connects; a plain click leaves the line following the pointer until the next click.
     if let connecting, connecting.dragged {
@@ -688,6 +710,24 @@ final class CanvasBoardView: NSView {
     return nil
   }
 
+  /// The selected line's handle under a view point.
+  private func handle(at point: CGPoint) -> CanvasObjectID? {
+    guard editable, editing == nil, let id = shownHandlesLine, let line = index.object(id) else { return nil }
+    for spot in canvas.handles(of: line, lookup: index.object) {
+      let place = viewport.viewPoint(spot)
+      if hypot(place.x - point.x, place.y - point.y) <= CanvasConnectLayer.dotSize { return id }
+    }
+    return nil
+  }
+
+  /// The one selected line, when it has handles to show.
+  private var shownHandlesLine: CanvasObjectID? {
+    guard editable, selection.count == 1, let id = selection.first, let line = index.object(id),
+      line.kind == .connector, line.lineStyle.route != .straight
+    else { return nil }
+    return id
+  }
+
   private func startConnecting(from id: CanvasObjectID, side: CanvasSide, at spot: CanvasPoint, pressedAt: CGPoint) {
     connecting = Connecting(from: id, side: side, pointer: spot, target: nil, pressedAt: pressedAt)
     refreshConnectLayer(grow: true)
@@ -725,13 +765,22 @@ final class CanvasBoardView: NSView {
         let start = from.sidePoint(connecting.side)
         var points = [start]
         var end = connecting.pointer
+        var into = CanvasFile.axis(from: end, toward: start)
         if let target = connecting.target, let object = index.object(target.id) {
           end = object.sidePoint(target.side)
+          into = object.outward(target.side)
           points.append(end)
         }
-        connectLayer.showRubber(from: start, to: end, style: newLineStyle, grow: grow)
+        let line = CanvasFile.path(
+          from: start, outward: from.outward(connecting.side), to: end, outward: into, route: newLineStyle.route,
+          bend: nil)
+        connectLayer.showRubber(line, style: newLineStyle, grow: grow)
         connectLayer.showDots(points, snapped: points.count > 1 ? [1] : [], scale: viewport.scale)
+        connectLayer.showHandles([], scale: viewport.scale)
       } else {
+        connectLayer.showHandles(
+          shownHandlesLine.flatMap { index.object($0) }.map { canvas.handles(of: $0, lookup: index.object) } ?? [],
+          scale: viewport.scale)
         connectLayer.hideRubber()
         let object = hovered.flatMap { index.object($0) }
         connectLayer.showDots(

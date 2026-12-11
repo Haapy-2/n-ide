@@ -78,4 +78,5 @@ enum AppSettingKey {
   static let canvasLineDashed = "canvasLineDashed"
   static let canvasLineArrow = "canvasLineArrow"
   static let canvasLineWidth = "canvasLineWidth"
+  static let canvasLineRoute = "canvasLineRoute"
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-public struct CanvasPoint: Equatable, Sendable {
+public struct CanvasPoint: Codable, Equatable, Sendable {
   public var x: Double
   public var y: Double
 

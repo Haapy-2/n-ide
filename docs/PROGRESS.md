@@ -15,7 +15,7 @@
 
 ## 지금 하는 일
 
-**결정 70 연결선 마무리 진행 중(2026-12-11)**: 결정 81로 15-4는 a 색·b 선 모양까지로 끝내고 도형·그림은 미뤘다. 조각 70a 면 붙이기 → 70b 점 잡아 잇기 → 70c 꺾은선·곡선·조절점. **70a·70b 끝**: NovelCore `CanvasSides.swift`(면 `CanvasSide`, `sidePoint`·`nearestSide`, 붙을 곳 `attachTarget` 24pt(미결정 75), `connect(_:side:to:side:)` 같은 두 카드는 면만 바꿈), 파일 `startSide`·`endSide`(모르는 값은 그대로 남김), 끝점은 `CanvasGeometry.endpoints`가 면 가운데로. 앱: 카드·글 상자에 마우스를 올리면 네 면 점(`CanvasConnectLayer`, `CanvasObjectLayer.swift`), 점 클릭 → 이동 → 클릭(누른 채 끌기도), 잇는 동안 시작 점과 붙을 점만, 따라오는 선은 새 선 모양, esc·빈 곳 클릭 취소, ⌘Z 한 번(`CanvasPane.connectSides`). 15-4a·b(색·선 모양)는 끝, 손 확인 [checklist-manual.md](checklist-manual.md) "15-4a"·"15-4b"·"70b".
+**결정 70 연결선 끝(2026-12-11)**: 결정 81로 15-4는 a 색·b 선 모양까지로 끝내고 도형·그림은 미뤘다. **70a·70b**: NovelCore `CanvasSides.swift`(면, 붙을 곳 `attachTarget` 24pt(미결정 75), 같은 두 카드는 면만 바꿈), 파일 `startSide`·`endSide`, 앱 면 점·따라오는 선 `CanvasConnectLayer`, 점 클릭 → 이동 → 클릭(끌기도), esc 취소, 누른 자리로 붙을 곳을 정함. **70c**: NovelCore `CanvasRoute.swift`(직선·꺾은선·곡선 `CanvasLineRoute`, 그릴 길 `CanvasLinePath`, 조절 `bend`(끝점 사이 기본 자리에서 얼마나 옮겼나, 카드를 옮겨도 유지), `bend(_:through:)`·`resetShape`), 파일 `route`·`bend`(모르는 route는 직선으로 그리되 그대로 남김). 앱: `CanvasLineLayer.shape(path, style)`, 고른 선 하나의 네모 조절점(곡선 1개, 두 번 꺾인 선 3개, 한 번 꺾인 선은 없음)을 끌면 ⌘Z 한 번, 메뉴 `캔버스 > 선 > 직선/꺾은선/곡선`·`모양 되돌리기`와 선 오른쪽 클릭, 새 선은 마지막 종류(`canvasLineRoute`). 손 확인 [checklist-manual.md](checklist-manual.md) "70c"·"70b"·"15-4a"·"15-4b".
 
 **줄 안 이름 칸 끝(2026-12-08)**: 이름 바꾸기·새 이름은 확인 창 대신 그 줄의 `InlineNameField`(`App/Workspace/InlineNameField.swift`), 자료·플롯 `DocumentNaming`, 회차·묶음 `EpisodeNaming`. 목록 키 처리기는 이름 칸이 열려 있으면 비켜남(안 그러면 ↩를 가로챔). 여러 회차 묶기만 확인 창. 손 확인 [checklist-manual.md](checklist-manual.md) "줄 안 이름 칸".
 
@@ -33,7 +33,7 @@
 
 결정 30의 순서 중 남은 것:
 
-1. 70c 꺾은선·곡선과 조절점, `모양 되돌리기`(결정 70, PLAN 21장 6번). 그다음 미룬 15-4c 도형·15-4d 그림 물체(결정 81).
+1. 다음 단계는 사용자에게 묻는다. 후보: 20장 8번 ⑤ 손그림(PencilKit), ⑥ 회차 연결·따라가기, 미룬 15-4c 도형·15-4d 그림 물체(결정 81), 한 번 꺾인 꺾은선 조절점.
 
 아래 남은 일은 위 순서 어디에 넣을지 사용자가 정한다(정하기 전에 알아서 진행할 때는 위 1번부터):
 

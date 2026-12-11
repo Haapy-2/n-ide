@@ -86,7 +86,7 @@ extension CanvasRect {
 }
 
 extension CanvasFile {
-  /// The box around every card, text box and line end; nil for an empty canvas.
+  /// The box around every card, text box and line (curves and elbows included); nil for an empty canvas.
   public var contentBounds: CanvasRect? {
     var minX = Double.infinity
     var minY = Double.infinity
@@ -95,8 +95,8 @@ extension CanvasFile {
     let index = ObjectIndex(self)
     for object in objects {
       if object.kind == .connector {
-        guard let ends = endpoints(of: object, lookup: index.object) else { continue }
-        for point in [ends.start, ends.end] {
+        guard let path = path(of: object, lookup: index.object) else { continue }
+        for point in path.samples {
           minX = min(minX, point.x)
           minY = min(minY, point.y)
           maxX = max(maxX, point.x)
@@ -119,8 +119,8 @@ extension CanvasFile {
     let index = ObjectIndex(self)
     for object in objects.reversed() {
       if object.kind == .connector {
-        guard let ends = endpoints(of: object, lookup: index.object) else { continue }
-        if Self.distance(from: point, toSegment: ends.start, ends.end) <= tolerance { return object.id }
+        guard let path = path(of: object, lookup: index.object) else { continue }
+        if path.distance(to: point) <= tolerance { return object.id }
       } else if object.frame.containsRotated(point, degrees: object.rotation) {
         return object.id
       }

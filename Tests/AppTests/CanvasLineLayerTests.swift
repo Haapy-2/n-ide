@@ -5,7 +5,7 @@ import XCTest
 
 /// How a connector layer draws each line style (decision 70, 73).
 final class CanvasLineLayerTests: XCTestCase {
-  private let ends = (start: CanvasPoint(x: 0, y: 0), end: CanvasPoint(x: 100, y: 0))
+  private let ends = CanvasLinePath.polyline([CanvasPoint(x: 0, y: 0), CanvasPoint(x: 100, y: 0)])
 
   func testSolidLineWithArrowStopsAtTheArrowBase() throws {
     let layer = CanvasLineLayer()
@@ -37,5 +37,21 @@ final class CanvasLineLayerTests: XCTestCase {
     layer.isSelected = false
     layer.applyColors()
     XCTAssertEqual(layer.lineWidth, 1)
+  }
+
+  func testElbowAndCurveArrowsPointTheWayTheLineArrives() throws {
+    let layer = CanvasLineLayer()
+    layer.shape(
+      .polyline([CanvasPoint(x: 0, y: 0), CanvasPoint(x: 50, y: 0), CanvasPoint(x: 50, y: 100)]), CanvasLineStyle())
+    let shaft = try XCTUnwrap(layer.path).boundingBoxOfPath
+    XCTAssertEqual(shaft.maxX, 50, accuracy: 0.001, "꺾인 모서리를 지남")
+    XCTAssertLessThan(shaft.maxY, 100)
+    let head = try XCTUnwrap((layer.sublayers?.first as? CAShapeLayer)?.path).boundingBoxOfPath
+    XCTAssertLessThan(head.width, head.height, "아래로 향한 화살촉")
+
+    layer.shape(
+      .curve([CanvasPoint(x: 0, y: 0), CanvasPoint(x: 0, y: 60), CanvasPoint(x: 100, y: 40), CanvasPoint(x: 100, y: 100)]),
+      CanvasLineStyle(arrow: false))
+    XCTAssertEqual(try XCTUnwrap(layer.path).boundingBoxOfPath.maxY, 100, accuracy: 0.001)
   }
 }

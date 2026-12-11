@@ -179,13 +179,14 @@ nonisolated final class CanvasObjectLayer: CALayer {
 /// The shaft stops at the arrowhead's base so a wide line doesn't poke out past the tip.
 nonisolated final class CanvasLineLayer: CAShapeLayer {
   private let head = CAShapeLayer()
-  private var drawn: (start: CanvasPoint, end: CanvasPoint, style: CanvasLineStyle)?
+  private var drawn: (path: CanvasLinePath, style: CanvasLineStyle)?
   var isSelected = false
 
   override init() {
     super.init()
     fillColor = nil
     lineCap = .butt
+    lineJoin = .round
     head.lineJoin = .miter
     addSublayer(head)
   }
@@ -196,21 +197,49 @@ nonisolated final class CanvasLineLayer: CAShapeLayer {
 
   required init?(coder: NSCoder) { fatalError() }
 
-  /// Redraws only when the ends or the style changed.
-  func shape(_ ends: (start: CanvasPoint, end: CanvasPoint), _ style: CanvasLineStyle) {
-    if let drawn, drawn.start == ends.start, drawn.end == ends.end, drawn.style == style { return }
-    drawn = (ends.start, ends.end, style)
+  /// Redraws only when the shape or the style changed. The shaft stops at the arrowhead's base so a wide line doesn't
+  /// poke out past its tip; the head points the way the line arrives.
+  func shape(_ line: CanvasLinePath, _ style: CanvasLineStyle) {
+    if let drawn, drawn.path == line, drawn.style == style { return }
+    drawn = (line, style)
     let width = style.drawnWidth
-    let start = CGPoint(x: ends.start.x, y: ends.start.y)
-    let end = CGPoint(x: ends.end.x, y: ends.end.y)
-    let angle = atan2(end.y - start.y, end.x - start.x)
+    let end = CGPoint(x: line.end.x, y: line.end.y)
+    let way = line.arrival
+    let angle = atan2(way.y, way.x)
     let length = 5 + 1.5 * width
     let spread: CGFloat = .pi / 7
-    let distance = hypot(end.x - start.x, end.y - start.y)
-    let back = style.arrow ? min(length * cos(spread), distance) : 0
+    let points: [CanvasPoint]
+    switch line {
+    case .polyline(let all), .curve(let all): points = all
+    }
+    let tail = points.count > 1 ? points[points.count - 2] : line.start
+    let room: CGFloat
+    if case .curve = line {
+      room = hypot(end.x - line.start.x, end.y - line.start.y)
+    } else {
+      room = hypot(end.x - tail.x, end.y - tail.y)
+    }
+    let back = style.arrow ? min(length * cos(spread), room) : 0
+    let base = CGPoint(x: end.x - back * cos(angle), y: end.y - back * sin(angle))
     let shaft = CGMutablePath()
-    shaft.move(to: start)
-    shaft.addLine(to: CGPoint(x: end.x - back * cos(angle), y: end.y - back * sin(angle)))
+    shaft.move(to: CGPoint(x: line.start.x, y: line.start.y))
+    switch line {
+    case .polyline:
+      for point in points.dropFirst().dropLast() { shaft.addLine(to: CGPoint(x: point.x, y: point.y)) }
+      shaft.addLine(to: base)
+    case .curve:
+      // The last piece ends at the arrow's base, its control point moved along with it so the direction stays.
+      var index = 1
+      while index + 2 < points.count {
+        let isLast = index + 2 == points.count - 1
+        let shift = isLast ? CGPoint(x: base.x - end.x, y: base.y - end.y) : .zero
+        shaft.addCurve(
+          to: isLast ? base : CGPoint(x: points[index + 2].x, y: points[index + 2].y),
+          control1: CGPoint(x: points[index].x, y: points[index].y),
+          control2: CGPoint(x: points[index + 1].x + shift.x, y: points[index + 1].y + shift.y))
+        index += 3
+      }
+    }
     path = shaft
     lineDashPattern = style.dashed ? [NSNumber(value: 2.3 * width), NSNumber(value: 3 * width)] : nil
     if style.arrow {
@@ -248,12 +277,20 @@ nonisolated final class CanvasConnectLayer: CALayer {
   static let dotSize: CGFloat = 8
   let rubber = CanvasLineLayer()
   private var dots: [CAShapeLayer] = []
+  /// The selected line's handles (21장 7번): a curve's middle, an elbow's two corners and the middle between them.
+  private var handles: [CAShapeLayer] = []
 
   override init() {
     super.init()
     anchorPoint = .zero
     addSublayer(rubber)
     rubber.isHidden = true
+    for _ in 0..<3 {
+      let handle = CAShapeLayer()
+      handle.isHidden = true
+      handles.append(handle)
+      addSublayer(handle)
+    }
     for _ in 0..<4 {
       let dot = CAShapeLayer()
       dot.lineWidth = 1.5
@@ -287,8 +324,29 @@ nonisolated final class CanvasConnectLayer: CALayer {
     applyColors()
   }
 
+  /// Square handles, so they read differently from the round side dots.
+  func showHandles(_ points: [CanvasPoint], scale: Double) {
+    let size = Self.dotSize / scale
+    for (index, handle) in handles.enumerated() {
+      guard index < points.count else {
+        handle.isHidden = true
+        continue
+      }
+      handle.isHidden = false
+      handle.lineWidth = 1.5 / scale
+      handle.path = CGPath(
+        roundedRect: CGRect(x: points[index].x - size / 2, y: points[index].y - size / 2, width: size, height: size),
+        cornerWidth: size / 4, cornerHeight: size / 4, transform: nil)
+    }
+    applyColors()
+  }
+
   /// Colors are resolved for the board's appearance.
   func applyColors() {
+    for handle in handles {
+      handle.fillColor = NSColor.paper.cgColor
+      handle.strokeColor = NSColor.accentToken.cgColor
+    }
     for dot in dots {
       let snapped = dot.value(forKey: "snapped") as? Bool ?? false
       dot.fillColor = (snapped ? NSColor.accentToken : NSColor.paper).cgColor
@@ -297,11 +355,11 @@ nonisolated final class CanvasConnectLayer: CALayer {
     rubber.applyColors()
   }
 
-  /// The line from `start` to `end` in `style`; it grows out of the start point the first time (0.18 s).
-  func showRubber(from start: CanvasPoint, to end: CanvasPoint, style: CanvasLineStyle, grow: Bool) {
+  /// The line being drawn, in `style`; it grows out of the start point the first time (0.18 s).
+  func showRubber(_ line: CanvasLinePath, style: CanvasLineStyle, grow: Bool) {
     rubber.isHidden = false
     rubber.isSelected = true
-    rubber.shape((start, end), style)
+    rubber.shape(line, style)
     if grow {
       let animation = CABasicAnimation(keyPath: "strokeEnd")
       animation.fromValue = 0

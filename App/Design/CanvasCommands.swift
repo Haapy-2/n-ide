@@ -34,6 +34,14 @@ struct CanvasCommands: Commands {
       .disabled(actions?.setColor == nil)
       Menu("선") {
         let choices = actions?.lineChoices
+        ForEach(CanvasLineChoices.routes, id: \.0) { route, name in
+          Toggle(
+            name,
+            isOn: Binding(get: { choices?.route == route }, set: { _ in actions?.setLineStyle? { $0.route = route } }))
+        }
+        Button("모양 되돌리기") { actions?.resetShape?() }
+          .disabled(actions?.resetShape == nil)
+        Divider()
         Toggle(
           "점선",
           isOn: Binding(
