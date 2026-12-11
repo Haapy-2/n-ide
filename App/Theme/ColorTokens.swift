@@ -27,7 +27,8 @@ nonisolated extension Color {
   static let caretRed = Color("caretRed")
   static let caretGreen = Color("caretGreen")
   static let caretOrange = Color("caretOrange")
-  /// Canvas: default card fill and connector lines (PLAN ch.20 #4, decision 39 palette comes in 15-4)
+  /// Canvas: default (gray) card fill and connector lines. The other card colors are read by token name in
+  /// `CanvasObjectLayer.cardFill` (decision 39).
   static let canvasCard = Color("canvasCard")
   static let canvasLine = Color("canvasLine")
 }

@@ -1,3 +1,4 @@
+import NovelCore
 import SwiftUI
 
 /// 캔버스 menu: commands for the front design window's canvas (decision 64: every mouse path has a menu path).
@@ -23,6 +24,14 @@ struct CanvasCommands: Commands {
         .disabled(actions?.connect == nil)
       Button("지우기") { actions?.remove?() }
         .disabled(actions?.remove == nil)
+      Menu("색") {
+        ForEach(CanvasPalette.tokens, id: \.self) { token in
+          Toggle(
+            CanvasColors.name(token),
+            isOn: Binding(get: { actions?.currentColor == token }, set: { _ in actions?.setColor?(token) }))
+        }
+      }
+      .disabled(actions?.setColor == nil)
 
       Divider()
 

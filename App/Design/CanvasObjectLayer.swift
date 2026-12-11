@@ -47,13 +47,17 @@ nonisolated final class CanvasObjectLayer: CALayer {
 
   required init?(coder: NSCoder) { fatalError() }
 
-  func update(_ object: CanvasObject) {
-    guard object != self.object else { return }
+  /// Returns true when the fill changed; the board then calls `applyColors` inside its appearance.
+  @discardableResult
+  func update(_ object: CanvasObject) -> Bool {
+    guard object != self.object else { return false }
     let redraw = object.text != self.object.text || object.kind != self.object.kind
       || object.frame.width != self.object.frame.width || object.frame.height != self.object.frame.height
+    let recolor = object.color != self.object.color || object.kind != self.object.kind
     self.object = object
     place()
     if redraw { setNeedsDisplay() }
+    return recolor
   }
 
   private func place() {
@@ -65,7 +69,7 @@ nonisolated final class CanvasObjectLayer: CALayer {
 
   /// Colors are resolved for the board's appearance; called again when light/dark changes.
   func applyColors() {
-    backgroundColor = object.kind == .card ? NSColor.canvasCard.cgColor : nil
+    backgroundColor = object.kind == .card ? Self.cardFill(object.color).cgColor : nil
     borderColor = NSColor.ruleToken.cgColor
     borderWidth = isKnown ? 0 : 1
     ring.borderColor = NSColor.accentToken.cgColor
@@ -161,5 +165,12 @@ nonisolated final class CanvasObjectLayer: CALayer {
       }
     let first = split(object.text).first
     return first.isEmpty ? kind : "\(kind) · \(first)"
+  }
+
+  /// Card fill for a palette token: `canvasCard` (gray) or `canvasCard<Token>` in Colors.xcassets.
+  static func cardFill(_ color: String?) -> NSColor {
+    let token = CanvasPalette.shown(color)
+    guard token != CanvasPalette.gray else { return .canvasCard }
+    return NSColor(named: "canvasCard" + token.prefix(1).uppercased() + token.dropFirst()) ?? .canvasCard
   }
 }

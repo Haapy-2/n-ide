@@ -29,7 +29,8 @@ struct CanvasPane: View {
       if let session {
         CanvasBoard(
           canvas: saver.canvas, editable: editable, session: session, selection: $selection, editing: $editing,
-          viewport: $viewport, visibleSize: $visibleSize, onAdd: { add($0, at: $1) }, onRemove: removeSelection
+          viewport: $viewport, visibleSize: $visibleSize, onAdd: { add($0, at: $1) }, onRemove: removeSelection,
+          onColor: setColor
         )
         .overlay(alignment: .bottomTrailing) { zoomLabel }
       } else {
@@ -154,6 +155,15 @@ struct CanvasPane: View {
     selection = []
   }
 
+  private func setColor(_ token: String) {
+    let ids = selection
+    session?.perform("색 바꾸기") { $0.setColor(token, of: ids) }
+  }
+
+  private var colorable: Bool {
+    selection.contains { saver.canvas.object($0).map { CanvasFile.colorableKinds.contains($0.kind) } == true }
+  }
+
   /// The one picked card or text box a connector starts from.
   private var connectSource: CanvasObjectID? {
     guard selection.count == 1, let id = selection.first, saver.canvas.object(id)?.kind != .connector else { return nil }
@@ -179,6 +189,8 @@ struct CanvasPane: View {
           }
         } : nil,
       remove: canEdit && !selection.isEmpty ? { removeSelection() } : nil,
+      setColor: canEdit && colorable ? { setColor($0) } : nil,
+      currentColor: CanvasColors.shared(in: saver.canvas, selection),
       zoomIn: editing == nil && viewport.scale < CanvasViewport.scaleRange.upperBound
         ? { zoom(to: viewport.steppedScale(up: true)) } : nil,
       zoomOut: editing == nil && viewport.scale > CanvasViewport.scaleRange.lowerBound
@@ -197,6 +209,8 @@ struct CanvasActions {
   var newTextBox: (() -> Void)?
   var connect: (() -> Void)?
   var remove: (() -> Void)?
+  var setColor: ((String) -> Void)?
+  var currentColor: String?
   var zoomIn: (() -> Void)?
   var zoomOut: (() -> Void)?
   var actualSize: (() -> Void)?

@@ -17,6 +17,7 @@ struct CanvasBoard: NSViewRepresentable {
   @Binding var visibleSize: CGSize
   let onAdd: (CanvasObject.Kind, CGPoint) -> Void
   let onRemove: () -> Void
+  let onColor: (String) -> Void
 
   func makeNSView(context: Context) -> CanvasBoardView {
     CanvasBoardView(frame: .zero)
@@ -34,7 +35,8 @@ struct CanvasBoard: NSViewRepresentable {
         DispatchQueue.main.async { visibleSize = size }
       },
       add: onAdd,
-      remove: onRemove)
+      remove: onRemove,
+      setColor: onColor)
     view.apply(canvas: canvas, editable: editable, selection: selection, editing: editing, viewport: viewport)
   }
 

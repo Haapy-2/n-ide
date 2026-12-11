@@ -13,6 +13,7 @@ final class CanvasBoardView: NSView {
     var setVisibleSize: (CGSize) -> Void = { _ in }
     var add: (CanvasObject.Kind, CGPoint) -> Void = { _, _ in }
     var remove: () -> Void = {}
+    var setColor: (String) -> Void = { _ in }
   }
 
   var callbacks = Callbacks()
@@ -118,7 +119,11 @@ final class CanvasBoardView: NSView {
       } else {
         reindex()
         for (id, layer) in objectLayers {
-          if let object = index.object(id) { layer.update(object) } else { drop(object: id) }
+          if let object = index.object(id) {
+            if layer.update(object) { effectiveAppearance.performAsCurrentDrawingAppearance { layer.applyColors() } }
+          } else {
+            drop(object: id)
+          }
         }
         for id in lineLayers.keys where lineEnds[id] == nil { drop(line: id) }
         for id in lineLayers.keys { redraw(line: id) }
@@ -204,7 +209,9 @@ final class CanvasBoardView: NSView {
         if lineEnds[id] == nil { drop(line: id) } else { redraw(line: id) }
         cull(line: object)
       } else {
-        objectLayers[id]?.update(object)
+        if let layer = objectLayers[id], layer.update(object) {
+          effectiveAppearance.performAsCurrentDrawingAppearance { layer.applyColors() }
+        }
         cull(object: object)
       }
     }
@@ -502,6 +509,52 @@ final class CanvasBoardView: NSView {
       drag = .pending(at: point, id: nil)
     }
   }
+
+  /// Right-click: the object under the pointer joins or becomes the selection, then color and delete for it; on empty
+  /// paper, new card and text box there. Every item is also in the 캔버스 menu (decision 64).
+  override func menu(for event: NSEvent) -> NSMenu? {
+    guard editable, editing == nil else { return nil }
+    window?.makeFirstResponder(self)
+    let (_, spot) = canvasPoint(event)
+    let menu = NSMenu()
+    guard let hit = canvas.hit(spot, tolerance: 5 / viewport.scale) else {
+      let point = CGPoint(x: spot.x, y: spot.y)
+      menu.addItem(menuItem("새 카드") { [weak self] in self?.callbacks.add(.card, point) })
+      menu.addItem(menuItem("새 글 상자") { [weak self] in self?.callbacks.add(.textBox, point) })
+      return menu
+    }
+    if !selection.contains(hit) { callbacks.setSelection([hit]) }
+    let picked = selection.contains(hit) ? selection : [hit]
+    if picked.contains(where: { canvas.object($0).map { CanvasFile.colorableKinds.contains($0.kind) } == true }) {
+      let colors = NSMenu()
+      let current = CanvasColors.shared(in: canvas, picked)
+      for token in CanvasPalette.tokens {
+        let item = menuItem(CanvasColors.name(token)) { [weak self] in self?.callbacks.setColor(token) }
+        item.state = token == current ? .on : .off
+        colors.addItem(item)
+      }
+      let colorItem = NSMenuItem(title: "색", action: nil, keyEquivalent: "")
+      colorItem.submenu = colors
+      menu.addItem(colorItem)
+      menu.addItem(.separator())
+    }
+    menu.addItem(menuItem("지우기") { [weak self] in self?.callbacks.remove() })
+    return menu
+  }
+
+  private final class MenuAction {
+    let run: () -> Void
+    init(_ run: @escaping () -> Void) { self.run = run }
+  }
+
+  private func menuItem(_ title: String, run: @escaping () -> Void) -> NSMenuItem {
+    let item = NSMenuItem(title: title, action: #selector(runMenuItem), keyEquivalent: "")
+    item.target = self
+    item.representedObject = MenuAction(run)
+    return item
+  }
+
+  @objc private func runMenuItem(_ sender: NSMenuItem) { (sender.representedObject as? MenuAction)?.run() }
 
   override func mouseDragged(with event: NSEvent) {
     let point = convert(event.locationInWindow, from: nil)

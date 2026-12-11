@@ -140,4 +140,28 @@ struct CanvasEditingTests {
     let dangling = CanvasObject(kind: .connector, start: .object(.make()), end: .point(x: 0, y: 0))
     #expect(canvas.endpoints(of: dangling) == nil)
   }
+
+  @Test func colorStoresTokenAndGrayClearsIt() throws {
+    var canvas = canvas()
+    let lineMade = canvas.connect(a.id, to: b.id)
+    let line = try #require(lineMade)
+    canvas.setColor("blue", of: [a.id, c.id, line])
+    #expect(canvas.object(a.id)?.color == "blue")
+    #expect(canvas.object(c.id)?.color == nil, "글 상자 색은 글 모양과 함께")
+    #expect(canvas.object(b.id)?.color == nil)
+    #expect(canvas.object(line)?.color == nil, "선 색은 선 모양과 함께")
+    canvas.setColor(CanvasPalette.gray, of: [a.id])
+    #expect(canvas.object(a.id)?.color == nil, "기본 회색은 값을 쓰지 않음")
+  }
+
+  @Test func unknownColorsShowGrayButStayInTheFile() throws {
+    #expect(CanvasPalette.shown(nil) == CanvasPalette.gray)
+    #expect(CanvasPalette.shown("teal") == "teal")
+    #expect(CanvasPalette.shown("mauve") == CanvasPalette.gray)
+    #expect(CanvasPalette.shown("#336699") == CanvasPalette.gray)
+    let card = CanvasObject(kind: .card, color: "mauve")
+    let data = try CanvasFile(title: "x", objects: [card]).diskData()
+    let read = try JSONDecoder().decode(CanvasFile.self, from: data)
+    #expect(read.objects.first?.color == "mauve")
+  }
 }
