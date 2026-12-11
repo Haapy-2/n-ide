@@ -15,10 +15,13 @@ final class CanvasBoardView: NSView {
     var remove: () -> Void = {}
     var setColor: (String) -> Void = { _ in }
     var setLineStyle: ((inout CanvasLineStyle) -> Void) -> Void = { _ in }
+    var connect: (CanvasObjectID, CanvasSide, CanvasObjectID, CanvasSide) -> Void = { _, _, _, _ in }
   }
 
   var callbacks = Callbacks()
   var session: CanvasEditSession?
+  /// Look of the line drawn from a side dot, so it shows as it will be made (21장 6번).
+  var newLineStyle = CanvasLineStyle()
 
   private(set) var canvas = CanvasFile()
   private(set) var editable = false
@@ -46,6 +49,20 @@ final class CanvasBoardView: NSView {
   private var drag: Drag?
   private var sharpenTask: Task<Void, Never>?
   private var paperSpacing: CGFloat = 0
+  private let connectLayer = CanvasConnectLayer()
+  /// The card or text box whose side dots show.
+  private var hovered: CanvasObjectID?
+  private var connecting: Connecting?
+
+  /// A line being drawn from a side dot: click, move, click (or press, drag, release).
+  private struct Connecting {
+    let from: CanvasObjectID
+    let side: CanvasSide
+    var pointer: CanvasPoint
+    var target: (id: CanvasObjectID, side: CanvasSide)?
+    let pressedAt: CGPoint
+    var dragged = false
+  }
 
   private enum Drag {
     case pan(start: CGPoint, origin: CanvasViewport)
@@ -64,6 +81,7 @@ final class CanvasBoardView: NSView {
     objects.anchorPoint = .zero
     world.addSublayer(lines)
     world.addSublayer(objects)
+    world.addSublayer(connectLayer)
     layer?.addSublayer(paper)
     layer?.addSublayer(world)
     layer?.masksToBounds = true
@@ -76,6 +94,14 @@ final class CanvasBoardView: NSView {
   }
 
   required init?(coder: NSCoder) { fatalError() }
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    for area in trackingAreas { removeTrackingArea(area) }
+    addTrackingArea(
+      NSTrackingArea(
+        rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self))
+  }
 
   override var isFlipped: Bool { true }
   override var acceptsFirstResponder: Bool { true }
@@ -146,6 +172,10 @@ final class CanvasBoardView: NSView {
     if needsCull || bounds.size != culledSize { cull() }
     CATransaction.commit()
     if editing != self.editing { setWriting(editing) }
+    // Dots follow a moved card and go with a removed one; writing or a read-only canvas hides them.
+    if let connecting, index.object(connecting.from) == nil || !editable { self.connecting = nil }
+    if let hovered, index.object(hovered) == nil || !editable || editing != nil { self.hovered = nil }
+    refreshConnectLayer()
   }
 
   private func reindex() {
@@ -359,6 +389,7 @@ final class CanvasBoardView: NSView {
   private var showsDetail = true
 
   private func zoomChanged() {
+    refreshConnectLayer()
     let detailed = viewport.scale >= Self.detailScale
     if detailed != showsDetail {
       showsDetail = detailed
@@ -461,6 +492,22 @@ final class CanvasBoardView: NSView {
     // Taking focus ends writing: the text field hands its text over as it resigns.
     window?.makeFirstResponder(self)
     let (point, spot) = canvasPoint(event)
+    if let connecting {
+      drag = nil
+      if let target = connecting.target {
+        finishConnecting(connecting, to: target)
+      } else {
+        cancelConnecting()
+      }
+      return
+    }
+    // A click can come without a move first (after scrolling or a key), so hover is settled here too.
+    updateHover(spot)
+    if event.clickCount == 1, let (id, side) = dot(at: point) {
+      drag = nil
+      startConnecting(from: id, side: side, at: spot, pressedAt: point)
+      return
+    }
     let hit = canvas.hit(spot, tolerance: 5 / viewport.scale)
     if event.clickCount == 2 {
       drag = nil
@@ -556,6 +603,12 @@ final class CanvasBoardView: NSView {
 
   override func mouseDragged(with event: NSEvent) {
     let point = convert(event.locationInWindow, from: nil)
+    if var connecting {
+      if hypot(point.x - connecting.pressedAt.x, point.y - connecting.pressedAt.y) >= 3 { connecting.dragged = true }
+      self.connecting = connecting
+      followPointer(event)
+      return
+    }
     switch drag {
     case .pending(let start, let id):
       guard hypot(point.x - start.x, point.y - start.y) >= 3 else { return }
@@ -588,6 +641,103 @@ final class CanvasBoardView: NSView {
   override func mouseUp(with event: NSEvent) {
     if case .objects(_, _, true) = drag { session?.endGesture("옮기기") }
     drag = nil
+    // Press, drag, release also connects; a plain click leaves the line following the pointer until the next click.
+    if let connecting, connecting.dragged {
+      if let target = connecting.target { finishConnecting(connecting, to: target) } else { cancelConnecting() }
+    }
+  }
+
+  override func mouseMoved(with event: NSEvent) {
+    if connecting != nil {
+      followPointer(event)
+    } else {
+      updateHover(canvasPoint(event).canvas)
+    }
+  }
+
+  override func mouseExited(with event: NSEvent) {
+    guard connecting == nil else { return }
+    hovered = nil
+    refreshConnectLayer()
+  }
+
+  // MARK: - Connecting from side dots
+
+  /// Hover shows the four side dots of the card or text box under the pointer, or near enough to reach its dots.
+  private func updateHover(_ spot: CanvasPoint) {
+    var next: CanvasObjectID?
+    if editable, editing == nil, drag == nil {
+      let reach = CanvasConnectLayer.dotSize / viewport.scale
+      next = canvas.objects.last {
+        $0.kind != .connector && $0.frame.insetBy(reach).containsRotated(spot, degrees: $0.rotation)
+      }?.id
+    }
+    guard next != hovered else { return }
+    hovered = next
+    refreshConnectLayer()
+  }
+
+  /// The hovered object's side dot under a view point, a little larger than drawn so it is easy to hit.
+  private func dot(at point: CGPoint) -> (CanvasObjectID, CanvasSide)? {
+    guard editable, editing == nil, let hovered, let object = index.object(hovered) else { return nil }
+    let reach = CanvasConnectLayer.dotSize
+    for side in CanvasSide.allCases {
+      let spot = viewport.viewPoint(object.sidePoint(side))
+        if hypot(spot.x - point.x, spot.y - point.y) <= reach { return (hovered, side) }
+    }
+    return nil
+  }
+
+  private func startConnecting(from id: CanvasObjectID, side: CanvasSide, at spot: CanvasPoint, pressedAt: CGPoint) {
+    connecting = Connecting(from: id, side: side, pointer: spot, target: nil, pressedAt: pressedAt)
+    refreshConnectLayer(grow: true)
+  }
+
+  private func followPointer(_ event: NSEvent) {
+    guard var connecting else { return }
+    let spot = canvasPoint(event).canvas
+    connecting.pointer = spot
+    connecting.target = canvas.attachTarget(
+      near: spot, excluding: connecting.from, snap: CanvasFile.snapDistance / viewport.scale)
+    self.connecting = connecting
+    refreshConnectLayer()
+  }
+
+  private func finishConnecting(_ connecting: Connecting, to target: (id: CanvasObjectID, side: CanvasSide)) {
+    cancelConnecting()
+    callbacks.connect(connecting.from, connecting.side, target.id, target.side)
+  }
+
+  /// The pointer has usually left the start card by now; its dots come back with the next move.
+  private func cancelConnecting() {
+    connecting = nil
+    hovered = nil
+    refreshConnectLayer()
+  }
+
+  /// While connecting only the start dot and the dot it would attach to show (21장 6번); otherwise the hovered dots.
+  private func refreshConnectLayer(grow: Bool = false) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    defer { CATransaction.commit() }
+    effectiveAppearance.performAsCurrentDrawingAppearance {
+      if let connecting, let from = index.object(connecting.from) {
+        let start = from.sidePoint(connecting.side)
+        var points = [start]
+        var end = connecting.pointer
+        if let target = connecting.target, let object = index.object(target.id) {
+          end = object.sidePoint(target.side)
+          points.append(end)
+        }
+        connectLayer.showRubber(from: start, to: end, style: newLineStyle, grow: grow)
+        connectLayer.showDots(points, snapped: points.count > 1 ? [1] : [], scale: viewport.scale)
+      } else {
+        connectLayer.hideRubber()
+        let object = hovered.flatMap { index.object($0) }
+        connectLayer.showDots(
+          object.map { object in CanvasSide.allCases.map { object.sidePoint($0) } } ?? [], scale: viewport.scale)
+      }
+    }
   }
 
   // MARK: - Keyboard
@@ -603,6 +753,8 @@ final class CanvasBoardView: NSView {
       if !nudge(event.keyCode, by: shift ? 40 : 8) { super.keyDown(with: event) }
     case 36, 76:  // return, enter
       if selection.count != 1 || !beginWriting(selection.first!) { super.keyDown(with: event) }
+    case 53 where connecting != nil:  // esc
+      cancelConnecting()
     case 53:  // esc
       if selection.isEmpty { super.keyDown(with: event) } else { callbacks.setSelection([]) }
     case 51 where !command, 117 where !command:  // delete, forward delete

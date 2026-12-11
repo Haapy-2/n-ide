@@ -15,7 +15,7 @@
 
 ## 지금 하는 일
 
-**15-4 도형·그림·색 진행 중(2026-12-11)**: 네 조각 a 색 → b 선 모양 → c 도형 → d 그림 물체. **15-4b 끝**: 점선·화살표·굵기(NovelCore `CanvasLineStyle.swift`, 앱 `CanvasLineLayer`, `캔버스 > 선`·선 오른쪽 클릭, 새 선은 마지막 모양), 기본 1.5pt(결정 79), 선 색 없음(결정 80). **15-4a 끝**: 카드 색 8가지(결정 39), NovelCore `CanvasPalette.swift`(토큰·`setColor`, 지금은 카드만), 칠하기 `CanvasObjectLayer.cardFill`, 이름 `App/Design/CanvasColors.swift`, 메뉴 `캔버스 > 색`과 보드 오른쪽 클릭(`CanvasBoardView.menu(for:)`). 값은 DESIGN 캔버스 절 표. 메뉴의 색 견본 그림은 이 맥에서 안 보여 뺐다. D3 카드 높이는 실제 앱 확인 끝. 손 확인 [checklist-manual.md](checklist-manual.md) "15-4a".
+**결정 70 연결선 마무리 진행 중(2026-12-11)**: 결정 81로 15-4는 a 색·b 선 모양까지로 끝내고 도형·그림은 미뤘다. 조각 70a 면 붙이기 → 70b 점 잡아 잇기 → 70c 꺾은선·곡선·조절점. **70a·70b 끝**: NovelCore `CanvasSides.swift`(면 `CanvasSide`, `sidePoint`·`nearestSide`, 붙을 곳 `attachTarget` 24pt(미결정 75), `connect(_:side:to:side:)` 같은 두 카드는 면만 바꿈), 파일 `startSide`·`endSide`(모르는 값은 그대로 남김), 끝점은 `CanvasGeometry.endpoints`가 면 가운데로. 앱: 카드·글 상자에 마우스를 올리면 네 면 점(`CanvasConnectLayer`, `CanvasObjectLayer.swift`), 점 클릭 → 이동 → 클릭(누른 채 끌기도), 잇는 동안 시작 점과 붙을 점만, 따라오는 선은 새 선 모양, esc·빈 곳 클릭 취소, ⌘Z 한 번(`CanvasPane.connectSides`). 15-4a·b(색·선 모양)는 끝, 손 확인 [checklist-manual.md](checklist-manual.md) "15-4a"·"15-4b"·"70b".
 
 **줄 안 이름 칸 끝(2026-12-08)**: 이름 바꾸기·새 이름은 확인 창 대신 그 줄의 `InlineNameField`(`App/Workspace/InlineNameField.swift`), 자료·플롯 `DocumentNaming`, 회차·묶음 `EpisodeNaming`. 목록 키 처리기는 이름 칸이 열려 있으면 비켜남(안 그러면 ↩를 가로챔). 여러 회차 묶기만 확인 창. 손 확인 [checklist-manual.md](checklist-manual.md) "줄 안 이름 칸".
 
@@ -33,7 +33,7 @@
 
 결정 30의 순서 중 남은 것:
 
-1. 15-4c 도형(사각·원, 카드 색 팔레트 같이 씀), 15-4d 그림 물체(`images/`를 같이 씀, 19장 규칙). 글 상자 색은 도형과 함께 다시 본다. 꺾은선·곡선·조절점·점 잡아 잇기(결정 70)는 그 뒤 조각.
+1. 70c 꺾은선·곡선과 조절점, `모양 되돌리기`(결정 70, PLAN 21장 6번). 그다음 미룬 15-4c 도형·15-4d 그림 물체(결정 81).
 
 아래 남은 일은 위 순서 어디에 넣을지 사용자가 정한다(정하기 전에 알아서 진행할 때는 위 1번부터):
 

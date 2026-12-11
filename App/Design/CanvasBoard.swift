@@ -19,6 +19,8 @@ struct CanvasBoard: NSViewRepresentable {
   let onRemove: () -> Void
   let onColor: (String) -> Void
   let onLineStyle: ((inout CanvasLineStyle) -> Void) -> Void
+  let onConnect: (CanvasObjectID, CanvasSide, CanvasObjectID, CanvasSide) -> Void
+  let newLineStyle: CanvasLineStyle
 
   func makeNSView(context: Context) -> CanvasBoardView {
     CanvasBoardView(frame: .zero)
@@ -38,7 +40,9 @@ struct CanvasBoard: NSViewRepresentable {
       add: onAdd,
       remove: onRemove,
       setColor: onColor,
-      setLineStyle: onLineStyle)
+      setLineStyle: onLineStyle,
+      connect: onConnect)
+    view.newLineStyle = newLineStyle
     view.apply(canvas: canvas, editable: editable, selection: selection, editing: editing, viewport: viewport)
   }
 

@@ -22,6 +22,9 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
   public var end: CanvasEnd?
   /// Connectors only; default for other kinds and not written for them.
   public var lineStyle: CanvasLineStyle
+  /// Connectors only: the side an attached end sits on (decision 70). nil = where the straight line meets the edge.
+  public var startSide: CanvasSide? { didSet { extra["startSide"] = nil } }
+  public var endSide: CanvasSide? { didSet { extra["endSide"] = nil } }
   public var extra: [String: JSONValue]
 
   public init(
@@ -42,6 +45,8 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
     self.start = start
     self.end = end
     self.lineStyle = lineStyle
+    startSide = nil
+    endSide = nil
     self.extra = extra
   }
 
@@ -65,7 +70,7 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
 
   private static let knownKeys: Set<String> = [
     "id", "kind", "x", "y", "width", "height", "rotation", "text", "color", "group", "episodes", "lore", "start", "end",
-    "dashed", "arrow", "lineWidth",
+    "dashed", "arrow", "lineWidth", "startSide", "endSide",
   ]
 
   private struct Key: CodingKey {
@@ -95,9 +100,15 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
     lineStyle = CanvasLineStyle(
       dashed: try value("dashed", Bool.self) ?? false, arrow: try value("arrow", Bool.self) ?? true,
       width: try value("lineWidth", Double.self))
+    startSide = ((try? value("startSide", String.self)) ?? nil).flatMap(CanvasSide.init)
+    endSide = ((try? value("endSide", String.self)) ?? nil).flatMap(CanvasSide.init)
     var extra: [String: JSONValue] = [:]
     for key in container.allKeys where !Self.knownKeys.contains(key.stringValue) {
       extra[key.stringValue] = try container.decode(JSONValue.self, forKey: key)
+    }
+    // A side this app doesn't know (newer app) draws as no side and is written back unchanged (F2).
+    for (key, side) in [("startSide", startSide), ("endSide", endSide)] where side == nil {
+      if let raw = try value(key, JSONValue.self) { extra[key] = raw }
     }
     self.extra = extra
   }
@@ -126,6 +137,13 @@ public struct CanvasObject: Codable, Equatable, Sendable, Identifiable {
       if lineStyle.dashed { try container.encode(true, forKey: Key("dashed")) }
       if !lineStyle.arrow { try container.encode(false, forKey: Key("arrow")) }
       try container.encodeIfPresent(lineStyle.width, forKey: Key("lineWidth"))
+      for (key, side) in [("startSide", startSide), ("endSide", endSide)] {
+        if let side {
+          try container.encode(side, forKey: Key(key))
+        } else if let raw = extra[key] {
+          try container.encode(raw, forKey: Key(key))
+        }
+      }
     }
   }
 }

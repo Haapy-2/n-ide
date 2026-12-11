@@ -15,8 +15,9 @@ extension CanvasRect {
 }
 
 extension CanvasFile {
-  /// Where a connector is drawn: an attached end sits on the edge of its object, on the straight line toward the other end
-  /// (rotation included), so lines meet card edges instead of disappearing under them. nil when an end's object is gone.
+  /// Where a connector is drawn: an end pinned to a side sits on that side's midpoint; another attached end sits on the
+  /// edge of its object, on the straight line toward the other end (rotation included), so lines meet card edges instead
+  /// of disappearing under them. nil when an end's object is gone.
   public func endpoints(of connector: CanvasObject) -> (start: CanvasPoint, end: CanvasPoint)? {
     endpoints(of: connector, lookup: object)
   }
@@ -26,12 +27,22 @@ extension CanvasFile {
     of connector: CanvasObject, lookup: (CanvasObjectID) -> CanvasObject?
   ) -> (start: CanvasPoint, end: CanvasPoint)? {
     guard let start = connector.start, let end = connector.end,
-      let startAnchor = anchor(start, lookup: lookup), let endAnchor = anchor(end, lookup: lookup)
+      let startAnchor = sided(start, connector.startSide, lookup: lookup) ?? anchor(start, lookup: lookup),
+      let endAnchor = sided(end, connector.endSide, lookup: lookup) ?? anchor(end, lookup: lookup)
     else { return nil }
     return (
-      edgePoint(start, toward: endAnchor, lookup: lookup) ?? startAnchor,
-      edgePoint(end, toward: startAnchor, lookup: lookup) ?? endAnchor
+      sided(start, connector.startSide, lookup: lookup) ?? edgePoint(start, toward: endAnchor, lookup: lookup)
+        ?? startAnchor,
+      sided(end, connector.endSide, lookup: lookup) ?? edgePoint(end, toward: startAnchor, lookup: lookup) ?? endAnchor
     )
+  }
+
+  /// The side midpoint an end is pinned to, when it has a side and sits on a card or text box.
+  private func sided(
+    _ end: CanvasEnd, _ side: CanvasSide?, lookup: (CanvasObjectID) -> CanvasObject?
+  ) -> CanvasPoint? {
+    guard let side, case .object(let id) = end, let object = lookup(id), object.kind != .connector else { return nil }
+    return object.sidePoint(side)
   }
 
   /// The middle of an end: an object's center, a free point, or the midpoint of a connector it's attached to.

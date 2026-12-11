@@ -241,3 +241,78 @@ nonisolated final class CanvasLineLayer: CAShapeLayer {
     head.lineWidth = 1
   }
 }
+
+/// Side dots of the hovered card, and the line being drawn from one of them (decision 70, 21장 6번). Lives in canvas
+/// coordinates above the objects; dots keep one size on screen whatever the zoom.
+nonisolated final class CanvasConnectLayer: CALayer {
+  static let dotSize: CGFloat = 8
+  let rubber = CanvasLineLayer()
+  private var dots: [CAShapeLayer] = []
+
+  override init() {
+    super.init()
+    anchorPoint = .zero
+    addSublayer(rubber)
+    rubber.isHidden = true
+    for _ in 0..<4 {
+      let dot = CAShapeLayer()
+      dot.lineWidth = 1.5
+      dot.isHidden = true
+      dots.append(dot)
+      addSublayer(dot)
+    }
+  }
+
+  override init(layer: Any) {
+    super.init(layer: layer)
+  }
+
+  required init?(coder: NSCoder) { fatalError() }
+
+  /// Dots at `points` (up to four); the ones in `snapped` are filled with the accent. Empty hides them all.
+  func showDots(_ points: [CanvasPoint], snapped: Set<Int> = [], scale: Double) {
+    let size = Self.dotSize / scale
+    for (index, dot) in dots.enumerated() {
+      guard index < points.count else {
+        dot.isHidden = true
+        continue
+      }
+      dot.isHidden = false
+      dot.lineWidth = 1.5 / scale
+      dot.path = CGPath(
+        ellipseIn: CGRect(x: points[index].x - size / 2, y: points[index].y - size / 2, width: size, height: size),
+        transform: nil)
+      dot.setValue(snapped.contains(index), forKey: "snapped")
+    }
+    applyColors()
+  }
+
+  /// Colors are resolved for the board's appearance.
+  func applyColors() {
+    for dot in dots {
+      let snapped = dot.value(forKey: "snapped") as? Bool ?? false
+      dot.fillColor = (snapped ? NSColor.accentToken : NSColor.paper).cgColor
+      dot.strokeColor = (snapped ? NSColor.accentToken : NSColor.canvasLine).cgColor
+    }
+    rubber.applyColors()
+  }
+
+  /// The line from `start` to `end` in `style`; it grows out of the start point the first time (0.18 s).
+  func showRubber(from start: CanvasPoint, to end: CanvasPoint, style: CanvasLineStyle, grow: Bool) {
+    rubber.isHidden = false
+    rubber.isSelected = true
+    rubber.shape((start, end), style)
+    if grow {
+      let animation = CABasicAnimation(keyPath: "strokeEnd")
+      animation.fromValue = 0
+      animation.toValue = 1
+      animation.duration = 0.18
+      rubber.add(animation, forKey: "grow")
+    }
+  }
+
+  func hideRubber() {
+    rubber.isHidden = true
+    rubber.removeAllAnimations()
+  }
+}

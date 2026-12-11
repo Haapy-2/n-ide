@@ -201,3 +201,71 @@ struct CanvasEditingTests {
     #expect(CanvasLineStyle(width: 0).drawnWidth == 0.5)
   }
 }
+
+/// Connectors pinned to card sides (decision 70).
+struct CanvasSideTests {
+  private let a = CanvasObject(kind: .card, frame: CanvasRect(x: 0, y: 0, width: 100, height: 50))
+  private let b = CanvasObject(kind: .card, frame: CanvasRect(x: 300, y: 200, width: 100, height: 50))
+
+  @Test func sidePointsAreSideMiddlesAndFollowRotation() {
+    #expect(a.sidePoint(.top) == CanvasPoint(x: 50, y: 0))
+    #expect(a.sidePoint(.right) == CanvasPoint(x: 100, y: 25))
+    #expect(a.sidePoint(.bottom) == CanvasPoint(x: 50, y: 50))
+    #expect(a.sidePoint(.left) == CanvasPoint(x: 0, y: 25))
+    var turned = a
+    turned.rotation = 90
+    let right = turned.sidePoint(.right)
+    #expect(abs(right.x - 50) < 0.0001 && abs(right.y - 75) < 0.0001, "90도 돌리면 오른쪽 면이 아래로")
+    #expect(a.nearestSide(to: CanvasPoint(x: 120, y: 30)) == .right)
+    #expect(a.nearestSide(to: CanvasPoint(x: 40, y: -10)) == .top)
+  }
+
+  @Test func pinnedEndsDrawFromTheirSides() throws {
+    var canvas = CanvasFile(title: "x", objects: [a, b])
+    let made = canvas.connect(a.id, side: .bottom, to: b.id, side: .left)
+    let line = try #require(made.flatMap { canvas.object($0) })
+    let ends = try #require(canvas.endpoints(of: line))
+    #expect(ends.start == CanvasPoint(x: 50, y: 50))
+    #expect(ends.end == CanvasPoint(x: 300, y: 225))
+  }
+
+  @Test func connectingTheSamePairAgainOnlyMovesSides() throws {
+    var canvas = CanvasFile(title: "x", objects: [a, b])
+    let firstMade = canvas.connect(a.id, side: .right, to: b.id, side: .left)
+    let first = try #require(firstMade)
+    let again = canvas.connect(b.id, side: .top, to: a.id, side: .bottom)
+    #expect(again == first)
+    #expect(canvas.objects.filter { $0.kind == .connector }.count == 1)
+    #expect(canvas.object(first)?.startSide == .bottom, "방향은 처음 선 그대로, 면만 바뀜")
+    #expect(canvas.object(first)?.endSide == .top)
+    #expect(canvas.connect(a.id, side: .top, to: a.id, side: .left) == nil)
+    #expect(canvas.connect(a.id, side: .top, to: first, side: .left) == nil, "선에는 면이 없음")
+  }
+
+  @Test func attachTargetSnapsWithinTheDistanceAndPicksTheTopmost() {
+    let on = CanvasObject(kind: .textBox, frame: CanvasRect(x: 320, y: 210, width: 50, height: 30))
+    let canvas = CanvasFile(title: "x", objects: [a, b, on])
+    #expect(canvas.attachTarget(near: CanvasPoint(x: 124, y: 25))?.id == a.id, "가장자리 24pt 안")
+    #expect(canvas.attachTarget(near: CanvasPoint(x: 130, y: 25)) == nil)
+    #expect(canvas.attachTarget(near: CanvasPoint(x: 330, y: 220))?.id == on.id, "위에 있는 것 먼저")
+    #expect(canvas.attachTarget(near: CanvasPoint(x: 330, y: 220), excluding: on.id)?.id == b.id)
+    #expect(canvas.attachTarget(near: CanvasPoint(x: 124, y: 25))?.side == .right)
+  }
+
+  @Test func sidesRoundTripAndUnknownSidesStay() throws {
+    var canvas = CanvasFile(title: "x", objects: [a, b])
+    let lineMade = canvas.connect(a.id, side: .top, to: b.id, side: .left)
+    let line = try #require(lineMade)
+    var read = try JSONDecoder().decode(CanvasFile.self, from: canvas.diskData())
+    #expect(read.object(line)?.startSide == .top)
+    #expect(read.object(line)?.endSide == .left)
+
+    let json = #"{"schemaVersion":1,"title":"x","objects":[{"id":"l","kind":"connector","start":{"object":"p"},"end":{"x":1,"y":2},"startSide":"corner","endSide":7}]}"#
+    read = try JSONDecoder().decode(CanvasFile.self, from: Data(json.utf8))
+    let odd = try #require(read.objects.first)
+    #expect(odd.startSide == nil && odd.endSide == nil)
+    let written = try #require(String(data: read.diskData(), encoding: .utf8))
+    #expect(written.contains("\"corner\""))
+    #expect(written.contains("\"endSide\" : 7") || written.contains("\"endSide\":7"))
+  }
+}

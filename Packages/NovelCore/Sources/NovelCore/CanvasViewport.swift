@@ -138,7 +138,7 @@ extension CanvasFile {
 }
 
 extension CanvasRect {
-  func containsRotated(_ point: CanvasPoint, degrees: Double) -> Bool {
+  public func containsRotated(_ point: CanvasPoint, degrees: Double) -> Bool {
     guard degrees != 0 else { return contains(point) }
     let c = center
     let radians = -degrees * .pi / 180

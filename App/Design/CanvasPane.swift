@@ -33,7 +33,7 @@ struct CanvasPane: View {
         CanvasBoard(
           canvas: saver.canvas, editable: editable, session: session, selection: $selection, editing: $editing,
           viewport: $viewport, visibleSize: $visibleSize, onAdd: { add($0, at: $1) }, onRemove: removeSelection,
-          onColor: setColor, onLineStyle: setLineStyle
+          onColor: setColor, onLineStyle: setLineStyle, onConnect: connectSides, newLineStyle: newLineStyle
         )
         .overlay(alignment: .bottomTrailing) { zoomLabel }
       } else {
@@ -167,6 +167,13 @@ struct CanvasPane: View {
   /// New lines look like the last line styled (PLAN ch.21 #7).
   private var newLineStyle: CanvasLineStyle {
     CanvasLineStyle(dashed: lastDashed, arrow: lastArrow, width: lastWidth == CanvasLineStyle.defaultWidth ? nil : lastWidth)
+  }
+
+  private func connectSides(_ from: CanvasObjectID, _ fromSide: CanvasSide, _ to: CanvasObjectID, _ toSide: CanvasSide) {
+    let style = newLineStyle
+    var made: CanvasObjectID?
+    session?.perform("선 잇기") { made = $0.connect(from, side: fromSide, to: to, side: toSide, style: style) }
+    if let made { selection = [made] }
   }
 
   private func setLineStyle(_ change: (inout CanvasLineStyle) -> Void) {
