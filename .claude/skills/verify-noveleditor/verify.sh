@@ -1,6 +1,7 @@
 #!/bin/bash
 # 검증 도우미: 실제 앱을 사용자처럼 조작하기 전후의 준비와 정리.
 #   verify.sh launch [--with-lore]  빌드 → 사용자 설정·클립보드 백업 → 새 검증 작품 생성 → 그 작품을 바로 연 앱 실행
+#   verify.sh relaunch          앱 메뉴로 끈 뒤 같은 검증 작품으로 다시 실행(다시 열어도 남는지 확인용)
 #   verify.sh doctor            이 인스턴스를 조작해도 되는지 읽기만 하며 점검
 #   verify.sh evidence <이름>   검증 작품의 디스크 상태(본문 .md, project.json)를 증거 폴더로 복사
 #   verify.sh cleanup           우리가 띄운 앱만 끄고, 사용자 설정·클립보드를 되돌리고, 검증 작품을 지운다(증거는 남김)
@@ -26,6 +27,26 @@ clipboard_tool() {
     xcrun swiftc -O "$CLIP_SRC" -o "$CLIP_TOOL" >"$VERIFY/clipboard-build.log" 2>&1 \
       || { echo "✗ 클립보드 도구 빌드 실패 · $VERIFY/clipboard-build.log"; exit 1; }
   fi
+}
+
+start_app() {
+  # NOVEL_PERF_OPEN: 작품 선택 창을 건너뛰고 이 작품을 바로 연다(App/Perf/LaunchProbe.swift)
+  # 창 복원을 끈다: perf.sh 등이 연 다른 작품(더미 500화) 창이 macOS 창 복원으로 대신 뜬 일이 있다(2026-11-20).
+  NOVEL_PERF_OPEN="$PROJECT" nohup "$BIN" -ApplePersistenceIgnoreState YES >>"$RUN/app.log" 2>&1 &
+  echo $! >"$PIDFILE"
+  for _ in $(seq 1 20); do
+    sleep 0.5
+    ours_alive || { echo "✗ 앱이 바로 꺼졌습니다 · $RUN/app.log"; exit 1; }
+  done
+  echo "✓ 실행됨 pid $(cat "$PIDFILE") · 작품 $PROJECT"
+}
+
+# 저장을 기다리는 정상 종료 뒤에만 쓴다: 강제로 죽이면 "끄고 다시 열기" 확인이 되지 않는다.
+relaunch() {
+  ours_alive && { echo "✗ 앱이 아직 켜져 있습니다. 앱 메뉴의 종료로 먼저 끄세요."; exit 1; }
+  pgrep -x NovelEditor >/dev/null && { echo "✗ 다른 NovelEditor가 켜져 있습니다."; exit 1; }
+  [ -d "$PROJECT" ] || { echo "✗ 검증 작품이 없습니다 → launch"; exit 1; }
+  start_app
 }
 
 ours_alive() { [ -f "$PIDFILE" ] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
@@ -58,15 +79,7 @@ launch() {
       "$PROJECT/project.json" "$lore_id" "$plot_id"
     echo "✓ 인물 자료·플롯 넣음 lore/$lore_id.md plot/$plot_id.md"
   fi
-  # NOVEL_PERF_OPEN: 작품 선택 창을 건너뛰고 이 작품을 바로 연다(App/Perf/LaunchProbe.swift)
-  # 창 복원을 끈다: perf.sh 등이 연 다른 작품(더미 500화) 창이 macOS 창 복원으로 대신 뜬 일이 있다(2026-11-20).
-  NOVEL_PERF_OPEN="$PROJECT" nohup "$BIN" -ApplePersistenceIgnoreState YES >"$RUN/app.log" 2>&1 &
-  echo $! >"$PIDFILE"
-  for _ in $(seq 1 20); do
-    sleep 0.5
-    ours_alive || { echo "✗ 앱이 바로 꺼졌습니다 · $RUN/app.log"; exit 1; }
-  done
-  echo "✓ 실행됨 pid $(cat "$PIDFILE") · 작품 $PROJECT"
+  start_app
   echo "  준비 확인: app_screenshot으로 작업 공간 창(사이드바에 회차 3개, 본문)이 보이는지 본다"
   echo "  함정(자세히는 SKILL.md, features/README.md):"
   echo "  · 사이드바 회차 줄 app_click은 회차를 바꾸지 않는다 → 회차 메뉴(이전·다음 회차)"
@@ -119,6 +132,7 @@ cleanup() {
 
 case "${1:-}" in
   launch) launch "${2:-}" ;;
+  relaunch) relaunch ;;
   doctor) doctor ;;
   evidence) evidence "${2:-}" ;;
   cleanup) cleanup ;;

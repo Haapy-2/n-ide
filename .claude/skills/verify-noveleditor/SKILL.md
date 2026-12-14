@@ -19,6 +19,14 @@ Launch the real app (Debug build) on a small verification project, drive it like
 - `launch --with-lore` also puts one empty character document "검증 인물" in `lore/` (for the design window, ⌘2: the `+` menu can't be opened in the background).
 - Ready when: `request_access` with `com.haapy2.NovelEditor`, then `app_screenshot` shows `1화 2화 3화` in the sidebar and the body (AXTextArea) on the right.
 
+## Relaunch
+
+```bash
+.claude/skills/verify-noveleditor/verify.sh relaunch
+```
+
+For "quit and reopen" checks: quit with `app_menu ["지음", "지음 종료"]` (waits for saves), then relaunch the same verification project. Never kill the app for this.
+
 ## Doctor
 
 ```bash
