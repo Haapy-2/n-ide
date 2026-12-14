@@ -279,6 +279,10 @@ final class CanvasAutosaver {
     guard let disk else {
       // The outside file is gone or broken again: nothing to choose, the next save writes the app's canvas.
       baseline = nil
+      if hasUnsavedChanges {
+        if firstUnsaved == nil { firstUnsaved = .now }
+        scheduleSave()
+      }
       return
     }
     conflict = Conflict(plot: plot, disk: disk.0, diskData: disk.1)

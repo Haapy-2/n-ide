@@ -15,11 +15,14 @@ enum LaunchProbe {
     ProcessInfo.processInfo.environment["NOVEL_PERF_OPEN"].map { URL(filePath: $0, directoryHint: .isDirectory) }
   }
 
-  /// During memory measurement (NOVEL_PERF_OPEN without NOVEL_PERF_LAUNCH), fix the workspace window's content size to this value.
+  /// During memory measurement (NOVEL_PERF_OPEN and NOVEL_PERF_MEASURE without NOVEL_PERF_LAUNCH), fix the workspace window's content size to this value.
   /// The graphics buffer drawing the window scales with window area, so memory swung 90–112 MB depending on the window size macOS remembered.
   /// Not used for launch timing: resizing the window triggers another layout pass and lengthens launch time.
   static var windowContentSize: CGSize? {
-    guard projectToOpen != nil, ProcessInfo.processInfo.environment["NOVEL_PERF_LAUNCH"] != "1" else { return nil }
+    // verify-noveleditor also opens a project with NOVEL_PERF_OPEN; only a measurement run may fix the size.
+    guard projectToOpen != nil, ProcessInfo.processInfo.environment["NOVEL_PERF_MEASURE"] == "1",
+      ProcessInfo.processInfo.environment["NOVEL_PERF_LAUNCH"] != "1"
+    else { return nil }
     return CGSize(width: 1100, height: 760)
   }
 

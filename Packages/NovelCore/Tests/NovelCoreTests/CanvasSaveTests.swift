@@ -50,6 +50,40 @@ struct CanvasSaveTests {
     }
   }
 
+  @Test func wellFormedJSONOfTheWrongShapeIsBrokenNotAnOutsideChange() throws {
+    let (folder, store) = try project()
+    defer { folder.remove() }
+    let id = DocumentID.make()
+    guard case .written(let baseline) = try store.writeCanvas(CanvasFile(title: "1"), id: id, ifDiskIs: nil) else { return }
+    let odd = Data(#"{"schemaVersion": 1, "title": 5, "objects": {}}"#.utf8)
+    try odd.write(to: store.layout.canvasFile(id))
+    #expect(try store.canvasOnDisk(id) == .corrupt)
+    guard case .written = try store.writeCanvas(CanvasFile(title: "2"), id: id, ifDiskIs: baseline) else {
+      Issue.record("형식이 틀린 파일도 깨진 파일처럼 옆에 두고 쓴다")
+      return
+    }
+    #expect(try store.readCanvas(id).canvas.title == "2")
+    let kept = try FileManager.default.contentsOfDirectory(at: store.layout.plotFolder, includingPropertiesForKeys: nil)
+      .filter { $0.lastPathComponent.contains(".broken-") }
+    #expect(kept.count == 1)
+    #expect(kept.first.flatMap { FileManager.default.contents(atPath: $0.path(percentEncoded: false)) } == odd)
+    #expect(FileManager.default.contents(atPath: store.layout.canvasBackupFile(id).path(percentEncoded: false)) != odd)
+  }
+
+  @Test func plainWriteKeepsAWrongShapeFileAsideNotAsTheBackup() throws {
+    let (folder, store) = try project()
+    defer { folder.remove() }
+    let id = DocumentID.make()
+    try store.writeCanvas(CanvasFile(title: "1"), id: id)
+    let odd = Data(#"{"schemaVersion": 1, "objects": 3}"#.utf8)
+    try odd.write(to: store.layout.canvasFile(id))
+    try store.writeCanvas(CanvasFile(title: "2"), id: id)
+    #expect(FileManager.default.contents(atPath: store.layout.canvasBackupFile(id).path(percentEncoded: false)) != odd)
+    let kept = try FileManager.default.contentsOfDirectory(at: store.layout.plotFolder, includingPropertiesForKeys: nil)
+      .filter { $0.lastPathComponent.contains(".broken-") }
+    #expect(kept.count == 1)
+  }
+
   @Test func snapshotsSortSkipRepeatsAndPruneOnlyLeave() throws {
     let (folder, store) = try project()
     defer { folder.remove() }

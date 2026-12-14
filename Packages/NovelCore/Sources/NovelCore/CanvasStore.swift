@@ -70,8 +70,16 @@ extension ProjectStore {
     let file = layout.canvasFile(id)
     // Only the header is read: a save runs often, and the header parse already fails on broken JSON.
     switch try Self.readHeader(at: file) {
+    case .valid(let data) where checkingDisk && data == baseline:
+      try? AtomicFile.write(data, to: layout.canvasBackupFile(id))
     case .valid(let data):
-      if checkingDisk, data != baseline { return .changedOnDisk }
+      // Bytes we haven't seen may parse as a header yet not as a canvas (another tool's file):
+      // that is broken, as `canvasOnDisk` says, so it is kept aside, never taken as an outside change or as the backup.
+      guard (try? JSONDecoder().decode(CanvasFile.self, from: data)) != nil else {
+        try setAside(file)
+        break
+      }
+      if checkingDisk { return .changedOnDisk }
       try? AtomicFile.write(data, to: layout.canvasBackupFile(id))
     case .missing:
       try createFolderInsideProject(layout.plotFolder)

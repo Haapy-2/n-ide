@@ -126,8 +126,12 @@ extension CanvasFile {
       let middle = path.point(at: 0.5)
       bend = CanvasPoint(x: point.x - middle.x, y: point.y - middle.y)
     case (.elbow, .polyline(let points)) where points.count == 4:
+      // The axis comes from how the line leaves, as in `path`: with both ends lined up the middle run has no length,
+      // so its corners can't tell which way it slides.
+      guard let ends = endpoints(of: plain, lookup: object), let start = plain.start else { return }
+      let out = outward(start, plain.startSide, at: ends.start, other: ends.end, lookup: object)
       bend =
-        points[1].x == points[2].x
+        abs(out.x) >= abs(out.y)
         ? CanvasPoint(x: point.x - points[1].x, y: 0) : CanvasPoint(x: 0, y: point.y - points[1].y)
     default:
       return

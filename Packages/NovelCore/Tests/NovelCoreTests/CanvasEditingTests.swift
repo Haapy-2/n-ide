@@ -317,6 +317,18 @@ struct CanvasRouteTests {
     #expect(canvas.object(line)?.bend == nil)
   }
 
+  @Test func anElbowBetweenCardsStackedStraightDownStillSlidesUpAndDown() throws {
+    let top = CanvasObject(kind: .card, frame: CanvasRect(x: 0, y: 0, width: 100, height: 50))
+    let under = CanvasObject(kind: .card, frame: CanvasRect(x: 0, y: 200, width: 100, height: 50))
+    var canvas = CanvasFile(title: "x", objects: [top, under])
+    let connected = canvas.connect(top.id, side: .bottom, to: under.id, side: .top, style: CanvasLineStyle(route: .elbow))
+    let line = try #require(connected)
+    canvas.bend(line, through: CanvasPoint(x: 50, y: 160))
+    #expect(canvas.object(line)?.bend == CanvasPoint(x: 0, y: 35))
+    let points = try #require(canvas.object(line).flatMap { canvas.path(of: $0) }?.samples)
+    #expect(points[1].y == 160 && points[2].y == 160)
+  }
+
   @Test func aBentCurvePassesThroughTheDraggedPoint() throws {
     var (canvas, line) = joined(.curve, .bottom, .top)
     let target = CanvasPoint(x: 120, y: 180)
