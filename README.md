@@ -47,6 +47,7 @@
 | 디자인 스냅샷 만들기 | `Scripts/snapshots.sh` |
 | 성능 측정 표 | `Scripts/perf.sh` |
 | 앱 실행 시간을 다른 커밋과 비교 | `Scripts/perf.sh --compare HEAD~1` (두 빌드를 번갈아 10번씩) |
+| 남은 손 확인·다시 고친 비율 | `Scripts/health.sh` |
 
 Xcode에서 쓰려면 `NovelEditor.xcodeproj`를 열고 실행 버튼(⌘R)을 누른다.
 
@@ -74,7 +75,7 @@ App/                 앱 소스: 화면(SwiftUI)과 편집기(AppKit)
   Resources/         글꼴(Fonts/), 색 값(Colors.xcassets), 앱 아이콘(Icons.xcassets)
 Packages/NovelCore/  공통 로직 패키지(모델, 저장, 검색, 글자 수, 스냅샷), 테스트, 더미 작품 생성기
 Tests/AppTests/      앱 쪽 테스트, 디자인 스냅샷
-Scripts/             build.sh, run.sh, test.sh, snapshots.sh, perf.sh, check-comments.sh(이력형 주석 검사),
+Scripts/             build.sh, run.sh, test.sh, snapshots.sh, perf.sh, check-comments.sh(이력형 주석 검사), health.sh(손 확인 수·다시 고친 비율),
                      doc.sh(문서 한 장만 보기), fill-log-hashes.sh(작업 기록 커밋 해시 채우기), lib.sh(공통)
 .claude/             settings.json(끌 플러그인·훅 연결), hooks/guard.sh(금지 규칙을 실제로 막는 훅:
                      force push·히스토리 다시 쓰기·새 브랜치·원격 바꾸기·원고 커밋·폴더 밖 쓰기(셸 명령 포함)),
@@ -94,6 +95,7 @@ build/               빌드 산출물과 임시 파일 (git 제외, 지워도 �
 - [docs/alpha-test-guide.md](docs/alpha-test-guide.md): 알파 테스트하는 분께 드리는 설치·사용 안내서
 - [docs/HISTORY.md](docs/HISTORY.md): 지난 작업 한 줄 요약과 끝난 단계
 - [docs/perf-history.md](docs/perf-history.md): 성능 측정 기록
+- [docs/impossible.md](docs/impossible.md): AI가 못 해낸 일 목록(새 모델이 나오면 다시 시켜 본다)
 - [docs/checklist-manual.md](docs/checklist-manual.md): 사용자 손 확인 목록
 - docs/design-snapshots/: 단계별 화면 스냅샷
 - docs/mockups/: 디자인 시안(순수 HTML, 브라우저로 연다). `jieum.html` = "지음" 시안
