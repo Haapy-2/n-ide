@@ -77,6 +77,7 @@ On a Korean keyboard layout, computer-use `cmd+<letter>` sends key code 0 and fi
 3. `request_full_control`, bring app forward: `osascript -e 'tell application id "com.haapy2.NovelEditor" to activate'`, then put the caret with a full-screen `left_click` (a background `app_click` on a line below a picture put the caret at the start of the text).
 4. Send keys: `build/verify/keys 14,4,2,11,1,49` (= "도윤 "). 2-set codes: ㄱ 15(r) ㄴ 1(s) ㄷ 14(e) ㅇ 2(d) ㅎ 5(g) ㅏ 40(k) ㅗ 4(h) ㅠ 11(b) space 49 ⌫ 51 return 36 ← 123 → 124, ⌘← `c123`. ⌘Z `c6`, ⇧⌘Z `cs6`. Re-activate the app before every ⌘ key.
 5. Check with `app_zoom` (background) and disk files. Then `release_full_control`.
+- **Never send esc (53) with `keys`**: it goes to the whole system and the Claude app takes it as "stop", interrupting the session mid-check. Send esc with `app_key escape` at a coordinate inside the field (window-targeted).
 - Mixing: full-screen tools refuse while an `app_*` call holds the app; call `app_release` first. The Open panel (`그림 넣기…`) is another process: `app_screenshot` its window id (from `app_list_windows`) to see it, then click with full-screen control (screen = window points × the ratio between a full-screen screenshot and the window's bounds).
 - The IME remembers a mode per app (marked text vs. replace without marked text, PLAN ch.16 #5). If results look odd, check which mode was active first.
 
