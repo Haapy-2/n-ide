@@ -102,6 +102,44 @@ final class ImageEditRenderingTests: XCTestCase {
     XCTAssertEqual(type as String?, "public.jpeg")
   }
 
+  /// A phone photo taken upright is stored sideways with an EXIF turn. Cropping it works on the picture as seen, and
+  /// the copy shows the same way up (the turn isn't applied twice).
+  func testUprightPhonePhotoIsCroppedAsSeen() throws {
+    // Stored 40×20, top-left quarter red; orientation 6 shows it turned right: 20×40 with the red at the top right.
+    let context = CGContext(
+      data: nil, width: 40, height: 20, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    context.setFillColor(red: 0, green: 0, blue: 1, alpha: 1)
+    context.fill(CGRect(x: 0, y: 0, width: 40, height: 20))
+    context.setFillColor(red: 1, green: 0, blue: 0, alpha: 1)
+    context.fill(CGRect(x: 0, y: 10, width: 20, height: 10))
+    let data = NSMutableData()
+    let destination = try XCTUnwrap(CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil))
+    CGImageDestinationAddImage(
+      destination, context.makeImage()!,
+      [
+        kCGImageDestinationLossyCompressionQuality: 1.0,
+        // The top-level key alone isn't written into a JPEG; the TIFF one is.
+        kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFOrientation: 6],
+      ] as CFDictionary)
+    XCTAssertTrue(CGImageDestinationFinalize(destination))
+    let original = try store.addImage(data as Data, fileExtension: "jpg")
+    let originalBytes = try Data(contentsOf: store.layout.imageFile(named: original))
+
+    var edit = ImageEdit()
+    edit.setCrop(ImageEdit.Box(x: 0, y: 0, width: 1, height: 0.5))
+    let copy = try ImageEditRendering.writeEdited(fileName: original, edit: edit, store: store)
+    let image = try XCTUnwrap(ImageEditRendering.load(store.layout.imageFile(named: copy), maxPixel: nil))
+
+    XCTAssertEqual(image.width, 20)
+    XCTAssertEqual(image.height, 20)
+    guard image.width == 20, image.height == 20 else { return }
+    let map = redMap(image)
+    XCTAssertTrue(map[10][15], "오른쪽이 빨강")
+    XCTAssertFalse(map[10][4], "왼쪽은 파랑")
+    XCTAssertEqual(try Data(contentsOf: store.layout.imageFile(named: original)), originalBytes, "원본은 그대로")
+  }
+
   func testMissingFileIsUnreadable() {
     XCTAssertThrowsError(try ImageEditRendering.writeEdited(fileName: "없음.png", edit: ImageEdit(), store: store))
   }

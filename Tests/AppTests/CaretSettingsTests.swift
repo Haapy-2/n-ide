@@ -12,6 +12,30 @@ final class CaretSettingsTests: XCTestCase {
     XCTAssertEqual(EditorSetting.caretHeightRatio.clamped(3), 1.75)
   }
 
+  /// "기본값으로": 2pt, 1.2×, the standard blue in both modes, written back to the settings.
+  func testRestoreDefaultsResetsAllFourCaretSettings() throws {
+    let suite = "CaretSettingsTests-\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let caret = CaretStyleSettings(store: defaults)
+    caret.width = 4
+    caret.heightRatio = 1.5
+    caret.lightColorText = CaretColor.custom(red: 1, green: 0, blue: 0).storageText
+    caret.darkColorText = CaretColor.palette(CaretPalette.allCases.last!).storageText
+    XCTAssertEqual(defaults.double(forKey: AppSettingKey.caretWidth), 4)
+    XCTAssertNotEqual(caret.style, CaretStyle())
+
+    caret.reset()
+
+    XCTAssertEqual(caret.style, CaretStyle())
+    XCTAssertEqual(caret.style.width, 2)
+    XCTAssertEqual(caret.style.heightRatio, 1.2)
+    XCTAssertEqual(caret.style.lightColor, .standard)
+    XCTAssertEqual(caret.style.darkColor, .standard)
+    XCTAssertEqual(defaults.double(forKey: AppSettingKey.caretWidth), 2)
+    XCTAssertEqual(defaults.string(forKey: AppSettingKey.caretColorLight), "")
+  }
+
   func testColorStorageRoundTrips() {
     for color in CaretPalette.allCases.map(CaretColor.palette) + [.custom(red: 1, green: 0.5, blue: 0)] {
       XCTAssertEqual(CaretColor(storageText: color.storageText).storageText, color.storageText)

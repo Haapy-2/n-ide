@@ -333,6 +333,41 @@ final class ProjectModelTests: XCTestCase {
     XCTAssertFalse(FileManager.default.fileExists(atPath: store.layout.episodeFile(b).path(percentEncoded: false)))
   }
 
+  /// An episode written in, trashed while open and brought back with ⌘Z keeps saving to its file: a line written
+  /// after the undo is on disk for the next launch.
+  func testWritingInAnEpisodeBroughtBackFromTrashSurvivesReopen() async throws {
+    let model = try makeModel()
+    let id = try await model.addEpisode()
+    let textView = ManuscriptTextView.make()
+    model.autosaver.attach(textView)
+    model.autosaver.begin(episode: id)
+    textView.insertText("첫 줄", replacementRange: NSRange(location: 0, length: 0))
+    model.autosaver.textDidChange()
+    await model.autosaver.flush()
+    let undo = UndoManager()
+    undo.groupsByEvent = false
+
+    try await grouped(undo) { try await model.trashEpisode(id, undoManager: undo) }
+    undo.undo()
+    await model.finishFileUndos()
+    XCTAssertEqual(try store.readEpisode(id), "첫 줄")
+
+    textView.replaceAllText(with: try store.readEpisode(id))
+    model.autosaver.begin(episode: id)
+    textView.insertText("\n되살린 뒤 쓴 줄", replacementRange: NSRange(location: textView.string.utf16.count, length: 0))
+    model.autosaver.textDidChange()
+    await model.autosaver.flush()
+    model.autosaver.leaveEpisode()
+    await model.autosaver.finishProjectWork()
+
+    let reopened = ProjectStore(root: store.layout.root)
+    XCTAssertEqual(try reopened.loadProject().episodes.map(\.id), [id])
+    XCTAssertEqual(try reopened.readEpisode(id), "첫 줄\n되살린 뒤 쓴 줄")
+    XCTAssertFalse(
+      FileManager.default.fileExists(atPath: trash.appending(path: "\(id.rawValue).md").path(percentEncoded: false)),
+      "휴지통에 같은 회차가 남지 않는다")
+  }
+
   /// Pressing ⌘Z and ⇧⌘Z back to back doesn't desync files and list. Two file moves running separately would interleave.
   func testRapidUndoRedoOfTrashKeepsFileAndListInStep() async throws {
     let model = try makeModel()

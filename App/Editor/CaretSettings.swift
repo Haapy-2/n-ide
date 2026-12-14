@@ -108,6 +108,17 @@ struct CaretStyleSettings: DynamicProperty {
   @AppStorage(AppSettingKey.caretColorLight) var lightColorText = ""
   @AppStorage(AppSettingKey.caretColorDark) var darkColorText = ""
 
+  init() {}
+
+  /// Tests pass their own suite so the user's real settings are never touched.
+  init(store: UserDefaults) {
+    _width = AppStorage(wrappedValue: EditorSetting.caretWidth.defaultValue, AppSettingKey.caretWidth, store: store)
+    _heightRatio = AppStorage(
+      wrappedValue: EditorSetting.caretHeightRatio.defaultValue, AppSettingKey.caretHeightRatio, store: store)
+    _lightColorText = AppStorage(wrappedValue: "", AppSettingKey.caretColorLight, store: store)
+    _darkColorText = AppStorage(wrappedValue: "", AppSettingKey.caretColorDark, store: store)
+  }
+
   var style: CaretStyle {
     CaretStyle(
       width: EditorSetting.caretWidth.clamped(width),
