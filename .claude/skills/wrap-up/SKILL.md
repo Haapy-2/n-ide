@@ -1,9 +1,13 @@
 ---
 name: wrap-up
-description: Finish a NovelEditor work step — test, clean up (measure only at big-stage end), write the day's work log and PROGRESS, commit once, push, report briefly, then continue with the next step. Use at the end of every step/fix/experiment (CLAUDE.md "Workflow"), when the user says 마무리/커밋/정리해줘, or before stopping on a usage-limit warning.
+description: Finish NovelEditor work — light close after each piece (test, log entry, commit, push) and full close at the end of a goal or big stage (PROGRESS rewrite, HISTORY, perf, health check, report). Use at the end of every piece/fix/experiment (CLAUDE.md "Workflow"), when the user says 마무리/커밋/정리해줘, or before stopping on a usage-limit warning.
 ---
 
 # Wrap up a step
+
+Two sizes (CLAUDE.md "Workflow"):
+- **Light** (a piece inside a goal): steps 1–4, one line in PROGRESS "지금 하는 일", 6. No chat report; go straight to the next piece.
+- **Full** (end of a goal or big stage, before stopping, usage-limit warning): every step below.
 
 All files you write here (log, PROGRESS, commit message) are in **Korean**. Keep each step's output short; scripts already print one-line summaries (full logs in `build/logs/`).
 
@@ -44,6 +48,8 @@ No empty folders, backup copies, leftover experiment code, debug prints. `build/
 
 Drop lines that don't apply. Don't repeat what PROGRESS says.
 
+An entry that fixes something already reported as done has "고침" in its heading: `Scripts/health.sh` counts these as rework.
+
 ## 5. PROGRESS and friends
 
 - `docs/PROGRESS.md`: rewrite "지금 하는 일" / "다음 할 일" so a fresh session can continue from them alone; update "지금 상태" lines that changed; fix "알려진 문제" (remove fixed items). Add one row at the top of "최근 끝낸 일" and move the 6th-oldest row to the top of "날짜별" in `docs/HISTORY.md`. Keep PROGRESS small — it is read every session.
@@ -63,10 +69,14 @@ Branch is `main`. Then `git push origin main` (plain push, never force). If the 
 
 When the user ends the session or the day, if `Scripts/fill-log-hashes.sh` would still fill something (the last entry's `(대기)`), run it and commit once: `작업 기록 해시 채움`.
 
-## 8. Report (Korean), then continue
+## 8. Report (Korean), then continue (full close only)
+
+Run `Scripts/health.sh` and put its line in the report. If it flags, the next work is automating hand checks (CLAUDE.md "Verification before scale"); say so.
+
+If something was left as "same approach failed twice" or "cause unknown", make sure it has a row in `docs/impossible.md`.
 
 Short: what changed, test/perf one-liners (or why skipped), commit hash, what's next. Explain any new Swift concept in one or two sentences.
 
-Hand checks: count what's open with `grep -cE '^(- \[ \]|[0-9]+\. )' docs/checklist-manual.md` and give the number. Then pick up to 3 that take under 5 minutes — first ones this step touched, then the oldest sections — and list each with its section name. When the user says one is done, delete it (and its section once empty) and note `손 확인 끝: <묶음>` in the log, as the file's header says.
+Hand checks: `Scripts/health.sh` gives the open count. Then pick up to 3 that take under 5 minutes — first ones this step touched, then the oldest sections — and list each with its section name. When the user says one is done, delete it (and its section once empty) and note `손 확인 끝: <묶음>` in the log, as the file's header says.
 
 Then continue with the next step from PROGRESS "다음 할 일" without waiting (CLAUDE.md "Workflow").
