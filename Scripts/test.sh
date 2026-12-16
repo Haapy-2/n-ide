@@ -3,6 +3,7 @@
 #   Scripts/test.sh                     전체(주석 검사, NovelCore, 앱, iOS 빌드)
 #   Scripts/test.sh ProjectModelTests   그 클래스·스위트만
 #   Scripts/test.sh ProjectModelTests/testUndoAndRedoReorder   그 테스트 하나만
+#   REPEAT=50 Scripts/test.sh <이름>  실패할 때까지 최대 50번(간헐 버그 잡기, /hunt-bug). 이름을 줄 때만
 # 이름이 앱 테스트(Tests/AppTests)와 NovelCore 중 어디에 있는지는 스크립트가 찾는다(앱 테스트 대상 이름은 AppTests).
 set -euo pipefail
 source "$(dirname "$0")/lib.sh"
@@ -27,10 +28,19 @@ app_test() {
 if [ $# -gt 0 ]; then
   name="$1"
   type="(class|struct|extension) ${name%%/*}([^A-Za-z0-9_]|$)"
+  rep="${REPEAT:-}"
   if grep -rqE "$type" "$ROOT/Tests/AppTests"; then
-    app_test -only-testing:"AppTests/$name"
+    app_test -only-testing:"AppTests/$name" ${rep:+-test-iterations "$rep" -run-tests-until-failure}
   elif grep -rqE "$type" "$ROOT/Packages/NovelCore/Tests"; then
-    core_test --filter "$name"
+    if [ -z "$rep" ]; then
+      core_test --filter "$name"
+    else
+      # 한 번씩 따로 돌려 첫 실패에서 멈춘다. 그 실패의 로그가 build/logs/core-test.log에 남는다.
+      for i in $(seq "$rep"); do
+        (core_test --filter "$name") >/dev/null || { echo "✗ ${i}번째에 실패 · 전체 로그 build/logs/core-test.log"; exit 1; }
+      done
+      echo "✓ ${rep}번 모두 통과"
+    fi
   else
     echo "✗ 테스트 \"${name%%/*}\"를 Tests/AppTests와 Packages/NovelCore/Tests에서 찾지 못했습니다"
     exit 1

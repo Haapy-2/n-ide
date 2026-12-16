@@ -21,10 +21,15 @@ All files you write here (log, PROGRESS, commit message) are in **Korean**. Keep
 
 - code: `Scripts/test.sh` (runs the comment check, NovelCore + app tests, iOS build of NovelCore). On failure: fix, don't delete tests or lower targets. Same approach failing twice → change approach or ask.
 - bug fix: the new test must first fail on the pre-fix code (run it before the fix, or `git stash` the fix and run `Scripts/test.sh <Name>`). Put that failure in the log's **근거**. If it passes before the fix, it doesn't reproduce the bug: say so in **에러** and change the test before claiming the fix.
-- A test that fails once and passes on rerun is flaky, not passing. Add or update a line in PROGRESS "알려진 문제": `흔들린 테스트: <Class/test> (<날짜>, N번)`, and look for a fixed-time wait (`Task.sleep`, timeouts) as the cause. Remove the line in the commit that fixes it.
+- A test that fails once and passes on rerun is flaky, not passing. Card it in `docs/bugs.md` (`/hunt-bug`), look for a fixed-time wait (`Task.sleep`, timeouts) as the cause, and try `REPEAT=50 Scripts/test.sh <Name>`. Move the card to "고친 버그" in the commit that fixes it.
+- Found a bug along the way that this piece doesn't fix: card it in `docs/bugs.md` before committing, so it isn't lost in the log.
 - Changed what the user sees: take real-app screenshots (light and dark) with `verify-noveleditor`, put them beside the mockup in `docs/mockups/`, and update its gaps file. Not done until that file is updated (CLAUDE.md "Workflow").
 - New file or new stored field: the three tests (older project without it, unknown fields kept, broken file set aside) exist and pass.
 - `Scripts/perf.sh` only when this step finishes a big stage (e.g. 15-2, not 15-2a~d), the user asked, or this piece changed `App/Editor/` or anything else on the keystroke path. Small steps: build + test only, and say "성능 측정은 단계 끝에" in the report. A miss never stops work: launch-time miss → rerun `Scripts/perf.sh --compare HEAD` to rule out machine load; record what remains in perf-history and PROGRESS, report it in one line, and continue.
+- **Big stage end only** (same trigger as perf.sh, never per piece), one at a time with the app closed:
+  1. `Scripts/crash-reports.sh 14`: any report → a card in `docs/bugs.md`.
+  2. Thread Sanitizer on NovelCore: `swift test --package-path Packages/NovelCore --scratch-path build/spm-tsan --sanitize=thread` (log to `build/logs/core-tsan.log`). If the stage touched `Task`/actors, `deinit`, `@unchecked Sendable`/`nonisolated(unsafe)` or AppKit callbacks in `App/`, also the app tests: `xcodebuild test -project NovelEditor.xcodeproj -scheme NovelEditor -destination platform=macOS -derivedDataPath build/DerivedData -resultBundlePath build/logs/app-tsan.xcresult -enableThreadSanitizer YES`. TSan uses 5–10× memory: nothing else running. Each report → a card.
+  3. Fresh-eyes review: `git diff <stage start>..HEAD -- App Packages Tests > build/review/stage.diff`, then the `reviewer` agent (`.claude/agents/reviewer.md`) with the PLAN chapter. Fix confirmed (확실) findings or card them; don't act on style.
 - docs/scripts only: `Scripts/check-comments.sh` if scripts changed; otherwise nothing. Say in the report that tests were skipped and why.
 - Never run two builds/tests at once (8GB machine).
 
@@ -54,7 +59,7 @@ An entry that fixes something already reported as done has "고침" in its headi
 
 ## 5. PROGRESS and friends
 
-- `docs/PROGRESS.md`: rewrite "지금 하는 일" / "다음 할 일" so a fresh session can continue from them alone; update "지금 상태" lines that changed; fix "알려진 문제" (remove fixed items). Add one row at the top of "최근 끝낸 일" and move the 6th-oldest row to the top of "날짜별" in `docs/HISTORY.md`. Keep PROGRESS small — it is read every session.
+- `docs/PROGRESS.md`: rewrite "지금 하는 일" / "다음 할 일" so a fresh session can continue from them alone; update "지금 상태" lines that changed; fix "알려진 문제" (remove fixed items; bugs live in `docs/bugs.md`, PROGRESS only points to open cards that block the next work). Add one row at the top of "최근 끝낸 일" and move the 6th-oldest row to the top of "날짜별" in `docs/HISTORY.md`. Keep PROGRESS small — it is read every session.
 - Finished a stage → add a row to "끝난 단계" in `docs/HISTORY.md`.
 - Ran perf.sh → add a dated note to `docs/perf-history.md` (update its table only if values changed) and the one-line summary in PROGRESS "지금 상태".
 - User hand-checks to do → `docs/checklist-manual.md`.
@@ -75,7 +80,7 @@ When the user ends the session or the day, if `Scripts/fill-log-hashes.sh` would
 
 Run `Scripts/health.sh` and put its line in the report. If it flags, the next work is automating hand checks (CLAUDE.md "Verification before scale"); say so.
 
-If something was left as "same approach failed twice" or "cause unknown", make sure it has a row in `docs/impossible.md`.
+If something was left as "same approach failed twice" or "cause unknown", make sure it has a row in `docs/impossible.md` and an open card in `docs/bugs.md`. Put the open card count in the report (`Scripts/health.sh` prints it).
 
 Short: what changed, test/perf one-liners (or why skipped), commit hash, what's next. Explain any new Swift concept in one or two sentences.
 
