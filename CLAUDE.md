@@ -70,7 +70,7 @@ When structure changes, update `README.md` and this folder map in the same commi
   - Exception: only with ⌘D multi-cursor, all sites are edited during composition. The composition range is held by `App/Editor/MultiCursorEditing.swift`, not `NSTextView`, so no inner state can drift (PLAN ch.16 #3, decision 22). With one cursor the rule above applies
 - `NSTextView`'s text storage is the source of truth. Don't copy the whole body or push it into SwiftUI state per keystroke
 - Opening a project reads only `project.json`; body text only for the selected episode. Save, search, char count, snapshots never block the main thread
-- Performance by measurement, not feel (`docs/SPEC.md` ch.8). Run `Scripts/perf.sh` only at the end of a big stage (e.g. 15-2, not 15-2a~d) or when the user asks. On a miss, don't hide it: record it and keep working (launch-time miss → re-check with `--compare HEAD` first; report only a miss that survives)
+- Performance by measurement, not feel (`docs/SPEC.md` ch.8). Run `Scripts/perf.sh` only at the end of a big stage (e.g. 15-2, not 15-2a~d), when the user asks, or in a piece that changes `App/Editor/` or anything else that runs per keystroke. On a miss, don't hide it: record it and keep working (launch-time miss → re-check with `--compare HEAD` first; report only a miss that survives)
 - Dummy project: first 10 episodes 5,000 chars, the rest 300 (user request). Never read dummy/generated file contents into the conversation (tokens)
 
 ## Never
@@ -91,6 +91,9 @@ When structure changes, update `README.md` and this folder map in the same commi
 - Each piece: build → test → work log entry → one commit → `git push origin main` (plain push), plus one line in PROGRESS "지금 하는 일". Full `/wrap-up` (`.claude/skills/wrap-up/`: PROGRESS rewrite, HISTORY, perf at big-stage end, report) at the end of a goal or big stage, before stopping, and on a usage-limit warning
 - Verification before scale: run `Scripts/health.sh` at each full wrap-up. Over 30 open hand checks or over 25% rework (recent log entries titled "고침") → the next work is turning hand checks into automated checks (tests, `verify-noveleditor`), not new features. Big goals without automatic checks just pile up review
 - New feature in PLAN carries a keep rule and a check date (e.g. "30일 뒤 내 연재에 매주 쓰면 남김"). Past the date without meeting it → propose removing it. Building is cheap; maintaining is not
+- Mockup is the spec: UI work follows the mockup and its gaps file in `docs/mockups/` (current: `jieum-complete.html` + `jieum-complete-gaps.md`, PLAN ch.24). A piece that changes what the user sees is done only after real-app screenshots (light and dark) were put beside the mockup and the gaps file updated (row removed, or moved to "intended differences" with the reason). Design snapshots don't count (drawn offscreen, sidebar comes out white)
+- New file or new field in a stored file: before the piece is done, test three cases: a project without it (older project), a file with fields this version doesn't know (kept on save), and a broken file (set aside beside it, never lost, the project still opens)
+- Stage start: list every undecided matter of the stage in PLAN "미결정 사항" and ask them together in one message at the start, each with a recommendation; meanwhile build the pieces that don't depend on them
 - Same approach failed twice, or a cause left unknown → also add a row to `docs/impossible.md`. After a model change or a big stage end, retry its rows with a richer explanation
 - When a rule says stop (undecided matter, same approach failed twice), stop that step only: record it in PROGRESS and the log, then move on to work that doesn't depend on it
 - Small, frequent commits; message is one Korean line (what and why)

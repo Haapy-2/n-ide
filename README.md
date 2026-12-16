@@ -98,6 +98,6 @@ build/               빌드 산출물과 임시 파일 (git 제외, 지워도 �
 - [docs/impossible.md](docs/impossible.md): AI가 못 해낸 일 목록(새 모델이 나오면 다시 시켜 본다)
 - [docs/checklist-manual.md](docs/checklist-manual.md): 사용자 손 확인 목록
 - docs/design-snapshots/: 단계별 화면 스냅샷
-- docs/mockups/: 디자인 시안(순수 HTML, 브라우저로 연다). `jieum.html` = "지음" 시안
+- docs/mockups/: 디자인 시안(순수 HTML, 브라우저로 연다). `jieum.html` = "지음" 시안, `jieum-complete.html` = 23장 방향이 다 만들어진 완성 시안(구현 명세, 차이 목록 `jieum-complete-gaps.md`, PLAN 24장)
 - [docs/ui/](docs/ui/README.md): 실제 앱 화면 스크린샷(영역별 폴더, 목록과 찍으며 본 UI·UX 문제)
 - [docs/log/](docs/log/): 날짜별 작업 기록
