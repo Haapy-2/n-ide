@@ -46,6 +46,7 @@ Background computer-use tools only; never take the user's screen unless a step b
   - 회차: `새 회차`, `이전 회차`, `다음 회차`, `이름 변경…`, `휴지통으로 이동…`, `목표 글자 수…`
 - Clicking a sidebar episode row with `app_click` does not switch episodes; use the 회차 menu.
 - Background `app_drag` (finishes within ~1s) does not start a list drag. For sidebar drag-and-drop use full-screen control: press, move slowly, release.
+- A drag that needs ⌥ held (rectangular selection): `xcrun swiftc -O .claude/skills/verify-noveleditor/drag.swift -o build/verify/drag`, then `build/verify/drag x1 y1 x2 y2 alt` in screen points (outside the sandbox). Full-screen click coordinates × the points-per-coordinate ratio the screenshot reports.
 - Per-feature paths and proof criteria: follow the map in `features/README.md`. If a feature has several entry points, don't stop after one.
 
 ## Evidence
