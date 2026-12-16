@@ -163,7 +163,10 @@ struct DocumentShelfHost: View {
     case .new(let kind, let place):
       Task {
         do {
-          selection = try await model.addDocument(kind, title: title, in: shelf, at: place, undoManager: undoManager)
+          let id = try await model.addDocument(kind, title: title, in: shelf, at: place, undoManager: undoManager)
+          selection = id
+          // A new document is made to be written in, so it opens right away as a click would.
+          if kind != .folder { onOpen(id) }
         } catch {
           toasts.show("만들지 못했어요. \(error.localizedDescription)", systemImage: Toast.failureImage)
         }
