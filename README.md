@@ -44,6 +44,7 @@
 | 빌드하고 앱 실행 | `Scripts/run.sh` |
 | 테스트 전체 | `Scripts/test.sh` |
 | 테스트 하나만 | `Scripts/test.sh ProjectModelTests` (뒤에 `/함수 이름`을 붙이면 그 하나) |
+| 클라우드(리눅스)에서 NovelCore 테스트 | `Scripts/linux-test.sh` (앱 테스트·최종 확인은 맥에서) |
 | 디자인 스냅샷 만들기 | `Scripts/snapshots.sh` |
 | 성능 측정 표 | `Scripts/perf.sh` |
 | 앱 실행 시간을 다른 커밋과 비교 | `Scripts/perf.sh --compare HEAD~1` (두 빌드를 번갈아 10번씩) |
@@ -75,7 +76,7 @@ App/                 앱 소스: 화면(SwiftUI)과 편집기(AppKit)
   Resources/         글꼴(Fonts/), 색 값(Colors.xcassets), 앱 아이콘(Icons.xcassets)
 Packages/NovelCore/  공통 로직 패키지(모델, 저장, 검색, 글자 수, 스냅샷), 테스트, 더미 작품 생성기
 Tests/AppTests/      앱 쪽 테스트, 디자인 스냅샷
-Scripts/             build.sh, run.sh, test.sh, snapshots.sh, perf.sh, check-comments.sh(이력형 주석 검사), health.sh(손 확인 수·다시 고친 비율),
+Scripts/             build.sh, run.sh, test.sh, linux-test.sh(클라우드 리눅스에서 NovelCore 테스트), snapshots.sh, perf.sh, check-comments.sh(이력형 주석 검사), health.sh(손 확인 수·다시 고친 비율),
                      doc.sh(문서 한 장만 보기), fill-log-hashes.sh(작업 기록 커밋 해시 채우기), lib.sh(공통)
 .claude/             settings.json(끌 플러그인·훅 연결), hooks/guard.sh(금지 규칙을 실제로 막는 훅:
                      force push·히스토리 다시 쓰기·새 브랜치·원격 바꾸기·원고 커밋·폴더 밖 쓰기(셸 명령 포함)),

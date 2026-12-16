@@ -90,6 +90,8 @@ struct WriteProblemTests {
     #expect(problem { try AtomicFile.write(Data("x".utf8), to: folder.url.appending(path: "a.md")) } == .noPermission)
   }
 
+  // Linux has no immutable (locked) file flag.
+  #if canImport(Darwin)
   @Test func lockedFileIsLocked() throws {
     let folder = try TestFolder()
     let file = folder.url.appending(path: "a.md")
@@ -103,6 +105,7 @@ struct WriteProblemTests {
     #expect(problem { try AtomicFile.write(Data("새 글".utf8), to: file) } == .locked)
     #expect(try String(contentsOf: file, encoding: .utf8) == "원래")
   }
+  #endif
 
   @Test func missingFolderIsMissingFolder() throws {
     let folder = try TestFolder()

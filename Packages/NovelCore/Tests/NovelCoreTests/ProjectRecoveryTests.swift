@@ -187,6 +187,8 @@ struct ProjectRecoveryTests {
     #expect(opened.project.episodes.count == project.episodes.count)
   }
 
+  // Linux file systems ignore setting the creation date.
+  #if canImport(Darwin)
   @Test func rebuiltOrderFollowsFileCreationTime() throws {
     let folder = try TestFolder()
     defer { folder.remove() }
@@ -205,6 +207,7 @@ struct ProjectRecoveryTests {
 
     #expect(opened.project.episodes.map(\.id) == ids)
   }
+  #endif
 
   @Test func newerVersionIsNeverRecoveredOrRewritten() throws {
     let folder = try TestFolder()

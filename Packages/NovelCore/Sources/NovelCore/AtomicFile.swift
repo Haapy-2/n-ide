@@ -32,7 +32,13 @@ enum AtomicFile {
       // Flushed before renaming so the content survives a sudden power loss.
       // On Apple devices fsync doesn't flush the storage device's cache, so F_FULLFSYNC is used (measured 0.2 → 2.9 ms, off the main thread).
       // File systems that don't support it (some network drives) fall back to fsync.
-      if !fullSync || fcntl(handle.fileDescriptor, F_FULLFSYNC) == -1 {
+      // Linux has no F_FULLFSYNC; its fsync already flushes the device cache.
+      #if canImport(Darwin)
+      let flushed = fullSync && fcntl(handle.fileDescriptor, F_FULLFSYNC) != -1
+      #else
+      let flushed = false
+      #endif
+      if !flushed {
         try handle.synchronize()
       }
     } catch {
