@@ -7,7 +7,16 @@ import SwiftUI
 struct WorkspaceView: View {
   static let sidebarMinWidth: CGFloat = 200
 
-  enum Role { case writing, design }
+  enum Role {
+    case writing, design
+
+    var undoConfirmationMessage: String {
+      switch self {
+      case .writing: "회차 목록이 바뀌기 전으로 돌아가요. 본문은 바뀌지 않아요."
+      case .design: "자료·플롯 목록이 바뀌기 전으로 돌아가요. 문서 내용은 바뀌지 않아요."
+      }
+    }
+  }
 
   /// nil is for previews/snapshots: bodies aren't read and the list can't change.
   private let model: ProjectModel?
@@ -972,7 +981,7 @@ struct WorkspaceView: View {
 
   /// Sidebar undo confirmation. Split out because the body was too long for the compiler to type-check at once.
   private var undoConfirmationDialog: UndoConfirmationDialog {
-    UndoConfirmationDialog(pending: $pendingUndo, stopAsking: $stopAskingUndo, perform: performUndo)
+    UndoConfirmationDialog(pending: $pendingUndo, stopAsking: $stopAskingUndo, role: role, perform: performUndo)
   }
 
   struct PendingUndo {
@@ -1195,6 +1204,7 @@ private struct SnapshotRequest {
 private struct UndoConfirmationDialog: ViewModifier {
   @Binding var pending: WorkspaceView.PendingUndo?
   @Binding var stopAsking: Bool
+  let role: WorkspaceView.Role
   let perform: (WorkspaceView.PendingUndo) -> Void
 
   /// The confirmation is attached to an empty background. `dialogSuppressionToggle` is an environment value, so applying it to the whole workspace
@@ -1215,7 +1225,7 @@ private struct UndoConfirmationDialog: ViewModifier {
           .keyboardShortcut(.defaultAction)
         Button(pending.isRedo ? "다시 실행" : "되돌리기") { perform(pending) }
       } message: { _ in
-        Text("회차 목록이 바뀌기 전으로 돌아가요. 본문은 바뀌지 않아요.")
+        Text(role.undoConfirmationMessage)
       }
       .dialogSuppressionToggle("다시 묻지 않기", isSuppressed: $stopAsking)
   }
