@@ -47,6 +47,7 @@ Background computer-use tools only; never take the user's screen unless a step b
 - Clicking a sidebar episode row with `app_click` does not switch episodes; use the 회차 menu.
 - Background `app_drag` (finishes within ~1s) does not start a list drag. For sidebar drag-and-drop use full-screen control: press, move slowly, release.
 - A drag that needs ⌥ held (rectangular selection): `xcrun swiftc -O .claude/skills/verify-noveleditor/drag.swift -o build/verify/drag`, then `build/verify/drag x1 y1 x2 y2 alt` in screen points (outside the sandbox). Full-screen click coordinates × the points-per-coordinate ratio the screenshot reports.
+- What VoiceOver reads (labels of custom elements like canvas cards, which the computer-use AX summary skips): `xcrun swiftc -O .claude/skills/verify-noveleditor/ax.swift -o build/verify/ax`, then `build/verify/ax [text]` (outside the sandbox).
 - Per-feature paths and proof criteria: follow the map in `features/README.md`. If a feature has several entry points, don't stop after one.
 
 ## Evidence

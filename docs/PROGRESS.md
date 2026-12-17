@@ -16,6 +16,8 @@
 
 ## 지금 하는 일
 
+**PLAN 24장 0단계 진행 중(2026-12-17~)**: 보관한 ⑥의 `linkFont` 오류는 고쳐 다시 보관(남은 것: `CanvasPane`에 `episodeLinks`·`onToggleEpisode`·`onOpenEpisode` 넘기기, 1단계 몫). 캔버스 손 확인 16개를 `features/캔버스.md`로 옮김, 손 확인 74 → 58. 새 버그 B-004(한 카드만 면 점 안 뜸, 재현 안 됨). 다음: 그림 칸(③-1a·③b·④) → 설계 창·접근성·사이드바 → 나머지, 목표 30개 이하.
+
 **버그 찾기 과정 개선(2026-12-16)**: 버그 장부 `docs/bugs.md`(카드 양식), `/hunt-bug` 스킬(카드 → 실패하는 테스트 → 재현 안 되면 증거: `REPEAT=50 Scripts/test.sh <이름>`, `Scripts/crash-reports.sh`, 임시 `Logger`, 가설표), 큰 단계 끝 `/wrap-up`에 충돌 보고서·Thread Sanitizer·`reviewer` 검토 에이전트, `health.sh`에 열린 버그 수. 앱 코드는 안 바꿈. 맥에서 처음 쓸 때 `REPEAT`(앱 테스트)·TSan 명령이 실제로 도는지 한 번 확인할 것.
 
 **클라우드 NovelCore 테스트(2026-12-16)**: 리눅스에서 `Scripts/linux-test.sh`로 NovelCore 단위 테스트(393개)가 돈다. 앱 빌드·테스트는 여전히 맥.
