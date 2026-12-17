@@ -169,9 +169,13 @@ final class UndoTests: XCTestCase {
     XCTAssertEqual(WorkspaceView.PendingUndo(isRedo: true, actionName: "목표 글자 수").title, "\"목표 글자 수\"를 다시 실행할까요?")
   }
 
-  /// The design window's list holds materials and plots, so its undo confirmation must not talk about episodes (B-005).
-  func testUndoConfirmationNamesTheListOfItsWindow() {
-    XCTAssertEqual(WorkspaceView.Role.writing.undoConfirmationMessage, "회차 목록이 바뀌기 전으로 돌아가요. 본문은 바뀌지 않아요.")
-    XCTAssertEqual(WorkspaceView.Role.design.undoConfirmationMessage, "자료·플롯 목록이 바뀌기 전으로 돌아가요. 문서 내용은 바뀌지 않아요.")
+  /// One window history holds list, canvas and picture-swap actions, so the message must not claim the text is untouched (B-005).
+  func testUndoConfirmationMessageHoldsForEveryAction() {
+    for name in ["옮기기", "카드 옮기기", "그림 바꾸기", "목표 글자 수"] {
+      let undo = WorkspaceView.PendingUndo(isRedo: false, actionName: name).message
+      XCTAssertFalse(undo.contains("바뀌지 않아요"), name)
+      XCTAssertEqual(undo, "되돌린 뒤에도 ⇧⌘Z로 다시 실행할 수 있어요.")
+    }
+    XCTAssertEqual(WorkspaceView.PendingUndo(isRedo: true, actionName: "옮기기").message, "다시 실행한 뒤에도 ⌘Z로 되돌릴 수 있어요.")
   }
 }

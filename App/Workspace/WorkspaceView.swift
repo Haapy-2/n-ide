@@ -7,16 +7,7 @@ import SwiftUI
 struct WorkspaceView: View {
   static let sidebarMinWidth: CGFloat = 200
 
-  enum Role {
-    case writing, design
-
-    var undoConfirmationMessage: String {
-      switch self {
-      case .writing: "회차 목록이 바뀌기 전으로 돌아가요. 본문은 바뀌지 않아요."
-      case .design: "자료·플롯 목록이 바뀌기 전으로 돌아가요. 문서 내용은 바뀌지 않아요."
-      }
-    }
-  }
+  enum Role { case writing, design }
 
   /// nil is for previews/snapshots: bodies aren't read and the list can't change.
   private let model: ProjectModel?
@@ -981,7 +972,7 @@ struct WorkspaceView: View {
 
   /// Sidebar undo confirmation. Split out because the body was too long for the compiler to type-check at once.
   private var undoConfirmationDialog: UndoConfirmationDialog {
-    UndoConfirmationDialog(pending: $pendingUndo, stopAsking: $stopAskingUndo, role: role, perform: performUndo)
+    UndoConfirmationDialog(pending: $pendingUndo, stopAsking: $stopAskingUndo, perform: performUndo)
   }
 
   struct PendingUndo {
@@ -992,6 +983,12 @@ struct WorkspaceView: View {
       let name = actionName.isEmpty ? "마지막 작업" : actionName
       let quoted = actionName.isEmpty ? name : "\"\(name)\""
       return isRedo ? "\(quoted)\(Self.objectParticle(name)) 다시 실행할까요?" : "\(quoted)\(Self.objectParticle(name)) 되돌릴까요?"
+    }
+
+    /// The same window history holds list moves, canvas edits, picture swaps (which rewrite episodes) and goals,
+    /// so the message promises only what holds for all of them (B-005).
+    var message: String {
+      isRedo ? "다시 실행한 뒤에도 ⌘Z로 되돌릴 수 있어요." : "되돌린 뒤에도 ⇧⌘Z로 다시 실행할 수 있어요."
     }
 
     /// "을" if the last character has a final consonant, otherwise "를". E.g. 이름 변경을, 새 회차를
@@ -1204,7 +1201,6 @@ private struct SnapshotRequest {
 private struct UndoConfirmationDialog: ViewModifier {
   @Binding var pending: WorkspaceView.PendingUndo?
   @Binding var stopAsking: Bool
-  let role: WorkspaceView.Role
   let perform: (WorkspaceView.PendingUndo) -> Void
 
   /// The confirmation is attached to an empty background. `dialogSuppressionToggle` is an environment value, so applying it to the whole workspace
@@ -1224,8 +1220,8 @@ private struct UndoConfirmationDialog: ViewModifier {
         Button("취소", role: .cancel) { self.pending = nil }
           .keyboardShortcut(.defaultAction)
         Button(pending.isRedo ? "다시 실행" : "되돌리기") { perform(pending) }
-      } message: { _ in
-        Text(role.undoConfirmationMessage)
+      } message: { pending in
+        Text(pending.message)
       }
       .dialogSuppressionToggle("다시 묻지 않기", isSuppressed: $stopAsking)
   }
