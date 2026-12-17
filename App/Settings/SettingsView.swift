@@ -62,6 +62,7 @@ struct SettingsView: View {
       case .general: GeneralSettingsPane()
       case .editor: EditorSettingsPane()
       case .caret: CaretSettingsPane()
+      case .canvas: CanvasSettingsPane()
       case .shortcuts: ShortcutsSettingsPane()
       }
     }
@@ -85,7 +86,7 @@ private struct RowLayout: Equatable {
 
 /// Sections of the Settings list. Declaration order is list order (Caret right below Editor).
 enum SettingsSection: String, CaseIterable, Identifiable {
-  case general, editor, caret, shortcuts
+  case general, editor, caret, canvas, shortcuts
 
   var id: Self { self }
 
@@ -94,6 +95,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case .general: "일반"
     case .editor: "편집기"
     case .caret: "커서"
+    case .canvas: "캔버스"
     case .shortcuts: "단축키"
     }
   }
@@ -103,6 +105,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case .general: "gearshape"
     case .editor: "doc.text"
     case .caret: "character.cursor.ibeam"
+    case .canvas: "square.on.square"
     case .shortcuts: "keyboard"
     }
   }

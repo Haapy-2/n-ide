@@ -34,6 +34,12 @@ struct GeneralSettingsPane: View {
         .pickerStyle(.segmented)
         Toggle("글자 수 보이기", isOn: $showsCount)
         Toggle("뒤로 창 비치기", isOn: $seesThroughWindow)
+        // Placeholder by decision (PLAN ch.21 #8): the row is shown, the behavior isn't built, so it stays off and dimmed.
+        Toggle(isOn: .constant(false)) {
+          Text("가장자리에 올리면 잠깐 보이기")
+          Text("준비 중이에요")
+        }
+        .disabled(true)
       }
       ProjectGoalSection()
       Section {

@@ -97,11 +97,12 @@ UI·UX 개선 작업에서 지금 모습을 비교하려고 남긴 실제 앱 �
 
 | 화면 | 다크 | 라이트 |
 |---|---|---|
-| 일반(위): 테마, 목표, 스냅샷 | <img src="settings/settings-general-top-dark.jpg" width="360" alt="일반(위): 테마, 목표, 스냅샷 (dark)"> | <img src="settings/settings-general-top-light.jpg" width="360" alt="일반(위): 테마, 목표, 스냅샷 (light)"> |
+| 일반(위): 테마, 사이드바(가장자리 보이기는 준비 중), 목표, 스냅샷 | <img src="settings/settings-general-top-dark.jpg" width="360" alt="일반(위): 테마, 목표, 스냅샷 (dark)"> | <img src="settings/settings-general-top-light.jpg" width="360" alt="일반(위): 테마, 목표, 스냅샷 (light)"> |
 | 일반(아래): 되돌리기 확인 창, 알림 유지 시간 | <img src="settings/settings-general-bottom-dark.jpg" width="360" alt="일반(아래): 되돌리기 확인 창, 알림 유지 시간 (dark)"> | <img src="settings/settings-general-bottom-light.jpg" width="360" alt="일반(아래): 되돌리기 확인 창, 알림 유지 시간 (light)"> |
 | 편집기(위): 미리 보기, 글꼴·크기·간격·폭, 줄 번호, 여러 커서 | <img src="settings/settings-editor-top-dark.jpg" width="360" alt="편집기(위): 미리 보기, 글꼴·크기·간격·폭, 줄 번호, 여러 커서 (dark)"> | <img src="settings/settings-editor-top-light.jpg" width="360" alt="편집기(위): 미리 보기, 글꼴·크기·간격·폭, 줄 번호, 여러 커서 (light)"> |
 | 편집기(아래): 상태 줄 | <img src="settings/settings-editor-bottom-dark.jpg" width="360" alt="편집기(아래): 상태 줄 (dark)"> | <img src="settings/settings-editor-bottom-light.jpg" width="360" alt="편집기(아래): 상태 줄 (light)"> |
 | 커서: 미리 보기, 두께·높이, 모드별 색 | <img src="settings/settings-cursor-dark.jpg" width="360" alt="커서: 미리 보기, 두께·높이, 모드별 색 (dark)"> | <img src="settings/settings-cursor-light.jpg" width="360" alt="커서: 미리 보기, 두께·높이, 모드별 색 (light)"> |
+| 캔버스: 카드 잇기(준비 중, 흐림) | <img src="settings/settings-canvas-dark.jpg" width="360" alt="캔버스: 카드 잇기 (dark)"> | <img src="settings/settings-canvas-light.jpg" width="360" alt="캔버스: 카드 잇기 (light)"> |
 | 사이드바 | <img src="settings/settings-sidebar-dark.jpg" width="360" alt="사이드바 (dark)"> | <img src="settings/settings-sidebar-light.jpg" width="360" alt="사이드바 (light)"> |
 | 단축키(위): 파일·편집·스냅샷 | <img src="settings/settings-shortcuts-top-dark.jpg" width="360" alt="단축키(위): 파일·편집·스냅샷 (dark)"> | <img src="settings/settings-shortcuts-top-light.jpg" width="360" alt="단축키(위): 파일·편집·스냅샷 (light)"> |
 | 단축키(가운데) | <img src="settings/settings-shortcuts-middle-dark.jpg" width="360" alt="단축키(가운데) (dark)"> | <img src="settings/settings-shortcuts-middle-light.jpg" width="360" alt="단축키(가운데) (light)"> |

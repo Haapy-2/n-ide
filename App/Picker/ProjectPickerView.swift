@@ -6,6 +6,7 @@ struct ProjectPickerView: View {
   @Environment(\.dismissWindow) private var dismissWindow
   @State private var recent: [RecentProject]
   @State private var selection: RecentProject.ID?
+  @State private var shownCount = 0
   private let loadsRecentOnAppear: Bool
 
   /// - Parameter recent: for previews/snapshots. nil reads from app settings.
@@ -56,7 +57,9 @@ struct ProjectPickerView: View {
     }
     .padding(32)
     .frame(width: 560, height: 420)
+    .background(PickerWindowFocus(shownCount: shownCount))
     .onAppear {
+      shownCount += 1
       if let url = LaunchProbe.projectToOpen { launcher.open(url) }
       if loadsRecentOnAppear { recent = RecentProjects.load() }
       // The last project is preselected, so ↩ (열기) reopens it straight away.
