@@ -305,6 +305,7 @@ struct WorkspaceView: View {
         project.episodes.contains(where: { $0.id == id })
       else { return }
       selection = id
+      reveal = .lastPlace(in: id)
     }
     .onChange(of: selection) {
       if selection != nil { openDocument = nil }

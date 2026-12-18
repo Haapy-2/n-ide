@@ -185,6 +185,18 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--mut);outline-of
 .obj .nm{display:block;font:400 17px/1.3 var(--body)}
 .obj .lk{margin-top:7px;font-size:11px;color:var(--mut);display:flex;gap:5px;align-items:center}
 .obj .lk u{text-decoration:none;color:var(--ink);border-bottom:1px solid var(--under)}
+.obj .lk u{cursor:pointer}
+.peek{position:absolute;top:54px;right:12px;bottom:12px;width:360px;border-radius:12px;display:flex;flex-direction:column;z-index:6;opacity:0;pointer-events:none;transform:translateX(8px);transition:opacity .15s,transform .15s;box-shadow:inset 0 0 0 .5px var(--edge),0 0 0 .5px var(--win),var(--shadow)}
+.peek.show{opacity:1;pointer-events:auto;transform:none}
+.peek .ph{display:flex;align-items:center;gap:8px;padding:12px 12px 10px 16px;border-bottom:.5px solid var(--rule)}
+.peek .ph b{font:400 17px/1.3 var(--body);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.peek .ph small{font-size:11px;color:var(--mut)}
+.peek .pb{flex:1;overflow:auto;padding:14px 18px;font:14px/1.75 var(--body)}
+.peek .pb p{margin:0 0 10px;outline:none;border-radius:4px;padding:0 4px;margin-left:-4px;margin-right:-4px}
+.peek .pb p.b{height:8px;margin:0}
+.peek .pb p.at{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.peek .pf{display:flex;align-items:center;gap:8px;padding:10px 12px;border-top:.5px solid var(--rule);font-size:11px;color:var(--mut)}
+.peek .pf .sp{flex:1}
 .obj.text{background:none;box-shadow:none;width:auto;padding:4px;font:600 18px/1.3 var(--body)}
 .obj.lore{border-left:3px solid var(--mut);padding-left:11px}
 .tools{position:absolute;left:12px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:2px;padding:4px;border-radius:12px;z-index:5}
@@ -336,6 +348,11 @@ ins{text-decoration:none;background:var(--tsel);border-radius:3px;padding:0 1px}
           <div class="tools glass" id="tools"></div>
           <button class="pill glass" style="position:absolute;left:12px;top:12px;z-index:5"><svg class="ico" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>카드</button>
           <div class="zoom glass"><button aria-label="축소">−</button><span>100%</span><button aria-label="확대">+</button><button>모두 보기</button></div>
+        </div>
+        <div class="peek glass" id="peek" role="dialog" aria-label="엿보기">
+          <div class="ph"><b id="peekT"></b><small>엿보기</small><button class="ib" id="peekX" aria-label="닫기" title="닫기 (esc)">✕</button></div>
+          <div class="pb" id="peekB"></div>
+          <div class="pf"><span>여기서 고치면 원고에 바로 들어가요</span><span class="sp"></span><button class="pill glass" id="peekGo">원고에서 열기 ⌘↩</button></div>
         </div>
         <div class="tlw" id="tlw" style="display:none"></div>
         <div class="vsw glass"><div class="seg" id="vsw"><button data-v="canvas">캔버스</button><button data-v="tl">타임라인</button></div></div>
@@ -504,6 +521,19 @@ $('pop').onsubmit=e=>{e.preventDefault();hide('pop');const n=$('fName').value.tr
 document.addEventListener('mousedown',e=>{if(!e.target.closest('.float'))hide('ctx','pop')});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')hide('ctx','pop','card')});
 $('backBtn').onclick=()=>{$('backBtn').classList.remove('show');go('review',{keep:1})};
+/* peek (decision 67·68·91): a card link opens the episode in a glass panel beside the canvas, editable in place;
+   the paragraph where the caret was last left is tinted. ⌘-click, or 원고에서 열기 ⌘↩, goes to the writing window. */
+let peekEp=null;const PEEK_AT=2;
+function openPeek(n){peekEp=n;$('peekT').textContent=`${n}화 ${titles[n-1]}`;
+  $('peekB').innerHTML=getText(n).map((p,i)=>p?`<p contenteditable="true" spellcheck="false" data-i="${i}"${i===PEEK_AT?' class="at"':''}>${esc(p)}</p>`:'<p class="b"></p>').join('');
+  $('peek').classList.add('show');const at=$('peekB').querySelector('p.at');if(at)at.scrollIntoView({block:'center'})}
+function closePeek(){peekEp=null;$('peek').classList.remove('show')}
+function peekToManuscript(n){closePeek();cur=n;renderEps();renderText();go('write');
+  const p=$('text').querySelector(`p[data-i="${PEEK_AT}"]`);if(p){p.scrollIntoView({block:'center'});p.classList.add('flash');setTimeout(()=>p.classList.remove('flash'),1000)}}
+$('objs').addEventListener('click',e=>{const u=e.target.closest('.lk u');if(!u)return;const o=objs.find(x=>x.id===u.closest('.obj').id);if(!o||!o.ep)return;
+  e.stopPropagation();if(e.metaKey)peekToManuscript(o.ep);else openPeek(o.ep)});
+$('peekX').onclick=closePeek;$('peekGo').onclick=()=>peekEp&&peekToManuscript(peekEp);
+document.addEventListener('keydown',e=>{if(!peekEp)return;if(e.key==='Escape')closePeek();else if(e.key==='Enter'&&e.metaKey){e.preventDefault();peekToManuscript(peekEp)}});
 function openInManuscript(n,i){cur=n;renderEps();renderText();go('write');$('backBtn').classList.add('show');
   const p=$('text').querySelector(`p[data-i="${i}"]`);if(p){p.scrollIntoView({block:'center'});p.classList.add('flash');setTimeout(()=>p.classList.remove('flash'),1000)}}
 

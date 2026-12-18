@@ -647,6 +647,10 @@ final class ManuscriptTextView: NSTextView {
   func reveal(_ target: TextReveal) {
     finishComposition()
     endMultiCursor()
+    if target.atCaret {
+      revealParagraphAtCaret()
+      return
+    }
     let text = string as NSString
     var range = NSRange(location: target.location, length: target.length)
     let options: NSString.CompareOptions = target.caseSensitive ? [] : [.caseInsensitive]
@@ -667,6 +671,23 @@ final class ManuscriptTextView: NSTextView {
       guard let self, self.selectedRange() == selection else { return }
       self.centerVertically(on: range)
       self.showFindIndicator(for: range)
+    }
+  }
+
+  /// Opened from a card link: keep the caret where it was, take focus, center its paragraph and highlight it briefly.
+  private func revealParagraphAtCaret() {
+    let text = string as NSString
+    let caret = min(selectedRange().location, text.length)
+    var paragraph = text.paragraphRange(for: NSRange(location: caret, length: 0))
+    while paragraph.length > 0, [0x0A, 0x0D, 0x2029].contains(text.character(at: NSMaxRange(paragraph) - 1)) {
+      paragraph.length -= 1
+    }
+    window?.makeFirstResponder(self)
+    let selection = selectedRange()
+    DispatchQueue.main.async { [weak self] in
+      guard let self, self.selectedRange() == selection else { return }
+      self.centerVertically(on: paragraph)
+      if paragraph.length > 0 { self.showFindIndicator(for: paragraph) }
     }
   }
 

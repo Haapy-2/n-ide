@@ -94,7 +94,7 @@ struct ManuscriptEditor: NSViewRepresentable {
     coordinator.appliedToken = content.token
     coordinator.episodeID = content.episodeID
     textView.replaceAllText(with: content.text)
-    let revealing = reveal.map { $0.episodeID == content.episodeID && $0.token != coordinator.appliedRevealToken } ?? false
+    let revealing = reveal.map { !$0.atCaret && $0.episodeID == content.episodeID && $0.token != coordinator.appliedRevealToken } ?? false
     if !revealing, let place = EpisodeViewStates.shared.state(for: content.episodeID) {
       textView.restoreViewState(place)
       let token = content.token

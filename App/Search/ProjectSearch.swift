@@ -98,4 +98,10 @@ struct TextReveal: Equatable {
   var besideMatch = false
   /// Search field ↩: select the match but leave focus in the field, so ↩ again goes on to the next one.
   var keepsFocus = false
+  /// Card link (decision 91): ignore the match, open where the caret was last left and highlight that paragraph.
+  var atCaret = false
+
+  static func lastPlace(in episodeID: EpisodeID) -> TextReveal {
+    TextReveal(episodeID: episodeID, location: 0, length: 0, query: "", caseSensitive: true, atCaret: true)
+  }
 }
