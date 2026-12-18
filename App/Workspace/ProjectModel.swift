@@ -12,6 +12,8 @@ final class ProjectModel {
   var errorMessage: String?
   /// Read by the writing window, which switches to the episode; the design window sets it.
   var manuscriptRequest: ManuscriptRequest?
+  /// The episode open in the writing window, for the design window's 따라가기.
+  var writingEpisode: EpisodeID?
 
   let store: ProjectStore
   @ObservationIgnored let queue: SaveQueue

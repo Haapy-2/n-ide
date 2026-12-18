@@ -19,6 +19,7 @@ struct WorkspaceView: View {
   @AppStorage(AppSettingKey.collapsedEpisodeGroups) private var collapsedText = ""
   @State private var selection: EpisodeID?
   @Environment(\.openWindow) private var openWindow
+  @AppStorage(AppSettingKey.canvasFollowsWriting) private var followsWriting = true
   /// Materials document or plot memo shown in the editor instead of an episode (decision 58). Opening one clears `selection`,
   /// and picking an episode closes it.
   @State private var openDocument: DocumentID?
@@ -154,6 +155,18 @@ struct WorkspaceView: View {
         .navigationTitle(role == .design ? designTitle : project.title)
         .navigationSubtitle(role == .design ? "설계 · \(project.title)" : selectedEpisodeLabel)
         .toolbar {
+          if role == .design {
+            ToolbarItem {
+              HStack(spacing: 6) {
+                Toggle("따라가기", isOn: $followsWriting)
+                  .toggleStyle(.switch)
+                  .controlSize(.mini)
+                  .labelsHidden()
+                Text("따라가기").font(.system(size: 12)).foregroundStyle(.mutedInk)
+              }
+              .help("집필 창에서 회차를 바꾸면 이어진 카드로 옮겨 가요")
+            }
+          }
           if role == .design, let openDocument, isPlot(openDocument) {
             ToolbarItem {
               Picker("플롯 보기", selection: plotPage(openDocument)) {
@@ -300,13 +313,7 @@ struct WorkspaceView: View {
         action: last.entries.count > 1 ? .init(title: "모든 회차 되돌리기") { beginRevert() } : nil,
         duration: .seconds(5))
     }
-    .onChange(of: model?.manuscriptRequest) {
-      guard role == .writing, let id = model?.manuscriptRequest?.episodeID,
-        project.episodes.contains(where: { $0.id == id })
-      else { return }
-      selection = id
-      reveal = .lastPlace(in: id)
-    }
+    .modifier(DesignWindowLink(model: role == .writing ? model : nil, episodes: project.episodes, selection: $selection, reveal: $reveal))
     .onChange(of: selection) {
       if selection != nil { openDocument = nil }
       // Moving episodes via menu/shortcut/search shrinks a multi-selection to that one episode.
@@ -570,6 +577,7 @@ struct WorkspaceView: View {
       CanvasPane(
         saver: model.canvasSaver, plotTitle: designTitle, toasts: toasts,
         episodeLinks: CanvasEpisodeLinks(project.episodes),
+        followedEpisode: followsWriting ? model.writingEpisode : nil,
         onOpenEpisode: { openManuscript($0) })
     } else if let model, let id = openBody {
       EpisodeEditorPane(

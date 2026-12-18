@@ -79,4 +79,6 @@ enum AppSettingKey {
   static let canvasLineArrow = "canvasLineArrow"
   static let canvasLineWidth = "canvasLineWidth"
   static let canvasLineRoute = "canvasLineRoute"
+  /// Design window 따라가기 switch: switching episodes in the writing window moves the canvas to the linked card.
+  static let canvasFollowsWriting = "canvasFollowsWriting"
 }

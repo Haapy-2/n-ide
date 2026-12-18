@@ -9,6 +9,8 @@ struct CanvasPane: View {
   let plotTitle: String
   let toasts: ToastCenter
   let episodeLinks: CanvasEpisodeLinks
+  /// The writing window's episode while 따라가기 is on, nil while it is off.
+  let followedEpisode: EpisodeID?
   let onOpenEpisode: (EpisodeID) -> Void
 
   @Environment(\.undoManager) private var undoManager
@@ -54,6 +56,7 @@ struct CanvasPane: View {
       let title = plotTitle
       session?.title = { title }
     }
+    .onChange(of: followedEpisode) { follow() }
     .onChange(of: saver.plot) { reset() }
     .onChange(of: saver.reloadCount) { reset() }
     .onChange(of: saver.opened) { announceOpened() }
@@ -191,6 +194,25 @@ struct CanvasPane: View {
     lastArrow = style.arrow
     lastWidth = style.drawnWidth
     lastRoute = style.route.rawValue
+  }
+
+  /// 따라가기 (decision 91 ④): pick the top-left card of this plot linked to the episode and bring it into view.
+  /// A plot without one stays as it is; it never switches plots.
+  private func follow() {
+    guard let followedEpisode, editing == nil, visibleSize.width > 0 else { return }
+    let linked = Set(saver.canvas.cards(linkedTo: followedEpisode))
+    guard let card = saver.canvas.objects.filter({ linked.contains($0.id) })
+      .min(by: { ($0.frame.y, $0.frame.x) < ($1.frame.y, $1.frame.x) })
+    else { return }
+    selection = [card.id]
+    let shown = viewport.visibleRect(width: visibleSize.width, height: visibleSize.height)
+    let frame = card.frame
+    let inView = frame.x >= shown.x && frame.y >= shown.y && frame.x + frame.width <= shown.x + shown.width
+      && frame.y + frame.height <= shown.y + shown.height
+    guard !inView else { return }
+    let center = frame.center
+    viewport.set(
+      originX: visibleSize.width / 2 - center.x * viewport.scale, originY: visibleSize.height / 2 - center.y * viewport.scale)
   }
 
   private func toggleEpisode(_ episode: EpisodeID) {
