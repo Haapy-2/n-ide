@@ -6,6 +6,9 @@ import NovelCore
 /// Core Animation calls it on the main thread (no asynchronous drawing); it is nonisolated only because CALayer is.
 nonisolated final class CanvasObjectLayer: CALayer {
   static let cardPadding = NSEdgeInsets(top: 10, left: 12, bottom: 9, right: 12)
+  /// The "↗ 22화 제목" / "↗ 1화 · 3화" row under a linked card's text (mockup `.pcard .link`).
+  static let linkRowHeight: CGFloat = 19
+  private static var linkFont: NSFont { .systemFont(ofSize: 11) }
 
   private(set) var object: CanvasObject
   private let ring = CALayer()
@@ -15,6 +18,11 @@ nonisolated final class CanvasObjectLayer: CALayer {
   /// The floating text field covers the object while writing, so the text isn't drawn underneath.
   var isWriting = false {
     didSet { if isWriting != oldValue { setNeedsDisplay() } }
+  }
+
+  /// Linked episodes as shown ("3화"), in episode order; the board works them out from the project.
+  var linkLabels: [String] = [] {
+    didSet { if linkLabels != oldValue { setNeedsDisplay() } }
   }
 
   /// Off when zoomed far out: no text and no backing image, only the background color.
@@ -97,10 +105,64 @@ nonisolated final class CanvasObjectLayer: CALayer {
     }
     let card = object.kind == .card
     let padding = card ? Self.cardPadding : NSEdgeInsets()
+    let links = card ? linkLabels : []
     let area = CGRect(
       x: padding.left, y: padding.top, width: bounds.width - padding.left - padding.right,
-      height: bounds.height - padding.top - padding.bottom)
+      height: bounds.height - padding.top - padding.bottom - (links.isEmpty ? 0 : Self.linkRowHeight))
     Self.text(for: object).draw(with: area, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+    guard !links.isEmpty else { return }
+    let row = Self.linkRow(in: bounds)
+    let muted: [NSAttributedString.Key: Any] = [.font: Self.linkFont, .foregroundColor: NSColor.inkMutedOnTint]
+    NSAttributedString(string: "↗", attributes: muted).draw(at: row.origin)
+    let layout = Self.linkLayout(links, in: bounds)
+    for (index, rect) in layout.rects.enumerated() {
+      if index > 0 {
+        NSAttributedString(string: "·", attributes: muted).draw(at: CGPoint(x: rect.minX - Self.linkGap + 3, y: row.minY))
+      }
+      var underlined = muted
+      underlined[.underlineStyle] = NSUnderlineStyle.single.rawValue
+      NSAttributedString(string: links[index], attributes: underlined)
+        .draw(with: rect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+    }
+    if let more = layout.more {
+      NSAttributedString(string: more.text, attributes: muted).draw(at: more.rect.origin)
+    }
+  }
+
+  private static let linkGap: CGFloat = 12
+
+  private static func linkRow(in bounds: CGRect) -> CGRect {
+    CGRect(
+      x: cardPadding.left, y: bounds.height - cardPadding.bottom - 15, width: bounds.width - cardPadding.left - cardPadding.right,
+      height: 15)
+  }
+
+  private static func width(_ text: String) -> CGFloat {
+    NSAttributedString(string: text, attributes: [.font: linkFont]).size().width.rounded(.up)
+  }
+
+  /// Where each link label sits in the layer, for drawing and for clicks. A lone label too wide is cut short;
+  /// with several, the ones that don't fit become "외 n" (decision 91).
+  static func linkLayout(_ labels: [String], in bounds: CGRect) -> (rects: [CGRect], more: (text: String, rect: CGRect)?) {
+    let row = linkRow(in: bounds)
+    let start = row.minX + width("↗ ")
+    if labels.count == 1 {
+      let rect = CGRect(x: start, y: row.minY, width: max(0, min(width(labels[0]), row.maxX - start)), height: row.height)
+      return ([rect], nil)
+    }
+    var x = start
+    var rects: [CGRect] = []
+    for (index, label) in labels.enumerated() {
+      let labelWidth = width(label)
+      let left = labels.count - index - 1
+      let reserve = left > 0 ? linkGap + width("외 \(left)") : 0
+      guard x + labelWidth + reserve <= row.maxX + 0.5 else { break }
+      rects.append(CGRect(x: x, y: row.minY, width: labelWidth, height: row.height))
+      x += labelWidth + linkGap
+    }
+    guard rects.count < labels.count else { return (rects, nil) }
+    let text = "외 \(labels.count - rects.count)"
+    return (rects, (text, CGRect(x: rects.isEmpty ? start : x, y: row.minY, width: width(text), height: row.height)))
   }
 
   /// First line semibold, the rest muted, as in the mockup.
@@ -135,7 +197,7 @@ nonisolated final class CanvasObjectLayer: CALayer {
 
   /// Height that shows all of `text` at the object's width, as the mockup's cards grow with their text (gap D3).
   /// nil when there is nothing to fit, so an empty card keeps its size.
-  static func fittedHeight(for object: CanvasObject, text: String) -> Double? {
+  static func fittedHeight(for object: CanvasObject, text: String, linkLabels: [String] = []) -> Double? {
     guard object.kind == .card || object.kind == .textBox,
       !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     else { return nil }
@@ -145,7 +207,8 @@ nonisolated final class CanvasObjectLayer: CALayer {
     let width = object.frame.width - padding.left - padding.right
     let box = Self.text(for: sized).boundingRect(
       with: CGSize(width: max(width, 1), height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin])
-    return (box.height + padding.top + padding.bottom).rounded(.up)
+    let links = object.kind == .card && !linkLabels.isEmpty ? linkRowHeight : 0
+    return (box.height + padding.top + padding.bottom + links).rounded(.up)
   }
 
   /// First line is the title; the rest is the body.

@@ -18,6 +18,7 @@ struct WorkspaceView: View {
   @AppStorage(AppSettingKey.characterCountGoalBasis) private var goalBasis: CharacterCountBasis = .withSpaces
   @AppStorage(AppSettingKey.collapsedEpisodeGroups) private var collapsedText = ""
   @State private var selection: EpisodeID?
+  @Environment(\.openWindow) private var openWindow
   /// Materials document or plot memo shown in the editor instead of an episode (decision 58). Opening one clears `selection`,
   /// and picking an episode closes it.
   @State private var openDocument: DocumentID?
@@ -299,6 +300,12 @@ struct WorkspaceView: View {
         action: last.entries.count > 1 ? .init(title: "모든 회차 되돌리기") { beginRevert() } : nil,
         duration: .seconds(5))
     }
+    .onChange(of: model?.manuscriptRequest) {
+      guard role == .writing, let id = model?.manuscriptRequest?.episodeID,
+        project.episodes.contains(where: { $0.id == id })
+      else { return }
+      selection = id
+    }
     .onChange(of: selection) {
       if selection != nil { openDocument = nil }
       // Moving episodes via menu/shortcut/search shrinks a multi-selection to that one episode.
@@ -442,6 +449,13 @@ struct WorkspaceView: View {
       onUndoCommand: { requestUndo(isRedo: $0) })
   }
 
+  /// Brings the writing window forward on the episode; it reopens where the caret was last left there (decision 91).
+  private func openManuscript(_ id: EpisodeID) {
+    guard let model, let url = OpenProjects.shared.models.first(where: { $0.value === model })?.key else { return }
+    model.manuscriptRequest = ManuscriptRequest(episodeID: id)
+    openWindow(id: AppScene.workspace, value: url)
+  }
+
   /// Go to a picture line from the picture panel. Same path as a search result, matching the line as written.
   private func revealImage(_ episodeID: EpisodeID, _ occurrence: ImageUsage.Occurrence) {
     guard project.episodes.contains(where: { $0.id == episodeID }) else { return }
@@ -552,7 +566,10 @@ struct WorkspaceView: View {
   @ViewBuilder
   private var detail: some View {
     if let model, canvasPlot != nil {
-      CanvasPane(saver: model.canvasSaver, plotTitle: designTitle, toasts: toasts)
+      CanvasPane(
+        saver: model.canvasSaver, plotTitle: designTitle, toasts: toasts,
+        episodeLinks: CanvasEpisodeLinks(project.episodes),
+        onOpenEpisode: { openManuscript($0) })
     } else if let model, let id = openBody {
       EpisodeEditorPane(
         autosaver: role == .design ? model.documentAutosaver : model.autosaver, counter: model.counter, episodeID: id,

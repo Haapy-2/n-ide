@@ -8,6 +8,8 @@ struct CanvasPane: View {
   let saver: CanvasAutosaver
   let plotTitle: String
   let toasts: ToastCenter
+  let episodeLinks: CanvasEpisodeLinks
+  let onOpenEpisode: (EpisodeID) -> Void
 
   @Environment(\.undoManager) private var undoManager
   @State private var session: CanvasEditSession?
@@ -34,7 +36,8 @@ struct CanvasPane: View {
         CanvasBoard(
           canvas: saver.canvas, editable: editable, session: session, selection: $selection, editing: $editing,
           viewport: $viewport, visibleSize: $visibleSize, onAdd: { add($0, at: $1) }, onRemove: removeSelection,
-          onColor: setColor, onLineStyle: setLineStyle, onConnect: connectSides, onResetShape: resetShape, newLineStyle: newLineStyle
+          onColor: setColor, onLineStyle: setLineStyle, onConnect: connectSides, onResetShape: resetShape, newLineStyle: newLineStyle,
+          episodeLinks: episodeLinks, onToggleEpisode: toggleEpisode, onOpenEpisode: onOpenEpisode
         )
         .overlay(alignment: .bottomTrailing) { zoomLabel }
       } else {
@@ -188,6 +191,11 @@ struct CanvasPane: View {
     lastArrow = style.arrow
     lastWidth = style.drawnWidth
     lastRoute = style.route.rawValue
+  }
+
+  private func toggleEpisode(_ episode: EpisodeID) {
+    let ids = selection
+    session?.perform("회차 잇기") { $0.toggleEpisode(episode, on: ids) }
   }
 
   private func resetShape() {

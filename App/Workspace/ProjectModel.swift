@@ -10,6 +10,8 @@ final class ProjectModel {
   private(set) var project: ProjectFile
   /// Description shown when a `project.json` save ultimately failed.
   var errorMessage: String?
+  /// Read by the writing window, which switches to the episode; the design window sets it.
+  var manuscriptRequest: ManuscriptRequest?
 
   let store: ProjectStore
   @ObservationIgnored let queue: SaveQueue

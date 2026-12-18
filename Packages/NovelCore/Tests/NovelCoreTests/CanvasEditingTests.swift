@@ -370,3 +370,35 @@ struct CanvasRouteTests {
     #expect(written.contains("\"curve\"") && !written.contains("zigzag"))
   }
 }
+
+/// Card → episode links (decision 40).
+struct CanvasEpisodeLinkTests {
+  private let one = EpisodeID(rawValue: "e1")
+  private let two = EpisodeID(rawValue: "e2")
+
+  @Test func togglingLinksThenUnlinksOnlyWhenEveryPickedCardHasIt() {
+    let a = CanvasObject(kind: .card)
+    let b = CanvasObject(kind: .card)
+    let box = CanvasObject(kind: .textBox)
+    var canvas = CanvasFile(title: "x", objects: [a, b, box])
+    canvas.toggleEpisode(one, on: [a.id])
+    #expect(canvas.object(a.id)?.episodes == [one])
+    canvas.toggleEpisode(one, on: [a.id, b.id, box.id])
+    #expect(canvas.object(b.id)?.episodes == [one], "한 장이라도 없으면 잇기")
+    #expect(canvas.object(box.id)?.episodes == [], "글 상자는 잇지 않음")
+    #expect(canvas.sharedEpisodes(of: [a.id, b.id]) == [one])
+    canvas.toggleEpisode(two, on: [a.id])
+    #expect(canvas.object(a.id)?.episodes == [one, two])
+    canvas.toggleEpisode(one, on: [a.id, b.id])
+    #expect(canvas.object(a.id)?.episodes == [two] && canvas.object(b.id)?.episodes == [])
+    #expect(canvas.cards(linkedTo: two) == [a.id])
+  }
+
+  @Test func linksAreWrittenAsEpisodeIDs() throws {
+    var card = CanvasObject(kind: .card)
+    card.episodes = [one]
+    let canvas = CanvasFile(title: "x", objects: [card])
+    let read = try JSONDecoder().decode(CanvasFile.self, from: canvas.diskData())
+    #expect(read.object(card.id)?.episodes == [one])
+  }
+}

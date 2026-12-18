@@ -22,6 +22,9 @@ struct CanvasBoard: NSViewRepresentable {
   let onConnect: (CanvasObjectID, CanvasSide, CanvasObjectID, CanvasSide) -> Void
   let onResetShape: () -> Void
   let newLineStyle: CanvasLineStyle
+  let episodeLinks: CanvasEpisodeLinks
+  let onToggleEpisode: (EpisodeID) -> Void
+  let onOpenEpisode: (EpisodeID) -> Void
 
   func makeNSView(context: Context) -> CanvasBoardView {
     CanvasBoardView(frame: .zero)
@@ -43,8 +46,11 @@ struct CanvasBoard: NSViewRepresentable {
       setColor: onColor,
       setLineStyle: onLineStyle,
       connect: onConnect,
-      resetShape: onResetShape)
+      resetShape: onResetShape,
+      toggleEpisode: onToggleEpisode,
+      openEpisode: onOpenEpisode)
     view.newLineStyle = newLineStyle
+    view.episodeLinks = episodeLinks
     view.apply(canvas: canvas, editable: editable, selection: selection, editing: editing, viewport: viewport)
   }
 

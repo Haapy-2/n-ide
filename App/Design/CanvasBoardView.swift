@@ -17,12 +17,23 @@ final class CanvasBoardView: NSView {
     var setLineStyle: ((inout CanvasLineStyle) -> Void) -> Void = { _ in }
     var connect: (CanvasObjectID, CanvasSide, CanvasObjectID, CanvasSide) -> Void = { _, _, _, _ in }
     var resetShape: () -> Void = {}
+    var toggleEpisode: (EpisodeID) -> Void = { _ in }
+    var openEpisode: (EpisodeID) -> Void = { _ in }
   }
 
   var callbacks = Callbacks()
   var session: CanvasEditSession?
   /// Look of the line drawn from a side dot, so it shows as it will be made (21장 6번).
   var newLineStyle = CanvasLineStyle()
+  /// The project's episodes, for showing and changing card links (decision 40).
+  var episodeLinks = CanvasEpisodeLinks() {
+    didSet {
+      guard episodeLinks != oldValue else { return }
+      for (id, layer) in objectLayers {
+        if let object = index.object(id) { layer.linkLabels = episodeLinks.labels(of: object) }
+      }
+    }
+  }
 
   private(set) var canvas = CanvasFile()
   private(set) var editable = false
@@ -54,6 +65,9 @@ final class CanvasBoardView: NSView {
   /// The card or text box whose side dots show.
   private var hovered: CanvasObjectID?
   private var connecting: Connecting?
+  /// A link pressed on mouse down, opened on mouse up: another window brought forward while the press is still being
+  /// handled stays behind this one.
+  private var pressedLink: EpisodeID?
 
   /// A line being drawn from a side dot: click, move, click (or press, drag, release).
   private struct Connecting {
@@ -150,6 +164,7 @@ final class CanvasBoardView: NSView {
         for (id, layer) in objectLayers {
           if let object = index.object(id) {
             if layer.update(object) { effectiveAppearance.performAsCurrentDrawingAppearance { layer.applyColors() } }
+            layer.linkLabels = episodeLinks.labels(of: object)
           } else {
             drop(object: id)
           }
@@ -239,8 +254,9 @@ final class CanvasBoardView: NSView {
         if linePaths[id] == nil { drop(line: id) } else { redraw(line: id) }
         cull(line: object)
       } else {
-        if let layer = objectLayers[id], layer.update(object) {
-          effectiveAppearance.performAsCurrentDrawingAppearance { layer.applyColors() }
+        if let layer = objectLayers[id] {
+          if layer.update(object) { effectiveAppearance.performAsCurrentDrawingAppearance { layer.applyColors() } }
+          layer.linkLabels = episodeLinks.labels(of: object)
         }
         cull(object: object)
       }
@@ -287,8 +303,25 @@ final class CanvasBoardView: NSView {
     }
   }
 
+  /// The linked episode under a canvas point on a card's link row.
+  private func linkedEpisode(at spot: CanvasPoint, on object: CanvasObject) -> EpisodeID? {
+    let links = episodeLinks.links(of: object)
+    guard !links.isEmpty else { return nil }
+    let center = object.frame.center
+    let radians = -object.rotation * .pi / 180
+    let dx = spot.x - center.x
+    let dy = spot.y - center.y
+    let local = CGPoint(
+      x: dx * cos(radians) - dy * sin(radians) + object.frame.width / 2,
+      y: dx * sin(radians) + dy * cos(radians) + object.frame.height / 2)
+    let bounds = CGRect(x: 0, y: 0, width: object.frame.width, height: object.frame.height)
+    let rects = CanvasObjectLayer.linkLayout(links.map(\.label), in: bounds).rects
+    return rects.firstIndex { $0.insetBy(dx: -2, dy: -2).contains(local) }.map { links[$0].id }
+  }
+
   private func makeObject(_ object: CanvasObject) {
     let layer = CanvasObjectLayer(object)
+    layer.linkLabels = episodeLinks.labels(of: object)
     layer.contentsScale = sharpScale
     layer.zPosition = CGFloat(order[object.id] ?? 0)
     layer.isSelected = selection.contains(object.id)
@@ -516,6 +549,13 @@ final class CanvasBoardView: NSView {
       return
     }
     let hit = canvas.hit(spot, tolerance: 5 / viewport.scale)
+    if event.clickCount == 1, !event.modifierFlags.contains(.shift), let hit, let object = index.object(hit),
+      let episode = linkedEpisode(at: spot, on: object)
+    {
+      drag = nil
+      pressedLink = episode
+      return
+    }
     if event.clickCount == 2 {
       drag = nil
       if let hit {
@@ -568,6 +608,21 @@ final class CanvasBoardView: NSView {
       let colorItem = NSMenuItem(title: "색", action: nil, keyEquivalent: "")
       colorItem.submenu = colors
       menu.addItem(colorItem)
+      menu.addItem(.separator())
+    }
+    if !episodeLinks.choices.isEmpty,
+      picked.contains(where: { canvas.object($0).map { CanvasFile.linkableKinds.contains($0.kind) } == true })
+    {
+      let linked = canvas.sharedEpisodes(of: picked)
+      let episodes = NSMenu()
+      for choice in episodeLinks.choices {
+        let item = menuItem(choice.name) { [weak self] in self?.callbacks.toggleEpisode(choice.id) }
+        item.state = linked.contains(choice.id) ? .on : .off
+        episodes.addItem(item)
+      }
+      let episodeItem = NSMenuItem(title: "회차 잇기", action: nil, keyEquivalent: "")
+      episodeItem.submenu = episodes
+      menu.addItem(episodeItem)
       menu.addItem(.separator())
     }
     if let choices = CanvasLineChoices(canvas, picked) {
@@ -660,6 +715,11 @@ final class CanvasBoardView: NSView {
   }
 
   override func mouseUp(with event: NSEvent) {
+    if let link = pressedLink {
+      pressedLink = nil
+      callbacks.openEpisode(link)
+      return
+    }
     if case .objects(_, _, true) = drag { session?.endGesture("옮기기") }
     if case .bending(_, true) = drag { session?.endGesture("선 모양 조절") }
     drag = nil
@@ -907,7 +967,9 @@ final class CanvasBoardView: NSView {
 
   private func finishWriting(_ id: CanvasObjectID, text: String) {
     if editing == id { callbacks.setEditing(nil) }
-    let height = index.object(id).flatMap { CanvasObjectLayer.fittedHeight(for: $0, text: text) }
+    let height = index.object(id).flatMap {
+      CanvasObjectLayer.fittedHeight(for: $0, text: text, linkLabels: episodeLinks.labels(of: $0))
+    }
     session?.perform("글 쓰기") { canvas in
       canvas.setText(text, of: id)
       if let height, var frame = canvas.object(id)?.frame, frame.height != height {
